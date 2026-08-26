@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { ReactNode } from "react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -23,6 +24,37 @@ export type RunningLog = {
   personalRecord: boolean;
   createdAt?: string;
   loggedAt?: string;
+};
+
+type ChartRunData = RunningLog & {
+  dateLabel: string;
+  paceDecimal: number;
+  speed: number;
+  index: number;
+  previousPaceDecimal?: number;
+  previousSpeed?: number;
+  distanceMarker?: "best" | "worst";
+  paceMarker?: "best" | "worst";
+  speedMarker?: "best" | "worst";
+};
+
+type ChartDotProps = {
+  cx?: number;
+  cy?: number;
+  index?: number;
+  payload?: ChartRunData;
+};
+
+type BarLabelProps = {
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  payload?: ChartRunData;
+};
+
+type RunningTooltipProps = {
+  active?: boolean;
+  payload?: Array<{ payload: ChartRunData }>;
 };
 
 // Internal parsing helpers
@@ -52,9 +84,9 @@ function calculateSpeed(distanceKm: number, durationMinutes: number): number {
 }
 
 // Custom Tooltip component displaying all details on hover
-const RunningTooltip = ({ active, payload }: any) => {
+const RunningTooltip = ({ active, payload }: RunningTooltipProps) => {
   if (active && payload && payload.length) {
-    const data = payload[0].payload as RunningLog & { dateLabel: string; paceDecimal: number; speed: number; index: number };
+    const data = payload[0].payload;
     const dateStr = data.loggedAt || data.createdAt;
     const formattedDate = dateStr
       ? new Date(dateStr).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
@@ -94,7 +126,7 @@ const RunningTooltip = ({ active, payload }: any) => {
 };
 
 // Helper to find best and worst run indices
-const getExtremeIndices = (data: any[], key: string, isLowerBetter: boolean) => {
+const getExtremeIndices = (data: ChartRunData[], key: "distanceKm" | "paceDecimal" | "speed", isLowerBetter: boolean) => {
   if (data.length === 0) return { bestIndex: -1, worstIndex: -1 };
   
   let bestIdx = 0;
@@ -124,8 +156,8 @@ const getExtremeIndices = (data: any[], key: string, isLowerBetter: boolean) => 
 
 // Helper to generate horizontal linear gradient stops based on progress (consecutive session comparisons)
 function generateGradientStops(
-  data: any[],
-  key: string,
+  data: ChartRunData[],
+  key: "distanceKm" | "paceDecimal" | "speed",
   isLowerBetter: boolean,
   opacity: number = 1.0,
   colorSuccess: string = "#10b981", // green
@@ -135,7 +167,7 @@ function generateGradientStops(
     return [<stop key="single" offset="100%" stopColor={colorSuccess} stopOpacity={opacity} />];
   }
   
-  const stops: React.ReactNode[] = [];
+  const stops: ReactNode[] = [];
   const total = data.length;
   
   for (let i = 1; i < total; i++) {
@@ -152,6 +184,105 @@ function generateGradientStops(
   }
   
   return stops;
+}
+
+function ExtremeBarLabel({ x = 0, y = 0, width = 0, payload }: BarLabelProps) {
+  const marker = payload?.distanceMarker;
+  const xNumber = Number(x);
+  const yNumber = Number(y);
+  const widthNumber = Number(width);
+
+  if (marker === "best") {
+    return (
+      <text x={xNumber + widthNumber / 2} y={yNumber - 8} fill="#10b981" fontSize={9} fontWeight="bold" textAnchor="middle">
+        BEST
+      </text>
+    );
+  }
+
+  if (marker === "worst") {
+    return (
+      <text x={xNumber + widthNumber / 2} y={yNumber - 8} fill="#ef4444" fontSize={9} fontWeight="bold" textAnchor="middle">
+        LOW
+      </text>
+    );
+  }
+
+  return null;
+}
+
+function PaceDot({ cx = 0, cy = 0, index = 0, payload }: ChartDotProps) {
+  if (!payload) return null;
+
+  if (payload.paceMarker === "best") {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={14} fill="rgba(16, 185, 129, 0.15)" stroke="#10b981" strokeWidth={1.5}>
+          <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+        </circle>
+        <circle cx={cx} cy={cy} r={5} fill="#10b981" stroke="#ffffff" strokeWidth={1.5} />
+        <text x={cx} y={cy - 12} fill="#10b981" fontSize={9} fontWeight="bold" textAnchor="middle">
+          BEST
+        </text>
+      </g>
+    );
+  }
+
+  if (payload.paceMarker === "worst") {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={14} fill="rgba(239, 68, 68, 0.15)" stroke="#ef4444" strokeWidth={1.5}>
+          <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+        </circle>
+        <circle cx={cx} cy={cy} r={5} fill="#ef4444" stroke="#ffffff" strokeWidth={1.5} />
+        <text x={cx} y={cy - 12} fill="#ef4444" fontSize={9} fontWeight="bold" textAnchor="middle">
+          SLOW
+        </text>
+      </g>
+    );
+  }
+
+  const dotColor = index === 0 || payload.paceDecimal < (payload.previousPaceDecimal ?? payload.paceDecimal) ? "#10b981" : "#ef4444";
+  return <circle cx={cx} cy={cy} r={3.5} fill={dotColor} stroke="#0f1117" strokeWidth={1.5} />;
+}
+
+function SpeedDot({ cx = 0, cy = 0, index = 0, payload }: ChartDotProps) {
+  if (!payload) return null;
+
+  if (payload.speedMarker === "best") {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={14} fill="rgba(16, 185, 129, 0.15)" stroke="#10b981" strokeWidth={1.5}>
+          <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+        </circle>
+        <circle cx={cx} cy={cy} r={5} fill="#10b981" stroke="#ffffff" strokeWidth={1.5} />
+        <text x={cx} y={cy - 12} fill="#10b981" fontSize={9} fontWeight="bold" textAnchor="middle">
+          BEST
+        </text>
+      </g>
+    );
+  }
+
+  if (payload.speedMarker === "worst") {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={14} fill="rgba(239, 68, 68, 0.15)" stroke="#ef4444" strokeWidth={1.5}>
+          <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
+        </circle>
+        <circle cx={cx} cy={cy} r={5} fill="#ef4444" stroke="#ffffff" strokeWidth={1.5} />
+        <text x={cx} y={cy - 12} fill="#ef4444" fontSize={9} fontWeight="bold" textAnchor="middle">
+          LOW
+        </text>
+      </g>
+    );
+  }
+
+  const dotColor = index === 0 || payload.speed > (payload.previousSpeed ?? payload.speed) ? "#10b981" : "#ef4444";
+  return <circle cx={cx} cy={cy} r={3.5} fill={dotColor} stroke="#0f1117" strokeWidth={1.5} />;
 }
 
 // 1. Distance Bar Chart Card
@@ -178,27 +309,16 @@ export function RechartsDistanceCard({ sessions }: { sessions: RunningLog[] }) {
     return getExtremeIndices(chartData, "distanceKm", false);
   }, [chartData]);
 
-  const hasData = chartData.length > 0;
+  const markedChartData = useMemo(
+    () =>
+      chartData.map((entry, index) => ({
+        ...entry,
+        distanceMarker: index === bestIndex ? "best" : index === worstIndex ? "worst" : undefined,
+      })),
+    [bestIndex, chartData, worstIndex]
+  );
 
-  // Custom label above best/worst bars
-  const CustomBarLabel = (props: any) => {
-    const { x, y, width, index } = props;
-    if (index === bestIndex) {
-      return (
-        <text x={x + width / 2} y={y - 8} fill="#10b981" fontSize={9} fontWeight="bold" textAnchor="middle">
-          ★ BEST
-        </text>
-      );
-    }
-    if (index === worstIndex) {
-      return (
-        <text x={x + width / 2} y={y - 8} fill="#ef4444" fontSize={9} fontWeight="bold" textAnchor="middle">
-          ▼ WORST
-        </text>
-      );
-    }
-    return null;
-  };
+  const hasData = chartData.length > 0;
 
   return (
     <Card className="border-app-border/40 !bg-[#0f1117] backdrop-blur-md">
@@ -209,7 +329,7 @@ export function RechartsDistanceCard({ sessions }: { sessions: RunningLog[] }) {
       <div className="h-[280px] rounded-3xl border border-app-border/30 bg-slate-950/20 p-3 shadow-inner">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
+            <BarChart data={markedChartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
               <defs>
                 <linearGradient id="distanceGreenGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#10b981" stopOpacity={0.85} />
@@ -234,19 +354,17 @@ export function RechartsDistanceCard({ sessions }: { sessions: RunningLog[] }) {
                 label={{ value: "km", angle: -90, position: "insideLeft", fill: "#94a3b8", fontSize: 10, offset: 10 }}
               />
               <Tooltip content={<RunningTooltip />} cursor={{ fill: "rgba(255, 255, 255, 0.03)", radius: 12 }} />
-              <Bar dataKey="distanceKm" radius={[6, 6, 0, 0]} isAnimationActive={true} animationDuration={1000} label={<CustomBarLabel />}>
-                {chartData.map((entry, index) => {
-                  const isBest = index === bestIndex;
-                  const isWorst = index === worstIndex;
+              <Bar dataKey="distanceKm" radius={[6, 6, 0, 0]} isAnimationActive={true} animationDuration={1000} label={<ExtremeBarLabel />}>
+                {markedChartData.map((entry, index) => {
                   const isImprovement = index === 0 || entry.distanceKm >= chartData[index - 1].distanceKm;
                   
                   let stroke = "none";
                   let strokeWidth = 0;
                   
-                  if (isBest) {
+                  if (entry.distanceMarker === "best") {
                     stroke = "#ffffff";
                     strokeWidth = 1.5;
-                  } else if (isWorst) {
+                  } else if (entry.distanceMarker === "worst") {
                     stroke = "#ef4444";
                     strokeWidth = 1.5;
                   }
@@ -297,47 +415,21 @@ export function RechartsPaceCard({ sessions }: { sessions: RunningLog[] }) {
     return getExtremeIndices(chartData, "paceDecimal", true); // lower is better
   }, [chartData]);
 
+  const markedChartData = useMemo(
+    () =>
+      chartData.map((entry, index) => ({
+        ...entry,
+        previousPaceDecimal: index > 0 ? chartData[index - 1].paceDecimal : entry.paceDecimal,
+        paceMarker: index === bestIndex ? "best" : index === worstIndex ? "worst" : undefined,
+      })),
+    [bestIndex, chartData, worstIndex]
+  );
+
   const hasData = chartData.length > 0;
 
   // Custom stops for gradient
   const lineStops = useMemo(() => generateGradientStops(chartData, "paceDecimal", true, 1.0), [chartData]);
   const areaStops = useMemo(() => generateGradientStops(chartData, "paceDecimal", true, 0.15), [chartData]);
-
-  // Custom Dot component with pulsing animations
-  const CustomPaceDot = (props: any) => {
-    const { cx, cy, index, payload } = props;
-    if (index === bestIndex) {
-      return (
-        <g>
-          <circle cx={cx} cy={cy} r={14} fill="rgba(16, 185, 129, 0.15)" stroke="#10b981" strokeWidth={1.5}>
-            <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
-          </circle>
-          <circle cx={cx} cy={cy} r={5} fill="#10b981" stroke="#ffffff" strokeWidth={1.5} />
-          <text x={cx} y={cy - 12} fill="#10b981" fontSize={9} fontWeight="bold" textAnchor="middle">
-            ★ BEST
-          </text>
-        </g>
-      );
-    }
-    if (index === worstIndex) {
-      return (
-        <g>
-          <circle cx={cx} cy={cy} r={14} fill="rgba(239, 68, 68, 0.15)" stroke="#ef4444" strokeWidth={1.5}>
-            <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
-          </circle>
-          <circle cx={cx} cy={cy} r={5} fill="#ef4444" stroke="#ffffff" strokeWidth={1.5} />
-          <text x={cx} y={cy - 12} fill="#ef4444" fontSize={9} fontWeight="bold" textAnchor="middle">
-            ▼ WORST
-          </text>
-        </g>
-      );
-    }
-    const isImprovement = index === 0 || payload.paceDecimal < chartData[index - 1].paceDecimal;
-    const dotColor = isImprovement ? "#10b981" : "#ef4444";
-    return <circle cx={cx} cy={cy} r={3.5} fill={dotColor} stroke="#0f1117" strokeWidth={1.5} />;
-  };
 
   return (
     <Card className="border-app-border/40 !bg-[#0f1117] backdrop-blur-md">
@@ -353,7 +445,7 @@ export function RechartsPaceCard({ sessions }: { sessions: RunningLog[] }) {
       <div className="h-[280px] rounded-3xl border border-app-border/30 bg-slate-950/20 p-3 shadow-inner">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
+            <AreaChart data={markedChartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
               <defs>
                 <linearGradient id="paceLineGrad" x1="0" y1="0" x2="1" y2="0">
                   {lineStops}
@@ -385,7 +477,7 @@ export function RechartsPaceCard({ sessions }: { sessions: RunningLog[] }) {
                 stroke="url(#paceLineGrad)"
                 strokeWidth={3}
                 fill="url(#paceAreaGrad)"
-                dot={<CustomPaceDot />}
+                dot={<PaceDot />}
                 activeDot={{ r: 6, strokeWidth: 1.5, stroke: "#ffffff" }}
                 isAnimationActive={true}
                 animationDuration={1000}
@@ -426,47 +518,21 @@ export function RechartsSpeedCard({ sessions }: { sessions: RunningLog[] }) {
     return getExtremeIndices(chartData, "speed", false); // higher is better
   }, [chartData]);
 
+  const markedChartData = useMemo(
+    () =>
+      chartData.map((entry, index) => ({
+        ...entry,
+        previousSpeed: index > 0 ? chartData[index - 1].speed : entry.speed,
+        speedMarker: index === bestIndex ? "best" : index === worstIndex ? "worst" : undefined,
+      })),
+    [bestIndex, chartData, worstIndex]
+  );
+
   const hasData = chartData.length > 0;
 
   // Custom stops for gradient
   const lineStops = useMemo(() => generateGradientStops(chartData, "speed", false, 1.0), [chartData]);
   const areaStops = useMemo(() => generateGradientStops(chartData, "speed", false, 0.15), [chartData]);
-
-  // Custom Dot component with pulsing animations
-  const CustomSpeedDot = (props: any) => {
-    const { cx, cy, index, payload } = props;
-    if (index === bestIndex) {
-      return (
-        <g>
-          <circle cx={cx} cy={cy} r={14} fill="rgba(16, 185, 129, 0.15)" stroke="#10b981" strokeWidth={1.5}>
-            <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
-          </circle>
-          <circle cx={cx} cy={cy} r={5} fill="#10b981" stroke="#ffffff" strokeWidth={1.5} />
-          <text x={cx} y={cy - 12} fill="#10b981" fontSize={9} fontWeight="bold" textAnchor="middle">
-            ★ BEST
-          </text>
-        </g>
-      );
-    }
-    if (index === worstIndex) {
-      return (
-        <g>
-          <circle cx={cx} cy={cy} r={14} fill="rgba(239, 68, 68, 0.15)" stroke="#ef4444" strokeWidth={1.5}>
-            <animate attributeName="r" values="8;16;8" dur="2s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" />
-          </circle>
-          <circle cx={cx} cy={cy} r={5} fill="#ef4444" stroke="#ffffff" strokeWidth={1.5} />
-          <text x={cx} y={cy - 12} fill="#ef4444" fontSize={9} fontWeight="bold" textAnchor="middle">
-            ▼ WORST
-          </text>
-        </g>
-      );
-    }
-    const isImprovement = index === 0 || payload.speed > chartData[index - 1].speed;
-    const dotColor = isImprovement ? "#10b981" : "#ef4444";
-    return <circle cx={cx} cy={cy} r={3.5} fill={dotColor} stroke="#0f1117" strokeWidth={1.5} />;
-  };
 
   return (
     <Card className="border-app-border/40 !bg-[#0f1117] backdrop-blur-md">
@@ -477,7 +543,7 @@ export function RechartsSpeedCard({ sessions }: { sessions: RunningLog[] }) {
       <div className="h-[280px] rounded-3xl border border-app-border/30 bg-slate-950/20 p-3 shadow-inner">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
+            <AreaChart data={markedChartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
               <defs>
                 <linearGradient id="speedLineGrad" x1="0" y1="0" x2="1" y2="0">
                   {lineStops}
@@ -507,7 +573,7 @@ export function RechartsSpeedCard({ sessions }: { sessions: RunningLog[] }) {
                 stroke="url(#speedLineGrad)"
                 strokeWidth={3}
                 fill="url(#speedAreaGrad)"
-                dot={<CustomSpeedDot />}
+                dot={<SpeedDot />}
                 activeDot={{ r: 6, strokeWidth: 1.5, stroke: "#ffffff" }}
                 isAnimationActive={true}
                 animationDuration={1000}

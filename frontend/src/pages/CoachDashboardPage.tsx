@@ -36,6 +36,54 @@ type Athlete = {
   };
 };
 
+type GoalCategory = "protein" | "calories" | "gym" | "running" | "bodyWeight" | "strength";
+
+type PerformanceRun = {
+  id?: string;
+  _id?: string;
+  loggedAt?: string;
+  distanceKm: number;
+};
+
+type PerformanceWorkout = {
+  id?: string;
+  _id?: string;
+  name: string;
+  durationMinutes: number;
+  category: string;
+};
+
+type PerformanceNutrition = {
+  id?: string;
+  _id?: string;
+  mealName: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+};
+
+type PerformanceGoal = {
+  id?: string;
+  _id?: string;
+  title: string;
+  currentValue: number;
+  targetValue: number;
+  unit: string;
+};
+
+type AthletePerformanceData = {
+  athlete?: Athlete;
+  running: PerformanceRun[];
+  workouts: PerformanceWorkout[];
+  nutrition: PerformanceNutrition[];
+  goals: PerformanceGoal[];
+};
+
+function isGoalCategory(value: string): value is GoalCategory {
+  return ["protein", "calories", "gym", "running", "bodyWeight", "strength"].includes(value);
+}
+
 export default function CoachDashboardPage() {
   const { pushToast } = useToast();
   const [summary, setSummary] = useState({
@@ -52,7 +100,7 @@ export default function CoachDashboardPage() {
   const [profileTab, setProfileTab] = useState<"overview" | "performance" | "goals">("overview");
 
   // Dynamic state for active athlete
-  const [performanceData, setPerformanceData] = useState<any | null>(null);
+  const [performanceData, setPerformanceData] = useState<AthletePerformanceData | null>(null);
   const [isLoadingPerformance, setIsLoadingPerformance] = useState(false);
 
   // Notes and feedback inputs
@@ -118,7 +166,7 @@ export default function CoachDashboardPage() {
             [expandedAthleteId!]: res.data.athlete.profile?.coachFeedback || "",
           }));
         }
-      } catch (err) {
+      } catch {
         pushToast("Failed to load athlete logs.", "error");
       } finally {
         setIsLoadingPerformance(false);
@@ -134,7 +182,7 @@ export default function CoachDashboardPage() {
       await coachApi.updateNotes(athleteId, notesToSave);
       pushToast("Athlete notes updated securely.", "success");
       void loadData();
-    } catch (error) {
+    } catch {
       pushToast("Failed to update notes.", "error");
     }
   };
@@ -145,7 +193,7 @@ export default function CoachDashboardPage() {
       await coachApi.updateFeedback(athleteId, feedbackToSave);
       pushToast("Coach feedback sent to athlete dashboard.", "success");
       void loadData();
-    } catch (error) {
+    } catch {
       pushToast("Failed to send feedback.", "error");
     }
   };
@@ -181,13 +229,15 @@ export default function CoachDashboardPage() {
         deadline: "",
       });
       void loadData();
-    } catch (error) {
+    } catch {
       pushToast("Failed to assign goal.", "error");
     }
   };
 
   // Adjust unit based on category selection
   const handleCategoryChange = (val: string) => {
+    if (!isGoalCategory(val)) return;
+
     let unit = "g";
     if (val === "calories") unit = "kcal";
     else if (val === "gym") unit = "sessions";
@@ -196,7 +246,7 @@ export default function CoachDashboardPage() {
 
     setGoalForm((prev) => ({
       ...prev,
-      category: val as any,
+      category: val,
       unit,
     }));
   };
@@ -361,7 +411,7 @@ export default function CoachDashboardPage() {
                                   <div className="h-[140px] bg-slate-950/20 p-2 rounded-2xl border border-app-border/30">
                                     <ResponsiveContainer width="100%" height="100%">
                                       <BarChart
-                                        data={performanceData.running.map((r: any, idx: number) => ({
+                                        data={performanceData.running.map((r, idx) => ({
                                           name: r.loggedAt ? new Date(r.loggedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : `Run ${idx + 1}`,
                                           km: r.distanceKm,
                                         }))}
@@ -387,7 +437,7 @@ export default function CoachDashboardPage() {
                                     <p className="text-xs text-app-text-soft italic">No workouts logged.</p>
                                   ) : (
                                     <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                                      {performanceData.workouts.slice(-3).map((w: any) => (
+                                      {performanceData.workouts.slice(-3).map((w) => (
                                         <div key={w._id || w.id} className="bg-slate-950/20 p-2 rounded-xl border border-app-border/20 text-xs">
                                           <div className="flex justify-between font-semibold">
                                             <span>{w.name}</span>
@@ -407,7 +457,7 @@ export default function CoachDashboardPage() {
                                     <p className="text-xs text-app-text-soft italic">No meals logged.</p>
                                   ) : (
                                     <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                                      {performanceData.nutrition.slice(-3).map((n: any) => (
+                                      {performanceData.nutrition.slice(-3).map((n) => (
                                         <div key={n._id || n.id} className="bg-slate-950/20 p-2 rounded-xl border border-app-border/20 text-xs">
                                           <div className="flex justify-between font-semibold">
                                             <span>{n.mealName}</span>
@@ -437,7 +487,7 @@ export default function CoachDashboardPage() {
                               <p className="text-xs text-app-text-soft">Loading goal program checklist...</p>
                             ) : performanceData && performanceData.goals.length > 0 ? (
                               <div className="grid md:grid-cols-2 gap-3">
-                                {performanceData.goals.map((goal: any) => {
+                                {performanceData.goals.map((goal) => {
                                   const pct = Math.min(100, Math.round(((goal.currentValue || 0) / (goal.targetValue || 1)) * 100));
                                   return (
                                     <div key={goal._id || goal.id} className="bg-slate-950/20 p-3 rounded-2xl border border-app-border/20 text-xs">

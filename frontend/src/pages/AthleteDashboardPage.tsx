@@ -4,13 +4,21 @@ import axios from "axios";
 import { dashboardApi, sleepApi } from "../api/api";
 import BarChartCard from "../components/charts/BarChartCard";
 import LineChartCard from "../components/charts/LineChartCard";
-import StatCard from "../components/dashboard/StatCard";
+import {
+  AIInsightCard,
+  AchievementStrip,
+  PremiumMetricCard,
+  ReadinessCard,
+  TrainingHeatmap,
+  TrainingTimeline,
+} from "../components/dashboard/PerformanceCockpit";
 import PageHeader from "../components/layout/PageHeader";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import ProgressBar from "../components/ui/ProgressBar";
 import ProgressRing from "../components/ui/ProgressRing";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 import type { ChartData } from "chart.js";
@@ -28,6 +36,7 @@ type SleepEntry = {
 
 export default function AthleteDashboardPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { pushToast } = useToast();
   const [stats, setStats] = useState<StatCardData[]>([
     { label: "Protein intake", value: "0g / 170g", delta: "No meals logged yet", tone: "neutral" },
@@ -48,6 +57,7 @@ export default function AthleteDashboardPage() {
   const [runningChartData, setRunningChartData] = useState<LineChartState>({ labels: [], datasets: [] });
   const [strengthChartData, setStrengthChartData] = useState<BarChartState>({ labels: [], datasets: [] });
   const [performanceScore, setPerformanceScore] = useState(0);
+  const [readinessScore, setReadinessScore] = useState(0);
   const [sleepHoursInput, setSleepHoursInput] = useState("");
   const [sleepNoteInput, setSleepNoteInput] = useState("");
   const [sleepLogs, setSleepLogs] = useState<SleepEntry[]>([]);
@@ -113,6 +123,7 @@ export default function AthleteDashboardPage() {
       const hasEnoughProfileData = Boolean(data.macroPlan?.hasEnoughProfileData);
 
       setPerformanceScore(score);
+      setReadinessScore(readiness);
       setSleepDayInfo({ today: sleepToday, yesterday: sleepYesterday, target: sleepTarget });
       setNeedsOnboarding(!hasEnoughProfileData);
       setTodayPlan({
@@ -302,10 +313,10 @@ export default function AthleteDashboardPage() {
   return (
     <div className="app-page">
       <PageHeader
-        eyebrow="Athlete dashboard"
-        title="Everything that matters today, in one performance cockpit."
-        description="Monitor calories, protein, workouts, sleep, hydration, running pace, and goal completion without losing context."
-        badge={`Performance score ${performanceScore}`}
+        eyebrow={`Good morning, ${user?.name?.split(" ")[0] ?? "athlete"}`}
+        title="How you are doing, what to do today, and whether you are improving."
+        description="Athlytic turns daily training, nutrition, running, and recovery data into clear status, insight, action, and progress."
+        badge={`Readiness ${readinessScore || performanceScore}/100`}
       />
 
       {needsOnboarding ? (
@@ -342,17 +353,70 @@ export default function AthleteDashboardPage() {
       ) : null}
 
       {isLoading ? (
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className="skeleton h-36" />
-          ))}
+        <section className="grid gap-6">
+          <div className="skeleton h-[390px]" />
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="skeleton h-44" />
+            ))}
+          </div>
         </section>
       ) : (
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        {stats.map((stat) => (
-          <StatCard key={stat.label} {...stat} />
-        ))}
-      </section>
+        <section className="grid gap-6">
+          <ReadinessCard
+            score={readinessScore || performanceScore || 68}
+            recovery={readinessScore ? Math.min(96, readinessScore + 8) : 78}
+            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 82}
+            trainingLoad={72}
+          />
+
+          <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
+            <AIInsightCard
+              insight={
+                insights[0] ||
+                "Your latest profile suggests a balanced training day. Keep the main session around RPE 7-8, finish with mobility, and close the nutrition gap after training."
+              }
+            />
+            <TrainingTimeline />
+          </div>
+
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <PremiumMetricCard
+              label="Protein"
+              value={stats[0]?.value ?? "0g / 140g"}
+              target={`${todayPlan.proteinTarget || 140}g`}
+              trend={stats[0]?.delta ?? "Log meals to compare trends"}
+              progress={todayPlan.proteinTarget ? Math.round(((todayPlan.proteinTarget - todayPlan.proteinLeft) / todayPlan.proteinTarget) * 100) : 0}
+              emptyAction="Log meals to track protein and recovery fuel."
+            />
+            <PremiumMetricCard
+              label="Calories"
+              value={stats[1]?.value ?? "0 kcal"}
+              target={`${todayPlan.caloriesTarget || 2500} kcal`}
+              trend={stats[1]?.delta ?? "Log meals to compare trends"}
+              progress={todayPlan.caloriesTarget ? Math.round(((todayPlan.caloriesTarget - todayPlan.caloriesLeft) / todayPlan.caloriesTarget) * 100) : 0}
+              emptyAction="Add your first meal to activate fueling insight."
+            />
+            <PremiumMetricCard
+              label="Sleep"
+              value={sleepDayInfo.today > 0 ? `${sleepDayInfo.today} hrs` : "No sleep data"}
+              target={`${sleepDayInfo.target}h`}
+              trend={stats[2]?.delta ?? "Connect or log sleep"}
+              progress={sleepDayInfo.today > 0 ? Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100) : 0}
+              emptyAction="Log sleep to reveal recovery readiness."
+            />
+            <PremiumMetricCard
+              label="Hydration"
+              value={`${Math.max(0, todayPlan.waterTarget - todayPlan.waterLeft).toFixed(1)}L / ${todayPlan.waterTarget || 3}L`}
+              target={`${todayPlan.waterTarget || 3}L`}
+              trend={`${todayPlan.waterLeft}L remaining`}
+              progress={todayPlan.waterTarget ? Math.round(((todayPlan.waterTarget - todayPlan.waterLeft) / todayPlan.waterTarget) * 100) : 0}
+              emptyAction="Start tracking water to support training output."
+            />
+          </section>
+
+          <AchievementStrip />
+        </section>
       )}
 
       <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
@@ -386,6 +450,8 @@ export default function AthleteDashboardPage() {
         </div>
 
         <div className="grid gap-6">
+          <TrainingHeatmap />
+
           <Card>
             <h3 className="text-lg font-semibold text-app-text">Today plan</h3>
             <p className="mt-2 text-sm text-app-text-soft">

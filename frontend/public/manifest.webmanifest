@@ -1,0 +1,33 @@
+{
+  "name": "Athlytic - Performance OS",
+  "short_name": "Athlytic",
+  "description": "A premium athlete performance operating system for training, recovery, nutrition, and coaching.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080B12",
+  "theme_color": "#5786ff",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Log Run",
+      "short_name": "Run",
+      "url": "/running",
+      "description": "Open running performance tracking"
+    },
+    {
+      "name": "Today Dashboard",
+      "short_name": "Today",
+      "url": "/dashboard",
+      "description": "Open today's athlete cockpit"
+    }
+  ]
+}

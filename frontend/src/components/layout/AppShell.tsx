@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useBillingPlan } from "../../lib/plans";
 import Button from "../ui/Button";
+import QuickLog from "./QuickLog";
 
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: "⌁" },
@@ -19,6 +20,13 @@ const navItems = [
   { label: "Profile", path: "/profile", icon: "●" },
 ];
 
+type RunningReportRun = {
+  distanceKm?: number;
+  pace?: string;
+  loggedAt?: string;
+  createdAt?: string;
+};
+
 export default function AppShell() {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuth();
@@ -27,6 +35,7 @@ export default function AppShell() {
 
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showQuickLog, setShowQuickLog] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showReportModal, setShowReportModal] = useState(false);
@@ -54,12 +63,12 @@ export default function AppShell() {
       }
 
       // Calculate Total Km
-      const totalKm = runs.reduce((sum: number, run: any) => sum + (run.distanceKm ?? 0), 0);
+      const totalKm = runs.reduce((sum: number, run: RunningReportRun) => sum + (run.distanceKm ?? 0), 0);
       
       // Calculate Average Pace
       let totalSeconds = 0;
       let count = 0;
-      runs.forEach((run: any) => {
+      runs.forEach((run: RunningReportRun) => {
         if (!run.pace) return;
         const match = run.pace.match(/(\d+):(\d+)/);
         if (match) {
@@ -87,7 +96,7 @@ export default function AppShell() {
       // Calculate Most Active Day
       const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       const counts: Record<string, number> = {};
-      runs.forEach((run: any) => {
+      runs.forEach((run: RunningReportRun) => {
         const date = run.loggedAt || run.createdAt;
         if (date) {
           const dayName = days[new Date(date).getDay()];
@@ -147,7 +156,7 @@ export default function AppShell() {
         <div className="absolute -right-24 top-[22%] h-72 w-72 rounded-full bg-app-accent/16 blur-3xl" />
       </div>
 
-      <div className="relative mx-auto flex min-h-screen max-w-[1600px] flex-col px-3 pb-4 pt-3 md:px-5 lg:flex-row lg:gap-5 lg:pb-6 lg:pt-5">
+      <div className="relative mx-auto flex min-h-screen max-w-[1600px] flex-col px-3 pb-24 pt-3 md:px-5 lg:flex-row lg:gap-5 lg:pb-6 lg:pt-5">
         <aside className="glass-panel mb-4 flex w-full flex-col gap-5 p-4 lg:sticky lg:top-5 lg:mb-0 lg:h-[calc(100vh-2.5rem)] lg:w-80 lg:p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -194,8 +203,8 @@ export default function AppShell() {
                 className={({ isActive }) =>
                   `group flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
                     isActive
-                      ? "bg-gradient-to-r from-app-primary to-app-primary-strong text-white shadow-soft"
-                      : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
+                      ? "bg-app-primary/14 text-app-text ring-1 ring-inset ring-app-primary/35"
+                      : "text-app-text-soft hover:translate-x-1 hover:bg-app-surface-strong hover:text-app-text"
                   }`
                 }
               >
@@ -203,7 +212,7 @@ export default function AppShell() {
                   <>
                     <span
                       className={`grid h-7 w-7 place-items-center rounded-xl text-xs transition ${
-                        isActive ? "bg-white/16 text-app-accent" : "bg-app-surface-strong text-app-text-soft group-hover:text-app-primary"
+                        isActive ? "bg-app-primary text-white" : "bg-app-surface-strong text-app-text-soft group-hover:text-app-primary"
                       }`}
                     >
                       {item.icon}
@@ -272,8 +281,8 @@ export default function AppShell() {
             <div className="relative z-50 border-b border-app-border/80 bg-app-surface/58 px-5 py-4 backdrop-blur md:px-8">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <p className="text-sm text-app-text-soft">Athlete intelligence platform</p>
-                  <h2 className="text-2xl font-bold text-app-text">Train smarter. Recover faster. Coach with context.</h2>
+                  <p className="text-sm text-app-text-soft">Good morning, {user?.name?.split(" ")[0] ?? "athlete"}</p>
+                  <h2 className="text-2xl font-bold text-app-text">You&apos;re ready to make the next session count.</h2>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="metric-chip">Live data</span>
                     <span className="metric-chip">Daily reset</span>
@@ -310,12 +319,47 @@ export default function AppShell() {
                 </div>
               </div>
             </div>
-            <div className="px-5 py-6 md:px-8">
+            <div className="bottom-safe px-5 py-6 md:px-8 lg:pb-8">
               <Outlet />
             </div>
           </div>
         </main>
       </div>
+
+      <nav className="fixed inset-x-3 bottom-3 z-[70] grid grid-cols-5 gap-1 rounded-[1.35rem] border border-app-border/80 bg-app-surface/95 p-2 shadow-lift backdrop-blur-xl lg:hidden">
+        {[
+          { label: "Home", path: "/dashboard" },
+          { label: "Training", path: "/workouts" },
+          { label: "Log", path: "#" },
+          { label: "Progress", path: "/running" },
+          { label: "Profile", path: "/profile" },
+        ].map((item) =>
+          item.path === "#" ? (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setShowQuickLog(true)}
+              className="focus-ring grid place-items-center rounded-2xl bg-app-accent px-2 py-3 text-xs font-black text-slate-950"
+            >
+              +
+            </button>
+          ) : (
+            <NavLink
+              key={item.label}
+              to={item.path}
+              className={({ isActive }) =>
+                `focus-ring rounded-2xl px-2 py-3 text-center text-[11px] font-semibold transition ${
+                  isActive ? "bg-app-primary/14 text-app-primary" : "text-app-text-soft"
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          )
+        )}
+      </nav>
+
+      <QuickLog isOpen={showQuickLog} onOpen={() => setShowQuickLog(true)} onClose={() => setShowQuickLog(false)} />
 
       {/* Weekly Performance Report Modal */}
       {showReportModal && (

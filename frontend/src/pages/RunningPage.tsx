@@ -24,6 +24,10 @@ type RunningLog = {
   loggedAt?: string;
 };
 
+type RunningApiLog = Partial<RunningLog> & {
+  id: string;
+};
+
 type RunningForm = {
   distanceKm: string;
   durationMinutes: string;
@@ -98,7 +102,7 @@ export default function RunningPage() {
     const response = await runningApi.list();
     const rows = Array.isArray(response.data) ? response.data : [];
     setSessions(
-      rows.map((entry: any) => ({
+      rows.map((entry: RunningApiLog) => ({
         id: entry.id,
         distanceKm: entry.distanceKm ?? 0,
         durationMinutes: entry.durationMinutes ?? 0,
