@@ -380,39 +380,47 @@ export default function AthleteDashboardPage() {
             <TrainingTimeline />
           </div>
 
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <PremiumMetricCard
-              label="Protein"
-              value={stats[0]?.value ?? "0g / 140g"}
-              target={`${todayPlan.proteinTarget || 140}g`}
-              trend={stats[0]?.delta ?? "Log meals to compare trends"}
-              progress={todayPlan.proteinTarget ? Math.round(((todayPlan.proteinTarget - todayPlan.proteinLeft) / todayPlan.proteinTarget) * 100) : 0}
-              emptyAction="Log meals to track protein and recovery fuel."
-            />
-            <PremiumMetricCard
-              label="Calories"
-              value={stats[1]?.value ?? "0 kcal"}
-              target={`${todayPlan.caloriesTarget || 2500} kcal`}
-              trend={stats[1]?.delta ?? "Log meals to compare trends"}
-              progress={todayPlan.caloriesTarget ? Math.round(((todayPlan.caloriesTarget - todayPlan.caloriesLeft) / todayPlan.caloriesTarget) * 100) : 0}
-              emptyAction="Add your first meal to activate fueling insight."
-            />
-            <PremiumMetricCard
-              label="Sleep"
-              value={sleepDayInfo.today > 0 ? `${sleepDayInfo.today} hrs` : "No sleep data"}
-              target={`${sleepDayInfo.target}h`}
-              trend={stats[2]?.delta ?? "Connect or log sleep"}
-              progress={sleepDayInfo.today > 0 ? Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100) : 0}
-              emptyAction="Log sleep to reveal recovery readiness."
-            />
-            <PremiumMetricCard
-              label="Hydration"
-              value={`${Math.max(0, todayPlan.waterTarget - todayPlan.waterLeft).toFixed(1)}L / ${todayPlan.waterTarget || 3}L`}
-              target={`${todayPlan.waterTarget || 3}L`}
-              trend={`${todayPlan.waterLeft}L remaining`}
-              progress={todayPlan.waterTarget ? Math.round(((todayPlan.waterTarget - todayPlan.waterLeft) / todayPlan.waterTarget) * 100) : 0}
-              emptyAction="Start tracking water to support training output."
-            />
+          <section className="mobile-snap-row -mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-4">
+            <div className="min-w-[82vw] snap-start md:min-w-0">
+              <PremiumMetricCard
+                label="Protein"
+                value={stats[0]?.value ?? "0g / 140g"}
+                target={`${todayPlan.proteinTarget || 140}g`}
+                trend={stats[0]?.delta ?? "Log meals to compare trends"}
+                progress={todayPlan.proteinTarget ? Math.round(((todayPlan.proteinTarget - todayPlan.proteinLeft) / todayPlan.proteinTarget) * 100) : 0}
+                emptyAction="Log meals to track protein and recovery fuel."
+              />
+            </div>
+            <div className="min-w-[82vw] snap-start md:min-w-0">
+              <PremiumMetricCard
+                label="Calories"
+                value={stats[1]?.value ?? "0 kcal"}
+                target={`${todayPlan.caloriesTarget || 2500} kcal`}
+                trend={stats[1]?.delta ?? "Log meals to compare trends"}
+                progress={todayPlan.caloriesTarget ? Math.round(((todayPlan.caloriesTarget - todayPlan.caloriesLeft) / todayPlan.caloriesTarget) * 100) : 0}
+                emptyAction="Add your first meal to activate fueling insight."
+              />
+            </div>
+            <div className="min-w-[82vw] snap-start md:min-w-0">
+              <PremiumMetricCard
+                label="Sleep"
+                value={sleepDayInfo.today > 0 ? `${sleepDayInfo.today} hrs` : "No sleep data"}
+                target={`${sleepDayInfo.target}h`}
+                trend={stats[2]?.delta ?? "Connect or log sleep"}
+                progress={sleepDayInfo.today > 0 ? Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100) : 0}
+                emptyAction="Log sleep to reveal recovery readiness."
+              />
+            </div>
+            <div className="min-w-[82vw] snap-start md:min-w-0">
+              <PremiumMetricCard
+                label="Hydration"
+                value={`${Math.max(0, todayPlan.waterTarget - todayPlan.waterLeft).toFixed(1)}L / ${todayPlan.waterTarget || 3}L`}
+                target={`${todayPlan.waterTarget || 3}L`}
+                trend={`${todayPlan.waterLeft}L remaining`}
+                progress={todayPlan.waterTarget ? Math.round(((todayPlan.waterTarget - todayPlan.waterLeft) / todayPlan.waterTarget) * 100) : 0}
+                emptyAction="Start tracking water to support training output."
+              />
+            </div>
           </section>
 
           <AchievementStrip />

@@ -252,13 +252,13 @@ export function TrainingHeatmap() {
 
 export function AchievementStrip() {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="editorial-strip grid gap-3 lg:grid-cols-3">
       {[
         { label: "7 day streak", detail: "Training consistency reached 92%." },
         { label: "New PB", detail: "5K personal best trend detected." },
         { label: "Protein target", detail: "On track for today's macro goal." },
       ].map((item) => (
-        <Card key={item.label} className="py-4">
+        <Card key={item.label} className="border-white/55 bg-white/52 py-4 shadow-none hover:bg-white/72">
           <p className="field-label">{item.label}</p>
           <p className="mt-2 text-sm text-app-text-soft">{item.detail}</p>
         </Card>
