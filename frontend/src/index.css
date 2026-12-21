@@ -166,6 +166,35 @@
     @apply -translate-y-0.5 border-app-primary/35 bg-app-surface;
   }
 
+  .editorial-card {
+    @apply relative overflow-hidden rounded-[1.75rem] border border-white/10 p-5 text-white shadow-lift md:p-6;
+    background: linear-gradient(145deg, rgb(25 72 76), rgb(12 28 32) 66%);
+  }
+
+  .editorial-card::before {
+    content: "";
+    position: absolute;
+    inset: -35% 34% 40% -12%;
+    background: radial-gradient(circle, rgb(var(--accent) / 0.18), transparent 64%);
+    pointer-events: none;
+  }
+
+  .editorial-card--plum {
+    background: linear-gradient(145deg, rgb(77 34 76), rgb(27 23 48) 70%);
+  }
+
+  .editorial-card--blue {
+    background: linear-gradient(145deg, rgb(24 67 93), rgb(14 31 49) 70%);
+  }
+
+  .editorial-card .field-label {
+    color: rgb(255 255 255 / 0.64);
+  }
+
+  .editorial-metric {
+    @apply rounded-2xl border border-white/10 bg-black/10 p-3 backdrop-blur-sm;
+  }
+
   .interactive-card {
     @apply transition duration-300 ease-out hover:-translate-y-1;
   }

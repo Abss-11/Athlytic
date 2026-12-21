@@ -43,17 +43,21 @@ export function ReadinessCard({
   const animatedScore = useAnimatedNumber(score);
   const clampedScore = Math.min(100, Math.max(0, score));
   const status = clampedScore >= 80 ? "Ready for intensity" : clampedScore >= 60 ? "Monitor load" : "Prioritize recovery";
-  const statusClass = clampedScore >= 80 ? "text-app-success" : clampedScore >= 60 ? "text-app-warning" : "text-app-danger";
   const circumference = 2 * Math.PI * 76;
   const dashOffset = circumference - (clampedScore / 100) * circumference;
 
   return (
-    <Card className="min-h-[350px] border-app-primary/30 bg-app-surface/95">
+    <Card className="editorial-card min-h-[350px] border-white/10 bg-transparent">
       <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="field-label">Today&apos;s readiness</p>
-          <h3 className={`display-heading mt-3 text-4xl ${statusClass}`}>{status}</h3>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-app-text-soft">
+          <div className="flex items-center gap-3">
+            <p className="field-label">Today&apos;s readiness</p>
+            <span className="rounded-full border border-app-accent/25 bg-app-accent/12 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-app-accent">
+              Live signal
+            </span>
+          </div>
+          <h3 className="display-heading mt-4 max-w-xl text-5xl text-white">{status}</h3>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-white/68">
             Your current state blends performance score, sleep, recovery, and training load into one action signal.
           </p>
         </div>
@@ -73,8 +77,8 @@ export function ReadinessCard({
           </svg>
           <div className="absolute inset-0 grid place-items-center text-center">
             <div>
-            <p className="display-heading text-6xl text-app-text">{animatedScore}</p>
-              <p className="text-sm font-semibold text-app-text-soft">/ 100</p>
+              <p className="display-heading text-6xl text-white">{animatedScore}</p>
+              <p className="text-sm font-semibold text-white/58">/ 100</p>
             </div>
           </div>
         </div>
@@ -88,9 +92,9 @@ export function ReadinessCard({
           { label: "Fatigue", value: 18, suffix: "%", text: "Low" },
           { label: "Training Load", value: trainingLoad, suffix: "%" },
         ].map((item) => (
-          <div key={item.label} className="surface-tile">
+          <div key={item.label} className="editorial-metric">
             <p className="field-label">{item.label}</p>
-            <p className="mt-2 text-xl font-bold text-app-text">{item.text ?? `${item.value}${item.suffix}`}</p>
+            <p className="mt-2 text-xl font-bold text-white">{item.text ?? `${item.value}${item.suffix}`}</p>
             <div className="mt-3">
               <ProgressBar value={item.text ? 82 : item.value} />
             </div>
@@ -117,9 +121,10 @@ export function PremiumMetricCard({
   emptyAction?: string;
 }) {
   const hasData = progress > 0;
+  const cardTone = label === "Sleep" ? "editorial-card--plum" : label === "Hydration" ? "editorial-card--blue" : "";
 
   return (
-    <Card className="min-h-40">
+    <Card className={`editorial-card min-h-40 ${cardTone}`}>
       <div className="flex h-full flex-col">
         <div className="flex items-start justify-between gap-3">
           <p className="field-label">{label}</p>
@@ -127,17 +132,17 @@ export function PremiumMetricCard({
         </div>
         {hasData ? (
           <>
-            <p className="mt-4 text-3xl font-black text-app-text">{value}</p>
-            <p className="mt-1 text-sm text-app-text-soft">Target {target}</p>
+            <p className="mt-4 text-3xl font-black text-white">{value}</p>
+            <p className="mt-1 text-sm text-white/62">Target {target}</p>
             <div className="mt-5">
               <ProgressBar value={progress} />
             </div>
-            <p className="mt-3 text-xs font-semibold text-app-success">{trend}</p>
+            <p className="mt-3 text-xs font-semibold text-app-accent">{trend}</p>
           </>
         ) : (
           <div className="mt-5">
-            <p className="text-lg font-semibold text-app-text">No data yet</p>
-            <p className="mt-2 text-sm leading-6 text-app-text-soft">{emptyAction ?? "Log your first entry to activate this metric."}</p>
+            <p className="text-lg font-semibold text-white">No data yet</p>
+            <p className="mt-2 text-sm leading-6 text-white/68">{emptyAction ?? "Log your first entry to activate this metric."}</p>
           </div>
         )}
       </div>
@@ -147,7 +152,7 @@ export function PremiumMetricCard({
 
 export function AIInsightCard({ insight }: { insight: string }) {
   return (
-    <Card className="border-app-accent/30 bg-[linear-gradient(135deg,rgb(var(--surface)/0.96),rgb(var(--accent)/0.08))]">
+    <Card className="editorial-card editorial-card--blue border-white/10 bg-transparent">
       <div className="flex items-start gap-4">
         <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-app-accent/16 text-sm font-black text-app-accent">
           ✦
@@ -155,16 +160,16 @@ export function AIInsightCard({ insight }: { insight: string }) {
         </span>
         <div>
           <p className="field-label">AI Coach</p>
-          <h3 className="mt-2 text-2xl font-bold text-app-text">Your body is ready for focused work.</h3>
-          <p className="mt-3 text-sm leading-7 text-app-text-soft">{insight}</p>
+          <h3 className="display-heading mt-2 text-4xl text-white">Your body is ready for focused work.</h3>
+          <p className="mt-3 text-sm leading-7 text-white/68">{insight}</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="surface-tile">
+            <div className="editorial-metric">
               <p className="field-label">Recommended</p>
-              <p className="mt-2 font-semibold text-app-text">Football or intervals · 75-90 min</p>
+              <p className="mt-2 font-semibold text-white">Football or intervals · 75-90 min</p>
             </div>
-            <div className="surface-tile">
+            <div className="editorial-metric">
               <p className="field-label">Recovery</p>
-              <p className="mt-2 font-semibold text-app-text">Hydrate + 40g protein post session</p>
+              <p className="mt-2 font-semibold text-white">Hydrate + 40g protein post session</p>
             </div>
           </div>
           <Button className="mt-5" variant="ghost" type="button">
