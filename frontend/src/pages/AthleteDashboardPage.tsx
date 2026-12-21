@@ -314,8 +314,8 @@ export default function AthleteDashboardPage() {
     <div className="app-page">
       <PageHeader
         eyebrow={`Good morning, ${user?.name?.split(" ")[0] ?? "athlete"}`}
-        title="How you are doing, what to do today, and whether you are improving."
-        description="Athlytic turns daily training, nutrition, running, and recovery data into clear status, insight, action, and progress."
+        title="Your health, training, and next move in one place."
+        description="One calm read on how you are doing today, what to do next, and whether your performance is moving forward."
         badge={`Readiness ${readinessScore || performanceScore}/100`}
       />
 

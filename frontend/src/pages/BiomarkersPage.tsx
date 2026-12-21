@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { biomarkerApi } from "../api/api";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
@@ -28,7 +28,7 @@ export default function BiomarkersPage() {
     testosterone: "",
   });
 
-  async function fetchLogs() {
+  const fetchLogs = useCallback(async () => {
     try {
       const { data } = await biomarkerApi.list();
       setLogs(data);
@@ -37,11 +37,11 @@ export default function BiomarkersPage() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [pushToast]);
 
   useEffect(() => {
-    fetchLogs();
-  }, []);
+    void fetchLogs();
+  }, [fetchLogs]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,7 +55,7 @@ export default function BiomarkersPage() {
       pushToast("Lab results logged successfully", "success");
       setIsModalOpen(false);
       setForm({ ferritin: "", vitaminD: "", cortisol: "", testosterone: "" });
-      fetchLogs();
+      void fetchLogs();
     } catch {
       pushToast("Failed to log lab results", "error");
     }

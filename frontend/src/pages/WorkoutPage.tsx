@@ -113,7 +113,7 @@ const bodyRegionOptions = [
 const intensityOptions: WorkoutIntensity[] = ["Low", "Medium", "High", "Max"];
 
 const selectClassName =
-  "w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-sm text-app-text outline-none transition focus:border-app-primary focus:ring-4 focus:ring-app-primary/15";
+  "w-full rounded-[1.1rem] border border-app-border bg-app-surface px-4 py-3 text-sm text-app-text outline-none transition focus:border-app-primary focus:ring-4 focus:ring-app-primary/15";
 
 const emptySummary: WorkoutSummary = {
   today: { sessions: 0, exercises: 0, sets: 0, durationMinutes: 0, avgSetWeightKg: 0 },

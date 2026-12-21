@@ -48,11 +48,11 @@ export function ReadinessCard({
   const dashOffset = circumference - (clampedScore / 100) * circumference;
 
   return (
-    <Card className="min-h-[390px] border-app-primary/30 bg-app-surface/95">
+    <Card className="min-h-[350px] border-app-primary/30 bg-app-surface/95">
       <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="field-label">Today&apos;s readiness</p>
-          <h3 className={`mt-3 text-2xl font-bold uppercase ${statusClass}`}>{status}</h3>
+          <h3 className={`display-heading mt-3 text-4xl ${statusClass}`}>{status}</h3>
           <p className="mt-3 max-w-xl text-sm leading-6 text-app-text-soft">
             Your current state blends performance score, sleep, recovery, and training load into one action signal.
           </p>
@@ -73,7 +73,7 @@ export function ReadinessCard({
           </svg>
           <div className="absolute inset-0 grid place-items-center text-center">
             <div>
-              <p className="text-5xl font-black text-app-text">{animatedScore}</p>
+            <p className="display-heading text-6xl text-app-text">{animatedScore}</p>
               <p className="text-sm font-semibold text-app-text-soft">/ 100</p>
             </div>
           </div>
@@ -147,11 +147,11 @@ export function PremiumMetricCard({
 
 export function AIInsightCard({ insight }: { insight: string }) {
   return (
-    <Card className="border-purple-400/30 bg-[linear-gradient(135deg,rgb(var(--surface)/0.96),rgb(120_90_255/0.10))]">
+    <Card className="border-app-accent/30 bg-[linear-gradient(135deg,rgb(var(--surface)/0.96),rgb(var(--accent)/0.08))]">
       <div className="flex items-start gap-4">
-        <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-purple-500/16 text-sm font-black text-purple-300">
-          AI
-          <span className="absolute inset-0 rounded-2xl border border-purple-300/25 animate-pulse" />
+        <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-app-accent/16 text-sm font-black text-app-accent">
+          ✦
+          <span className="absolute inset-0 rounded-2xl border border-app-accent/25 animate-pulse" />
         </span>
         <div>
           <p className="field-label">AI Coach</p>
