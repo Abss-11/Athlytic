@@ -198,7 +198,7 @@ export default function ProfilePage() {
       />
 
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[620px]">
           <p className="field-label">Identity and physiology</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Athlete profile inputs</h3>
           <div className="mt-5 grid gap-4">
@@ -334,7 +334,7 @@ export default function ProfilePage() {
         </Card>
 
         <div className="grid gap-6">
-          <Card>
+          <Card className="editorial-card editorial-card--surface">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="field-label">Subscription</p>
@@ -359,7 +359,7 @@ export default function ProfilePage() {
             </div>
           </Card>
 
-          <Card>
+          <Card className="editorial-card editorial-card--surface">
             <p className="field-label">Generated plan</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Personalized daily targets</h3>
             {isLoading ? (
@@ -398,7 +398,7 @@ export default function ProfilePage() {
             )}
           </Card>
 
-          <Card>
+          <Card className="editorial-card editorial-card--surface">
             <p className="field-label">Personalization output</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">AI guidance + diet suggestions</h3>
             <div className="mt-5 grid gap-3">

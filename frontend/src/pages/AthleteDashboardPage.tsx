@@ -59,6 +59,8 @@ export default function AthleteDashboardPage() {
   const [strengthChartData, setStrengthChartData] = useState<BarChartState>({ labels: [], datasets: [] });
   const [performanceScore, setPerformanceScore] = useState(0);
   const [readinessScore, setReadinessScore] = useState(0);
+  const [trainingLoad, setTrainingLoad] = useState(0);
+  const [todayWorkoutCount, setTodayWorkoutCount] = useState(0);
   const [sleepHoursInput, setSleepHoursInput] = useState("");
   const [sleepNoteInput, setSleepNoteInput] = useState("");
   const [sleepLogs, setSleepLogs] = useState<SleepEntry[]>([]);
@@ -117,6 +119,7 @@ export default function AthleteDashboardPage() {
       const sleepToday = dailyStats.sleep?.today || 0;
       const sleepYesterday = dailyStats.sleep?.yesterday || 0;
       const sleepTarget = dailyStats.sleep?.target || 8;
+      const loggedTrainingLoad = dailyStats.trainingLoad?.today || 0;
       const caloriesTarget = dailyStats.calories?.target || 2500;
       const carbsTarget = dailyStats.carbs?.target || 250;
       const fatsTarget = dailyStats.fats?.target || 75;
@@ -125,6 +128,8 @@ export default function AthleteDashboardPage() {
 
       setPerformanceScore(score);
       setReadinessScore(readiness);
+      setTrainingLoad(loggedTrainingLoad);
+      setTodayWorkoutCount(dailyStats.workouts?.today || 0);
       setSleepDayInfo({ today: sleepToday, yesterday: sleepYesterday, target: sleepTarget });
       setNeedsOnboarding(!hasEnoughProfileData);
       setTodayPlan({
@@ -365,16 +370,16 @@ export default function AthleteDashboardPage() {
       ) : (
         <section className="grid gap-6">
           <ReadinessCard
-            score={readinessScore || performanceScore || 68}
-            recovery={readinessScore ? Math.min(96, readinessScore + 8) : 78}
-            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 82}
-            trainingLoad={72}
+            score={readinessScore || performanceScore}
+            recovery={readinessScore}
+            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 0}
+            trainingLoad={trainingLoad}
           />
 
           <RecoverySignalCards
-            readiness={readinessScore || performanceScore || 68}
-            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 82}
-            trainingLoad={72}
+            readiness={readinessScore || performanceScore}
+            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 0}
+            trainingLoad={trainingLoad}
           />
 
           <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
@@ -383,13 +388,20 @@ export default function AthleteDashboardPage() {
                 insights[0] ||
                 "Your latest profile suggests a balanced training day. Keep the main session around RPE 7-8, finish with mobility, and close the nutrition gap after training."
               }
+              hasActivity={nutritionItems.length > 0 || todayWorkoutCount > 0 || sleepDayInfo.today > 0}
+              onOpen={(path) => navigate(path)}
             />
-            <TrainingTimeline />
+            <TrainingTimeline
+              hasMeal={nutritionItems.length > 0}
+              hasWorkout={todayWorkoutCount > 0}
+              hasSleep={sleepDayInfo.today > 0}
+              onOpen={(path) => navigate(path)}
+            />
           </div>
 
           <section className="mobile-snap-row -mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-4">
             <div className="min-w-[82vw] snap-start md:min-w-0">
-              <PremiumMetricCard
+            <PremiumMetricCard
                 label="Protein"
                 value={stats[0]?.value ?? "0g / 140g"}
                 target={`${todayPlan.proteinTarget || 140}g`}
@@ -430,7 +442,13 @@ export default function AthleteDashboardPage() {
             </div>
           </section>
 
-          <AchievementStrip />
+          <AchievementStrip
+            hasMeal={nutritionItems.length > 0}
+            hasWorkout={todayWorkoutCount > 0}
+            hasRun={Number(runningChartData.datasets?.[0]?.data?.slice(-1)[0] || 0) > 0}
+            hasSleep={sleepDayInfo.today > 0}
+            onOpen={(path) => navigate(path)}
+          />
         </section>
       )}
 
@@ -465,7 +483,7 @@ export default function AthleteDashboardPage() {
         </div>
 
         <div className="grid gap-6">
-          <TrainingHeatmap />
+          <TrainingHeatmap values={(workoutChartData.datasets?.[0]?.data || []).map((value) => Number(value))} />
 
           <Card>
             <h3 className="text-lg font-semibold text-app-text">Today plan</h3>

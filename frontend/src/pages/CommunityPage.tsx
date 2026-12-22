@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { communityApi } from "../api/api";
 import PageHeader from "../components/layout/PageHeader";
@@ -13,6 +13,7 @@ export default function CommunityPage() {
     { id: string; athlete: string; role: string; content: string; metric: string; likes: number }[]
   >([]);
   const [postText, setPostText] = useState("");
+  const postInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     async function loadCommunityPosts() {
@@ -75,7 +76,7 @@ export default function CommunityPage() {
       />
 
       <section className="grid gap-6 xl:grid-cols-[1fr_0.78fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[480px]">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold text-app-text">Community feed</h3>
             <Button variant="ghost" type="button" onClick={handleShareProgress} disabled={!postText.trim()}>
@@ -83,7 +84,7 @@ export default function CommunityPage() {
             </Button>
           </div>
           <div className="mt-4">
-            <Input placeholder="Share a win, PR, or lesson from training..." value={postText} onChange={(event) => setPostText(event.target.value)} />
+            <Input ref={postInputRef} placeholder="Share a win, PR, or lesson from training..." value={postText} onChange={(event) => setPostText(event.target.value)} />
           </div>
           <div className="mt-5 grid gap-4">
             {posts.length === 0 ? (
@@ -108,18 +109,30 @@ export default function CommunityPage() {
         </Card>
 
         <div className="grid gap-6">
-          <Card>
-            <h3 className="text-xl font-semibold text-app-text">Badges and streaks</h3>
-            <div className="mt-5 rounded-2xl border border-app-border bg-app-surface-strong p-4 text-sm text-app-text-soft">
-              No badges yet. Achievements will unlock as you train, log sessions, and stay consistent.
+          <Card className="editorial-card editorial-card--surface">
+            <p className="field-label">Community pulse</p>
+            <h3 className="mt-2 text-xl font-semibold text-app-text">Your shared progress</h3>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="surface-tile"><p className="text-sm text-app-text-soft">Posts shared</p><p className="mt-2 text-2xl font-bold text-app-text">{posts.length}</p></div>
+              <div className="surface-tile"><p className="text-sm text-app-text-soft">Community likes</p><p className="mt-2 text-2xl font-bold text-app-text">{posts.reduce((total, post) => total + post.likes, 0)}</p></div>
             </div>
+            <Button type="button" variant="ghost" className="mt-4" onClick={() => postInputRef.current?.focus()}>
+              Share a progress update
+            </Button>
           </Card>
 
-          <Card>
-            <h3 className="text-xl font-semibold text-app-text">Leaderboard</h3>
-            <div className="mt-5 rounded-2xl bg-app-surface-strong px-4 py-4 text-sm text-app-text-soft">
-              Leaderboards will appear once athletes start posting progress and completing challenges.
-            </div>
+          <Card className="editorial-card editorial-card--surface">
+            <p className="field-label">Latest highlight</p>
+            <h3 className="mt-2 text-xl font-semibold text-app-text">Most liked update</h3>
+            {posts.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-app-border p-4 text-sm text-app-text-soft">Share the first update to create a community highlight.</p>
+            ) : (
+              <div className="mt-5 surface-tile">
+                <p className="text-sm font-semibold text-app-text">{[...posts].sort((a, b) => b.likes - a.likes)[0].athlete}</p>
+                <p className="mt-2 text-sm leading-6 text-app-text-soft">{[...posts].sort((a, b) => b.likes - a.likes)[0].content}</p>
+                <p className="mt-3 text-xs font-semibold text-app-primary">{[...posts].sort((a, b) => b.likes - a.likes)[0].likes} likes</p>
+              </div>
+            )}
           </Card>
         </div>
       </section>

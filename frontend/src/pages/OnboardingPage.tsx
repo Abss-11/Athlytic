@@ -151,7 +151,7 @@ export default function OnboardingPage() {
 
   return (
     <div className="app-page mx-auto w-full max-w-5xl">
-      <Card className="p-6 md:p-8">
+      <Card className="editorial-card editorial-card--surface min-h-[680px] p-6 md:p-8">
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div>
             <p className="field-label">Athlete onboarding</p>

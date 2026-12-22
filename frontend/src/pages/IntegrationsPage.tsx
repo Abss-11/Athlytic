@@ -53,12 +53,14 @@ const providers: Provider[] = [
 export default function IntegrationsPage() {
   const { pushToast } = useToast();
   const [syncingProviderId, setSyncingProviderId] = useState<string | null>(null);
+  const [syncedProviderIds, setSyncedProviderIds] = useState<string[]>([]);
 
   const handleSync = async (provider: Provider) => {
     setSyncingProviderId(provider.id);
     try {
       await integrationApi.syncProvider(provider.id);
-      pushToast(`Connected to ${provider.name}. Synthetic logs successfully imported!`, "success");
+      setSyncedProviderIds((current) => (current.includes(provider.id) ? current : [...current, provider.id]));
+      pushToast(`${provider.name} sync complete. Imported records now appear in your dashboard.`, "success");
     } catch (error) {
       if (axios.isAxiosError(error)) {
         pushToast(error.response?.data?.message || `Failed to sync with ${provider.name}`, "error");
@@ -80,7 +82,7 @@ export default function IntegrationsPage() {
 
       <section className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-2">
         {providers.map((provider) => (
-          <Card key={provider.id} className="flex flex-col">
+          <Card key={provider.id} className="editorial-card editorial-card--surface flex min-h-[360px] flex-col">
             <div className={`h-24 w-full rounded-2xl bg-gradient-to-br ${provider.colorFrom} ${provider.colorTo} flex items-center justify-center p-6 shadow-inner`}>
               <h3 className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">{provider.name}</h3>
             </div>
@@ -117,9 +119,7 @@ export default function IntegrationsPage() {
                       </svg>
                       Establishing Connection...
                     </span>
-                  ) : (
-                    "Connect & Sync"
-                  )}
+                  ) : syncedProviderIds.includes(provider.id) ? "Sync again" : "Connect & sync"}
                 </Button>
               </div>
             </div>

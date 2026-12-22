@@ -3,6 +3,7 @@ import { biomarkerApi } from "../api/api";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
+import PageHeader from "../components/layout/PageHeader";
 import { useToast } from "../context/ToastContext";
 
 interface BiomarkerLog {
@@ -62,20 +63,22 @@ export default function BiomarkersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-app-text">Biomarkers & Bloodwork</h1>
-          <p className="mt-2 text-app-text-soft">Track your lab results to unlock deeper AI health insights.</p>
-        </div>
+    <div className="app-page">
+      <PageHeader
+        eyebrow="Biomarkers + bloodwork"
+        title="Keep the health context behind your performance in one place."
+        description="Log lab results so the coach can explain performance changes with more context. Athlytic does not diagnose conditions."
+        badge={`${logs.length} panel${logs.length === 1 ? "" : "s"} logged`}
+      />
+      <div className="mb-6 flex justify-end">
         <Button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2">
           <span className="text-lg leading-none">+</span>
-          Log Lab Results
+          Log lab results
         </Button>
       </div>
 
       {isModalOpen && (
-        <Card className="p-6 border-app-primary/20 bg-app-surface shadow-xl">
+        <Card className="editorial-card editorial-card--surface border-app-primary/20 shadow-xl">
           <h2 className="text-xl font-bold text-app-text mb-4">Add Lab Results</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -130,7 +133,7 @@ export default function BiomarkersPage() {
       {isLoading ? (
         <p className="text-app-text-soft">Loading your lab data...</p>
       ) : logs.length === 0 ? (
-        <Card className="p-12 text-center border-dashed border-2 bg-transparent border-app-border/40">
+        <Card className="editorial-card editorial-card--surface border-dashed border-2 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-app-surface-strong text-2xl">
             🩸
           </div>
@@ -142,7 +145,7 @@ export default function BiomarkersPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {logs.map((log) => (
-            <Card key={log._id || log.id} className="p-6 relative overflow-hidden">
+            <Card key={log._id || log.id} className="editorial-card editorial-card--surface relative overflow-hidden">
               <div className="absolute -right-2 -top-2 text-6xl opacity-5">
                 🧪
               </div>

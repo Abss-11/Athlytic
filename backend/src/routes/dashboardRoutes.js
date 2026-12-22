@@ -67,6 +67,8 @@ router.get("/athlete", protect, async (req, res) => {
   const yesterdayDistanceKm = round(sumRunningDistance(yesterdayRunningSessions));
   const todaySleepHours = round(sumSleepHours(todaySleepLogs));
   const yesterdaySleepHours = round(sumSleepHours(yesterdaySleepLogs));
+  const todayWorkoutDuration = round(sumWorkoutDuration(todayWorkouts));
+  const yesterdayWorkoutDuration = round(sumWorkoutDuration(yesterdayWorkouts));
   const todayScore = calculatePerformanceScore({
     protein: todayNutrition.protein,
     calories: todayNutrition.calories,
@@ -93,6 +95,8 @@ router.get("/athlete", protect, async (req, res) => {
       sleepHours: targets.sleepHours,
     },
   });
+  const todayTrainingLoad = Math.min(100, Math.round((todayWorkoutDuration / 90) * 60 + (todayDistanceKm / 10) * 40));
+  const yesterdayTrainingLoad = Math.min(100, Math.round((yesterdayWorkoutDuration / 90) * 60 + (yesterdayDistanceKm / 10) * 40));
   const workoutSeries = buildLastNDaySeries(scopedWorkouts, 7, sumWorkoutDuration);
   const proteinSeries = buildLastNDaySeries(scopedNutritionLogs, 7, (records) => sumNutrition(records).protein);
   const carbsSeries = buildLastNDaySeries(scopedNutritionLogs, 7, (records) => sumNutrition(records).carbs);
@@ -197,6 +201,11 @@ router.get("/athlete", protect, async (req, res) => {
         today: todayDistanceKm,
         yesterday: yesterdayDistanceKm,
         target: targets.runningDistanceKm,
+      },
+      trainingLoad: {
+        today: todayTrainingLoad,
+        yesterday: yesterdayTrainingLoad,
+        target: 60,
       },
     },
     aiInsights,
