@@ -635,7 +635,7 @@ export default function WorkoutPage() {
       ) : null}
 
       <section className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[520px]">
           <p className="field-label">Session builder</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">{editingId ? "Edit session" : "Create session"}</h3>
           <div className="mt-5 grid gap-4">
@@ -770,7 +770,7 @@ export default function WorkoutPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[520px]">
           <p className="field-label">Training intelligence</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Workout analytics</h3>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -842,7 +842,7 @@ export default function WorkoutPage() {
       </section>
 
       <section className="mt-6">
-        <Card>
+        <Card className="editorial-card editorial-card--surface">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="field-label">Session history</p>

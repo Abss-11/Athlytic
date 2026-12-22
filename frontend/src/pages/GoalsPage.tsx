@@ -84,7 +84,7 @@ export default function GoalsPage() {
       />
 
       <section className="grid gap-6 xl:grid-cols-[0.78fr_1.22fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[360px]">
           <p className="field-label">Goal builder</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Create a goal</h3>
           <div className="mt-5 grid gap-4">
@@ -101,7 +101,7 @@ export default function GoalsPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[360px]">
           <p className="field-label">Scoreboard</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Active goals</h3>
           <div className="mt-5 grid gap-5">

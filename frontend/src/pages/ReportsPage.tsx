@@ -103,7 +103,7 @@ function scoreToneClass(score: number) {
 
 function renderTrendCard(title: string, subtitle: string, block: TrendBlock, note?: string) {
   return (
-    <Card>
+    <Card className="editorial-card editorial-card--surface min-h-[390px]">
       <div className="mb-5 border-b border-app-border pb-4">
         <p className="text-xs uppercase tracking-[0.18em] text-app-text-soft">Trend Signal</p>
         <h3 className="mt-2 text-xl font-semibold text-app-text">{title}</h3>
@@ -222,7 +222,7 @@ export default function ReportsPage() {
       />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="p-5 md:p-6">
+        <Card className="editorial-card editorial-card--surface min-h-[190px] p-5 md:p-6">
           <p className="text-xs uppercase tracking-[0.18em] text-app-text-soft">Report Snapshot</p>
           <div className="mt-3 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong/70 p-3">
@@ -246,7 +246,7 @@ export default function ReportsPage() {
           </div>
         </Card>
 
-        <Card className="flex flex-col items-start justify-between gap-4 p-5 md:p-6">
+        <Card className="editorial-card editorial-card--surface flex flex-col items-start justify-between gap-4 p-5 md:p-6">
           <div>
             <p className="text-xs uppercase tracking-[0.18em] text-app-text-soft">Export</p>
             <h3 className="mt-2 text-lg font-semibold text-app-text">Professional Weekly PDF</h3>

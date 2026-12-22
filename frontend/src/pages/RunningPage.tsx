@@ -249,28 +249,28 @@ export default function RunningPage() {
 
       {/* Summary Stats Bar */}
       <section className="mb-6 grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-app-border/40 bg-slate-950/40 p-4 text-center backdrop-blur-sm">
+        <div className="editorial-card editorial-card--surface min-h-[140px] p-4 text-center">
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Total Runs</p>
           <p className="mt-1 text-2xl font-bold text-app-text">{sessions.length}</p>
         </div>
-        <div className="rounded-2xl border border-app-border/40 bg-slate-950/40 p-4 text-center backdrop-blur-sm">
+        <div className="editorial-card editorial-card--surface min-h-[140px] p-4 text-center">
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Total Distance</p>
           <p className="mt-1 text-2xl font-bold text-app-primary">
             {sessions.reduce((sum, s) => sum + s.distanceKm, 0).toFixed(1)} km
           </p>
         </div>
-        <div className="rounded-2xl border border-app-border/40 bg-slate-950/40 p-4 text-center backdrop-blur-sm">
+        <div className="editorial-card editorial-card--surface min-h-[140px] p-4 text-center">
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Best Pace</p>
           <p className="mt-1 text-2xl font-bold text-app-accent">{bestPaceStr}</p>
         </div>
-        <div className="rounded-2xl border border-app-border/40 bg-slate-950/40 p-4 text-center backdrop-blur-sm">
+        <div className="editorial-card editorial-card--surface min-h-[140px] p-4 text-center">
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Avg Speed</p>
           <p className="mt-1 text-2xl font-bold text-app-text">{avgSpeed} km/h</p>
         </div>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[430px]">
           <p className="field-label">Run capture</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">{editingId ? "Edit run" : "Log a run"}</h3>
           <div className="mt-5 grid gap-4">
@@ -321,7 +321,7 @@ export default function RunningPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[430px]">
           <p className="field-label">Progression</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Running history</h3>
           <div className="mt-5 grid gap-4">

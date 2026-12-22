@@ -261,7 +261,7 @@ export default function CoachDashboardPage() {
       />
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[520px]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-app-border/40 pb-4 mb-4">
             <div>
               <p className="field-label">Team floor</p>
@@ -566,7 +566,7 @@ export default function CoachDashboardPage() {
         </Card>
 
         <div className="grid gap-6">
-          <Card>
+          <Card className="editorial-card editorial-card--surface min-h-[240px]">
             <p className="field-label">Attention queue</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Coach actions</h3>
             <div className="mt-4 grid gap-3">
@@ -584,7 +584,7 @@ export default function CoachDashboardPage() {
             </div>
           </Card>
 
-          <Card>
+          <Card className="editorial-card editorial-card--surface min-h-[240px]">
             <p className="field-label">Roster health</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Comparison view</h3>
             <div className="mt-4 space-y-4">

@@ -238,7 +238,7 @@ export default function NutritionPage() {
       ) : null}
 
       <section className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[430px]">
           <p className="field-label">Fueling action</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">{editingId ? "Edit meal" : "Log a meal"}</h3>
           <div className="mt-5 grid gap-4">
@@ -282,7 +282,7 @@ export default function NutritionPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[430px]">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="field-label">Today vs yesterday</p>
@@ -320,7 +320,7 @@ export default function NutritionPage() {
       </section>
 
       <section className="mt-6">
-        <Card>
+        <Card className="editorial-card editorial-card--surface">
           <h3 className="text-xl font-semibold text-app-text">Today&apos;s nutrition log</h3>
           <div className="mt-5 grid gap-3">
             {nutritionLogs.length === 0 ? (
@@ -354,7 +354,7 @@ export default function NutritionPage() {
       </section>
 
       <section className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[300px]">
           <p className="field-label">Assistant</p>
           <h3 className="mt-2 text-xl font-semibold text-app-text">AI nutrition guidance</h3>
           <div className="mt-5 grid gap-3">
@@ -372,7 +372,7 @@ export default function NutritionPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="editorial-card editorial-card--surface min-h-[300px]">
           <p className="field-label">Plan builder</p>
           <h3 className="mt-2 text-xl font-semibold text-app-text">Suggested diet plan</h3>
           <div className="mt-5 grid gap-3">

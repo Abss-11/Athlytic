@@ -9,6 +9,7 @@ import {
   AchievementStrip,
   PremiumMetricCard,
   ReadinessCard,
+  RecoverySignalCards,
   TrainingHeatmap,
   TrainingTimeline,
 } from "../components/dashboard/PerformanceCockpit";
@@ -366,6 +367,12 @@ export default function AthleteDashboardPage() {
           <ReadinessCard
             score={readinessScore || performanceScore || 68}
             recovery={readinessScore ? Math.min(96, readinessScore + 8) : 78}
+            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 82}
+            trainingLoad={72}
+          />
+
+          <RecoverySignalCards
+            readiness={readinessScore || performanceScore || 68}
             sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 82}
             trainingLoad={72}
           />
