@@ -6,7 +6,7 @@ import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { isPositiveNumber } from "../lib/validation";
 
@@ -84,11 +84,22 @@ export default function GoalsPage() {
         badge="6 active goals"
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Goals summary">
-        <SummaryCard eyebrow="Scoreboard" title="Active goals" value={`${items.length}`} detail={items.length > 0 ? `${Math.round(items.reduce((sum, item) => sum + item.progress, 0) / items.length)}% average completion` : "No targets are being tracked yet."} />
-        <SummaryCard eyebrow="Progress" title="Closest target" value={items.length > 0 ? `${Math.max(...items.map((item) => item.progress))}%` : "0%"} detail={items.length > 0 ? "Your most advanced target is shown here." : "Create a target to start measuring progress."} />
-        <SummaryCard eyebrow="Next action" title="Goal builder" value="Create" detail="Add a measurable target with a deadline and unit." action="Jump to goal form" onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Goal name"]')?.focus()} />
-      </section>
+      <PageSummaryCard
+        eyebrow="Goals overview"
+        title="Give the next block a direction."
+        description="Your goals turn daily logs into a measurable plan. Create a target with a deadline, then let the scoreboard show the distance left."
+        value={`${items.length}`}
+        valueLabel="active goals"
+        tone="plum"
+        metrics={[
+          { label: "Average progress", value: items.length > 0 ? `${Math.round(items.reduce((sum, item) => sum + item.progress, 0) / items.length)}%` : "0%", detail: items.length > 0 ? "Across active goals" : "No targets yet" },
+          { label: "Closest target", value: items.length > 0 ? `${Math.max(...items.map((item) => item.progress))}%` : "0%", detail: items.length > 0 ? "Most advanced goal" : "Create a goal to begin" },
+          { label: "Completed", value: `${items.filter((item) => item.progress >= 100).length}`, detail: "Goals at 100%" },
+          { label: "Builder", value: "Ready", detail: "Add a measurable target" },
+        ]}
+        action="Jump to goal form"
+        onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Goal name"]')?.focus()}
+      />
 
       <section className="grid gap-6 xl:grid-cols-[0.78fr_1.22fr]">
         <Card className="editorial-card editorial-card--surface min-h-[360px]">

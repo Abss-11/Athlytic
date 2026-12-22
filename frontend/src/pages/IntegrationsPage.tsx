@@ -5,7 +5,7 @@ import { useToast } from "../context/ToastContext";
 import PageHeader from "../components/layout/PageHeader";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 
 type Provider = {
   id: string;
@@ -81,11 +81,19 @@ export default function IntegrationsPage() {
         description="Sync your activity, sleep, and recovery data from your favorite health ecosystems to automatically populate your dashboard and AI targets."
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Integration summary">
-        <SummaryCard eyebrow="Connections" title="Synced providers" value={`${syncedProviderIds.length}/${providers.length}`} detail={syncedProviderIds.length > 0 ? "Imported records will appear in the related dashboard cards." : "Choose a provider below to start a sync."} />
-        <SummaryCard eyebrow="Data scope" title="Available signals" value="4" detail="Running, workouts, sleep, and recovery signals can be brought into Athlytic." />
-        <SummaryCard eyebrow="Next action" title="Connect a device" value={syncingProviderId ? "Syncing" : "Ready"} detail="Start with the device that contains the most complete history." />
-      </section>
+      <PageSummaryCard
+        eyebrow="Integrations overview"
+        title="Bring the whole signal together."
+        description="Connect the sources that already know your movement, sleep, and recovery so the dashboard can explain the pattern instead of isolated numbers."
+        value={`${syncedProviderIds.length}/${providers.length}`}
+        valueLabel="providers synced"
+        metrics={[
+          { label: "Running", value: syncedProviderIds.length > 0 ? "Available" : "Waiting", detail: "Distance and pace signals" },
+          { label: "Workouts", value: syncedProviderIds.length > 0 ? "Available" : "Waiting", detail: "Training load signals" },
+          { label: "Sleep", value: syncedProviderIds.length > 0 ? "Available" : "Waiting", detail: "Recovery context" },
+          { label: "Next action", value: syncingProviderId ? "Syncing" : "Connect", detail: "Start with your richest source" },
+        ]}
+      />
 
       <section className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-2">
         {providers.map((provider) => (

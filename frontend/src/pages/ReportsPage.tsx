@@ -6,7 +6,7 @@ import PageHeader from "../components/layout/PageHeader";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useBillingPlan } from "../lib/plans";
 
 interface ScoreBreakdownItem {
@@ -222,11 +222,22 @@ export default function ReportsPage() {
         badge="Auto Report"
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Reports summary">
-        <SummaryCard eyebrow="This week" title="Performance score" value={`${thisWeekReport?.performanceScore ?? 0}`} detail={thisWeekReport?.scoreBand ?? "No weekly report has been generated yet."} />
-        <SummaryCard eyebrow="Trend" title="Week over week" value={formatSigned(scoreDelta)} detail={trends?.weekVsWeek.summary ?? "Log activity across two weeks to compare the trend."} />
-        <SummaryCard eyebrow="Export" title="Coach-ready PDF" value={isPro ? "Ready" : "Pro"} detail={isPro ? "Download the current weekly report below." : "Upgrade to Pro to export the weekly performance PDF."} action={isPro ? "Download report" : "View plans"} onAction={isPro ? handleDownloadPdf : undefined} />
-      </section>
+      <PageSummaryCard
+        eyebrow="Reports overview"
+        title="Turn the week into a clear story."
+        description="Compare today with yesterday, this week with last week, and export the explanation when it is time to review the work."
+        value={`${thisWeekReport?.performanceScore ?? 0}`}
+        valueLabel="current performance score"
+        tone="blue"
+        metrics={[
+          { label: "Week over week", value: formatSigned(scoreDelta), detail: trends?.weekVsWeek.summary ?? "Need two weeks of activity" },
+          { label: "Score band", value: thisWeekReport?.scoreBand ?? "No data", detail: "Current weekly interpretation" },
+          { label: "Report", value: thisWeekReport ? "Ready" : "Pending", detail: thisWeekReport ? "Weekly report generated" : "Log activity to generate" },
+          { label: "PDF export", value: isPro ? "Ready" : "Pro", detail: isPro ? "Coach-ready download" : "Upgrade to export" },
+        ]}
+        action={isPro ? "Download report" : undefined}
+        onAction={isPro ? handleDownloadPdf : undefined}
+      />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card className="editorial-card editorial-card--surface min-h-[190px] p-5 md:p-6">

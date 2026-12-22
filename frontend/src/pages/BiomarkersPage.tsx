@@ -4,7 +4,7 @@ import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import PageHeader from "../components/layout/PageHeader";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 
 interface BiomarkerLog {
@@ -119,11 +119,22 @@ export default function BiomarkersPage() {
         description="Log lab results so the coach can explain performance changes with more context. Athlytic does not diagnose conditions."
         badge={`${logs.length} panel${logs.length === 1 ? "" : "s"} logged`}
       />
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Biomarker summary">
-        <SummaryCard eyebrow="Bloodwork" title="Panels logged" value={`${logs.length}`} detail={logs.length > 0 ? "Your latest panels are available below for review." : "No lab panel has been saved yet."} />
-        <SummaryCard eyebrow="Latest context" title="Last panel" value={logs[0] ? new Date(logs[0].date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "None"} detail="Use recent results to give performance changes better context." />
-        <SummaryCard eyebrow="Next action" title="Import report" value="Upload" detail="Auto-fill supported text, CSV, and JSON exports before you review and save." action="Choose report" onAction={() => reportInputRef.current?.click()} />
-      </section>
+      <PageSummaryCard
+        eyebrow="Biomarker overview"
+        title="Give the performance story more context."
+        description="Keep bloodwork alongside training and recovery. Imported values are always reviewable before they are saved, and Athlytic does not diagnose conditions."
+        value={`${logs.length}`}
+        valueLabel="panels logged"
+        tone="plum"
+        metrics={[
+          { label: "Latest panel", value: logs[0] ? new Date(logs[0].date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "None", detail: logs[0] ? "Most recent saved context" : "No lab panel saved yet" },
+          { label: "Ferritin", value: logs[0]?.ferritin != null ? `${logs[0].ferritin}` : "—", detail: "Latest saved value" },
+          { label: "Vitamin D", value: logs[0]?.vitaminD != null ? `${logs[0].vitaminD}` : "—", detail: "Latest saved value" },
+          { label: "Import", value: isParsingReport ? "Reading" : "Ready", detail: "Text, CSV, or JSON export" },
+        ]}
+        action="Choose report"
+        onAction={() => reportInputRef.current?.click()}
+      />
 
       <Card className="editorial-card editorial-card--surface mb-6">
         <p className="field-label">Report import</p>

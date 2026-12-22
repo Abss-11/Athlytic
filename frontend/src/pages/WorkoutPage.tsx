@@ -6,7 +6,7 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import ProgressBar from "../components/ui/ProgressBar";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage } from "../lib/validation";
 
@@ -622,18 +622,22 @@ export default function WorkoutPage() {
         badge={editingId ? "Editing session" : "Set-level logging live"}
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Workout summary">
-        <SummaryCard eyebrow="Today" title="Sessions logged" value={`${summary.today.sessions}`} detail={`${summary.today.durationMinutes} minutes · ${summary.today.sets} sets completed`} />
-        <SummaryCard eyebrow="Strength" title="Average set weight" value={`${summary.today.avgSetWeightKg} kg`} detail={`${summary.deltas.avgSetWeightKg} · This week ${summary.thisWeek.avgSetWeightKg} kg/set`} />
-        <SummaryCard
-          eyebrow="Next action"
-          title="Session builder"
-          value={editingId ? "Edit" : "Ready"}
-          detail={summary.today.sessions > 0 ? "Keep logging set-level weight so muscle-group trends stay accurate." : "Create your first session and add weight to every set."}
-          action="Jump to builder"
-          onAction={() => document.querySelector<HTMLInputElement>('input[placeholder^="Session title"]')?.focus()}
-        />
-      </section>
+      <PageSummaryCard
+        eyebrow="Workout overview"
+        title="Build strength with intent."
+        description="Every session, set, and kilogram contributes to the training picture. Add set-level weight to make your muscle-group trends useful."
+        value={`${summary.today.sessions}`}
+        valueLabel="sessions today"
+        tone="blue"
+        metrics={[
+          { label: "Duration", value: `${summary.today.durationMinutes} min`, detail: "Logged today" },
+          { label: "Sets", value: `${summary.today.sets}`, detail: `This week ${summary.thisWeek.sets}` },
+          { label: "Average set", value: `${summary.today.avgSetWeightKg} kg`, detail: summary.deltas.avgSetWeightKg },
+          { label: "Builder", value: editingId ? "Editing" : "Ready", detail: summary.today.sessions > 0 ? "Keep logging sets" : "No session logged yet" },
+        ]}
+        action="Jump to builder"
+        onAction={() => document.querySelector<HTMLInputElement>('input[placeholder^="Session title"]')?.focus()}
+      />
 
       {deletedItem ? (
         <Card className="mb-6">

@@ -5,7 +5,7 @@ import PageHeader from "../components/layout/PageHeader";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 
 export default function CommunityPage() {
@@ -76,11 +76,21 @@ export default function CommunityPage() {
         badge="Weekly challenge live"
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Community summary">
-        <SummaryCard eyebrow="Feed" title="Shared updates" value={`${posts.length}`} detail="Progress updates currently visible in your community feed." />
-        <SummaryCard eyebrow="Engagement" title="Total likes" value={`${posts.reduce((total, post) => total + post.likes, 0)}`} detail="A simple signal of how the community is responding to shared progress." />
-        <SummaryCard eyebrow="Next action" title="Share your work" value="Post" detail="Write a short win, lesson, or training update to add to the feed." action="Focus composer" onAction={() => postInputRef.current?.focus()} />
-      </section>
+      <PageSummaryCard
+        eyebrow="Community overview"
+        title="Progress is better together."
+        description="See the work people are sharing, celebrate the useful details, and add your own update when there is something worth carrying forward."
+        value={`${posts.length}`}
+        valueLabel="shared updates"
+        metrics={[
+          { label: "Engagement", value: `${posts.reduce((total, post) => total + post.likes, 0)}`, detail: "Total likes in the feed" },
+          { label: "Feed", value: posts.length > 0 ? "Active" : "Quiet", detail: posts.length > 0 ? "Updates are visible" : "No community posts yet" },
+          { label: "Your next move", value: "Post", detail: "Share a win or lesson" },
+          { label: "Signal", value: posts.length > 0 ? "Connected" : "Start", detail: "Build the community rhythm" },
+        ]}
+        action="Focus composer"
+        onAction={() => postInputRef.current?.focus()}
+      />
 
       <section className="grid gap-6 xl:grid-cols-[1fr_0.78fr]">
         <Card className="editorial-card editorial-card--surface min-h-[480px]">

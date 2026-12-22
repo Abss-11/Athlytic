@@ -6,7 +6,7 @@ import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 
@@ -225,28 +225,21 @@ export default function NutritionPage() {
         badge={editingId ? "Editing entry" : "Today vs yesterday"}
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Nutrition summary">
-        <SummaryCard
-          eyebrow="Today"
-          title="Calories consumed"
-          value={`${nutritionLogs.reduce((total, entry) => total + entry.calories, 0)} kcal`}
-          detail={`Target ${entries.find((entry) => entry.label === "Protein")?.target ? "personalized" : "loading"} · ${nutritionLogs.length} meal${nutritionLogs.length === 1 ? "" : "s"} logged`}
-        />
-        <SummaryCard
-          eyebrow="Macros"
-          title="Protein progress"
-          value={`${entries.find((entry) => entry.label === "Protein")?.consumed ?? 0}g`}
-          detail={`Target ${entries.find((entry) => entry.label === "Protein")?.target ?? 0}g · ${entries.find((entry) => entry.label === "Protein")?.yesterday ?? 0}g yesterday`}
-        />
-        <SummaryCard
-          eyebrow="Next action"
-          title="Fueling status"
-          value={nutritionLogs.length > 0 ? "Active" : "Start"}
-          detail={nutritionLogs.length > 0 ? "Review the macro progress below and keep the next meal aligned." : "Log your first meal to activate today's nutrition trend."}
-          action="Jump to meal form"
-          onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Meal name"]')?.focus()}
-        />
-      </section>
+      <PageSummaryCard
+        eyebrow="Nutrition overview"
+        title="Fuel the work ahead."
+        description="Today's intake and macro balance in one view. Log a meal to turn the empty signal into a useful trend."
+        value={`${nutritionLogs.reduce((total, entry) => total + entry.calories, 0)} kcal`}
+        valueLabel="consumed today"
+        metrics={[
+          { label: "Protein", value: `${entries.find((entry) => entry.label === "Protein")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Protein")?.target ?? 0}g` },
+          { label: "Carbs", value: `${entries.find((entry) => entry.label === "Carbs")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Carbs")?.target ?? 0}g` },
+          { label: "Fats", value: `${entries.find((entry) => entry.label === "Fats")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Fats")?.target ?? 0}g` },
+          { label: "Meals", value: `${nutritionLogs.length}`, detail: nutritionLogs.length > 0 ? "Logged today" : "No meals logged yet" },
+        ]}
+        action="Jump to meal form"
+        onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Meal name"]')?.focus()}
+      />
 
       {deletedEntry ? (
         <Card className="mb-6">

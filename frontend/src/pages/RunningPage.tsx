@@ -5,7 +5,7 @@ import PageHeader from "../components/layout/PageHeader";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 import {
@@ -232,18 +232,22 @@ export default function RunningPage() {
         badge={editingId ? "Editing run" : "Edit + delete enabled"}
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Running summary">
-        <SummaryCard eyebrow="Today" title="Distance logged" value={`${sessions.reduce((sum, session) => sum + session.distanceKm, 0).toFixed(1)} km`} detail={`${sessions.length} total session${sessions.length === 1 ? "" : "s"} in your running log`} />
-        <SummaryCard eyebrow="Pace" title="Best pace" value={bestPaceStr} detail={`Average speed ${avgSpeed} km/h · use history below to compare sessions`} />
-        <SummaryCard
-          eyebrow="Next action"
-          title="Run capture"
-          value={editingId ? "Edit" : "Ready"}
-          detail={sessions.length > 0 ? "Log the next run to keep pace and VO2 Max trends current." : "Add distance and duration to start your running history."}
-          action="Jump to run form"
-          onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Distance (km)"]')?.focus()}
-        />
-      </section>
+      <PageSummaryCard
+        eyebrow="Running overview"
+        title="Make every kilometre count."
+        description="Distance, pace, and aerobic signals stay together so you can see whether consistency is turning into speed."
+        value={`${sessions.reduce((sum, session) => sum + session.distanceKm, 0).toFixed(1)} km`}
+        valueLabel="total distance logged"
+        tone="blue"
+        metrics={[
+          { label: "Sessions", value: `${sessions.length}`, detail: sessions.length > 0 ? "In your running log" : "No runs logged yet" },
+          { label: "Best pace", value: bestPaceStr, detail: "Fastest logged pace" },
+          { label: "Average speed", value: `${avgSpeed} km/h`, detail: "Across logged runs" },
+          { label: "Capture", value: editingId ? "Editing" : "Ready", detail: sessions.length > 0 ? "Keep the trend moving" : "Add your first run" },
+        ]}
+        action="Jump to run form"
+        onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Distance (km)"]')?.focus()}
+      />
 
       {deletedSession ? (
         <Card className="mb-6">

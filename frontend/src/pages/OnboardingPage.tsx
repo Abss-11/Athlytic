@@ -5,7 +5,7 @@ import axios from "axios";
 import { profileApi } from "../api/api";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import Input from "../components/ui/Input";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -152,7 +152,19 @@ export default function OnboardingPage() {
 
   return (
     <div className="app-page mx-auto w-full max-w-5xl">
-      <SummaryCard eyebrow="Setup progress" title="Personalization" value={`${progressPercent}%`} detail={macroPlan?.hasEnoughProfileData ? "Your profile already has enough information for daily targets." : "Complete the three steps to activate personalized macros and recovery targets."} />
+      <PageSummaryCard
+        eyebrow="Setup progress"
+        title="Build the baseline first."
+        description={macroPlan?.hasEnoughProfileData ? "Your profile already has enough information for daily targets." : "Complete the three steps to activate personalized macros and recovery targets."}
+        value={`${progressPercent}%`}
+        valueLabel="setup complete"
+        metrics={[
+          { label: "Step", value: `${step} of 3`, detail: "Current onboarding stage" },
+          { label: "Body metrics", value: step > 1 ? "Added" : "Next", detail: "Age, weight, and height" },
+          { label: "Training intent", value: step > 2 ? "Added" : "Next", detail: "Activity and goal" },
+          { label: "Health context", value: macroPlan?.hasEnoughProfileData ? "Ready" : "Open", detail: "Allergies, illness, and injuries" },
+        ]}
+      />
       <Card className="editorial-card editorial-card--surface min-h-[680px] p-6 md:p-8">
         <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div>

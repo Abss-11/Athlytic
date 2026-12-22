@@ -6,7 +6,7 @@ import PricingCards from "../components/billing/PricingCards";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
-import SummaryCard from "../components/ui/SummaryCard";
+import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useBillingPlan } from "../lib/plans";
@@ -198,11 +198,22 @@ export default function ProfilePage() {
         badge={macroPlan?.hasEnoughProfileData ? "Personalized targets active" : "Complete age, weight, and height"}
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Profile summary">
-        <SummaryCard eyebrow="Profile" title="Personalization" value={macroPlan?.hasEnoughProfileData ? "Active" : "Incomplete"} detail={form.sport ? `${form.sport} profile · ${form.activityLevel} activity` : "Add body metrics to activate personalized targets."} action="Jump to profile form" onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Full name"]')?.focus()} />
-        <SummaryCard eyebrow="Plan" title="Daily targets" value={`${targetCards.length}`} detail={targetCards.length > 0 ? "Nutrition, hydration, and sleep targets generated." : "Targets appear after age, weight, and height are saved."} />
-        <SummaryCard eyebrow="Subscription" title="Current plan" value={plan.name} detail={isPro ? "Pro insights and reports are enabled." : "Free tracking is active for this workspace."} />
-      </section>
+      <PageSummaryCard
+        eyebrow="Profile overview"
+        title="Make the plan fit the athlete."
+        description="Body metrics, sport, activity, and health context shape the targets used across nutrition, recovery, and coaching."
+        value={macroPlan?.hasEnoughProfileData ? "Ready" : "Setup"}
+        valueLabel="personalized profile"
+        tone="plum"
+        metrics={[
+          { label: "Sport", value: form.sport || "Not set", detail: `${form.activityLevel} activity` },
+          { label: "Daily targets", value: `${targetCards.length}`, detail: targetCards.length > 0 ? "Targets generated" : "Add body metrics first" },
+          { label: "Plan", value: plan.name, detail: isPro ? "Pro insights enabled" : "Free tracking active" },
+          { label: "Health context", value: form.allergies || form.recentInjuries || form.recentIllness ? "Added" : "Open", detail: "Allergies, illness, and injuries" },
+        ]}
+        action="Jump to profile form"
+        onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Full name"]')?.focus()}
+      />
 
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <Card className="editorial-card editorial-card--surface min-h-[620px]">
