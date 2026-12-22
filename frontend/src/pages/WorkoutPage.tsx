@@ -6,6 +6,7 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import ProgressBar from "../components/ui/ProgressBar";
+import SummaryCard from "../components/ui/SummaryCard";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage } from "../lib/validation";
 
@@ -620,6 +621,19 @@ export default function WorkoutPage() {
         description="Log every set with reps and weight. Athlytic computes exercise averages and weekly muscle-group intensity automatically."
         badge={editingId ? "Editing session" : "Set-level logging live"}
       />
+
+      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Workout summary">
+        <SummaryCard eyebrow="Today" title="Sessions logged" value={`${summary.today.sessions}`} detail={`${summary.today.durationMinutes} minutes · ${summary.today.sets} sets completed`} />
+        <SummaryCard eyebrow="Strength" title="Average set weight" value={`${summary.today.avgSetWeightKg} kg`} detail={`${summary.deltas.avgSetWeightKg} · This week ${summary.thisWeek.avgSetWeightKg} kg/set`} />
+        <SummaryCard
+          eyebrow="Next action"
+          title="Session builder"
+          value={editingId ? "Edit" : "Ready"}
+          detail={summary.today.sessions > 0 ? "Keep logging set-level weight so muscle-group trends stay accurate." : "Create your first session and add weight to every set."}
+          action="Jump to builder"
+          onAction={() => document.querySelector<HTMLInputElement>('input[placeholder^="Session title"]')?.focus()}
+        />
+      </section>
 
       {deletedItem ? (
         <Card className="mb-6">

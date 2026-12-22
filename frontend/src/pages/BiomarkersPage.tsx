@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { biomarkerApi } from "../api/api";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import PageHeader from "../components/layout/PageHeader";
+import SummaryCard from "../components/ui/SummaryCard";
 import { useToast } from "../context/ToastContext";
 
 interface BiomarkerLog {
@@ -20,6 +21,9 @@ export default function BiomarkersPage() {
   const [logs, setLogs] = useState<BiomarkerLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isParsingReport, setIsParsingReport] = useState(false);
+  const [reportMessage, setReportMessage] = useState("");
+  const reportInputRef = useRef<HTMLInputElement>(null);
   const { pushToast } = useToast();
 
   const [form, setForm] = useState({
@@ -62,6 +66,51 @@ export default function BiomarkersPage() {
     }
   }
 
+  function findMetric(text: string, labels: string[]) {
+    const labelPattern = labels.join("|");
+    const match = text.match(new RegExp(`(?:${labelPattern})\\s*(?:[:=,\\t]|\\s)\\s*([0-9]+(?:\\.[0-9]+)?)`, "i"));
+    return match?.[1] ?? "";
+  }
+
+  async function handleReportUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setReportMessage("");
+    setIsParsingReport(true);
+    try {
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      if (!extension || !["txt", "csv", "json"].includes(extension)) {
+        setReportMessage("Automatic fill currently supports .txt, .csv, and .json lab exports. PDF/image OCR needs a separate OCR service.");
+        return;
+      }
+
+      const text = await file.text();
+      let searchableText = text;
+      if (extension === "json") {
+        try {
+          searchableText = JSON.stringify(JSON.parse(text));
+        } catch {
+          searchableText = text;
+        }
+      }
+
+      const nextForm = {
+        ferritin: findMetric(searchableText, ["ferritin"]),
+        vitaminD: findMetric(searchableText, ["vitamin\\s*d", "vitaminD", "25\\s*-?\\s*OH\\s*D"]),
+        cortisol: findMetric(searchableText, ["cortisol"]),
+        testosterone: findMetric(searchableText, ["testosterone"]),
+      };
+      const found = Object.values(nextForm).filter(Boolean).length;
+      setForm(nextForm);
+      setIsModalOpen(true);
+      setReportMessage(found > 0 ? `Found ${found} biomarker value${found === 1 ? "" : "s"}. Review the fields before saving.` : "No supported biomarker values were found. You can enter them manually below.");
+    } finally {
+      setIsParsingReport(false);
+      if (reportInputRef.current) reportInputRef.current.value = "";
+    }
+  }
+
   return (
     <div className="app-page">
       <PageHeader
@@ -70,6 +119,25 @@ export default function BiomarkersPage() {
         description="Log lab results so the coach can explain performance changes with more context. Athlytic does not diagnose conditions."
         badge={`${logs.length} panel${logs.length === 1 ? "" : "s"} logged`}
       />
+      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Biomarker summary">
+        <SummaryCard eyebrow="Bloodwork" title="Panels logged" value={`${logs.length}`} detail={logs.length > 0 ? "Your latest panels are available below for review." : "No lab panel has been saved yet."} />
+        <SummaryCard eyebrow="Latest context" title="Last panel" value={logs[0] ? new Date(logs[0].date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "None"} detail="Use recent results to give performance changes better context." />
+        <SummaryCard eyebrow="Next action" title="Import report" value="Upload" detail="Auto-fill supported text, CSV, and JSON exports before you review and save." action="Choose report" onAction={() => reportInputRef.current?.click()} />
+      </section>
+
+      <Card className="editorial-card editorial-card--surface mb-6">
+        <p className="field-label">Report import</p>
+        <h2 className="mt-2 text-xl font-bold text-app-text">Auto-fill biomarker values</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-soft">Upload a text, CSV, or JSON lab export. Athlytic will detect Ferritin, Vitamin D, Cortisol, and Testosterone, then let you review the values before saving.</p>
+        <input ref={reportInputRef} type="file" accept=".txt,.csv,.json" className="sr-only" onChange={handleReportUpload} />
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" onClick={() => reportInputRef.current?.click()} disabled={isParsingReport}>
+            {isParsingReport ? "Reading report..." : "Upload lab export"}
+          </Button>
+          {reportMessage ? <p className="text-sm text-app-text-soft">{reportMessage}</p> : null}
+        </div>
+      </Card>
+
       <div className="mb-6 flex justify-end">
         <Button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2">
           <span className="text-lg leading-none">+</span>

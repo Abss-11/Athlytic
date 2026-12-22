@@ -19,6 +19,7 @@ import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import ProgressBar from "../components/ui/ProgressBar";
 import ProgressRing from "../components/ui/ProgressRing";
+import SummaryCard from "../components/ui/SummaryCard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
@@ -61,6 +62,7 @@ export default function AthleteDashboardPage() {
   const [readinessScore, setReadinessScore] = useState(0);
   const [trainingLoad, setTrainingLoad] = useState(0);
   const [todayWorkoutCount, setTodayWorkoutCount] = useState(0);
+  const [runningDistanceToday, setRunningDistanceToday] = useState(0);
   const [sleepHoursInput, setSleepHoursInput] = useState("");
   const [sleepNoteInput, setSleepNoteInput] = useState("");
   const [sleepLogs, setSleepLogs] = useState<SleepEntry[]>([]);
@@ -130,6 +132,7 @@ export default function AthleteDashboardPage() {
       setReadinessScore(readiness);
       setTrainingLoad(loggedTrainingLoad);
       setTodayWorkoutCount(dailyStats.workouts?.today || 0);
+      setRunningDistanceToday(dailyStats.runningDistance?.today || 0);
       setSleepDayInfo({ today: sleepToday, yesterday: sleepYesterday, target: sleepTarget });
       setNeedsOnboarding(!hasEnoughProfileData);
       setTodayPlan({
@@ -369,6 +372,49 @@ export default function AthleteDashboardPage() {
         </section>
       ) : (
         <section className="grid gap-6">
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5" aria-label="Daily overview">
+            <SummaryCard
+              eyebrow="Nutrition"
+              title="Fueling today"
+              value={`${stats[1]?.value ?? "0 kcal"}`}
+              detail={`${stats[0]?.value ?? "0g protein"} · ${nutritionItems.length} meal${nutritionItems.length === 1 ? "" : "s"} logged`}
+              action="Open nutrition"
+              onAction={() => navigate("/nutrition")}
+            />
+            <SummaryCard
+              eyebrow="Workouts"
+              title="Training today"
+              value={`${todayWorkoutCount}`}
+              detail={`${trainingLoad}% estimated load · ${todayWorkoutCount === 0 ? "No session logged" : "Session data active"}`}
+              action="Open workouts"
+              onAction={() => navigate("/workouts")}
+            />
+            <SummaryCard
+              eyebrow="Running"
+              title="Distance today"
+              value={`${runningDistanceToday} km`}
+              detail={runningDistanceToday > 0 ? "Running data is included in your performance score." : "No run logged today."}
+              action="Open running"
+              onAction={() => navigate("/running")}
+            />
+            <SummaryCard
+              eyebrow="Recovery"
+              title="Sleep + readiness"
+              value={`${sleepDayInfo.today}h`}
+              detail={`${readinessScore}/100 readiness · ${sleepDayInfo.today > 0 ? "Sleep logged" : "Sleep still needed"}`}
+              action="Review recovery"
+              onAction={() => navigate("/dashboard")}
+            />
+            <SummaryCard
+              eyebrow="Goals"
+              title="Active targets"
+              value={`${goalItems.length}`}
+              detail={goalItems.length > 0 ? `${Math.round(goalItems.reduce((sum, goal) => sum + goal.progress, 0) / goalItems.length)}% average completion` : "No goals created yet."}
+              action="Open goals"
+              onAction={() => navigate("/goals")}
+            />
+          </section>
+
           <ReadinessCard
             score={readinessScore || performanceScore}
             recovery={readinessScore}

@@ -6,6 +6,7 @@ import PageHeader from "../components/layout/PageHeader";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
+import SummaryCard from "../components/ui/SummaryCard";
 import { useBillingPlan } from "../lib/plans";
 
 interface ScoreBreakdownItem {
@@ -220,6 +221,12 @@ export default function ReportsPage() {
         description="Clean trend intelligence, score diagnostics, and downloadable weekly reporting for athletes and coaches."
         badge="Auto Report"
       />
+
+      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Reports summary">
+        <SummaryCard eyebrow="This week" title="Performance score" value={`${thisWeekReport?.performanceScore ?? 0}`} detail={thisWeekReport?.scoreBand ?? "No weekly report has been generated yet."} />
+        <SummaryCard eyebrow="Trend" title="Week over week" value={formatSigned(scoreDelta)} detail={trends?.weekVsWeek.summary ?? "Log activity across two weeks to compare the trend."} />
+        <SummaryCard eyebrow="Export" title="Coach-ready PDF" value={isPro ? "Ready" : "Pro"} detail={isPro ? "Download the current weekly report below." : "Upgrade to Pro to export the weekly performance PDF."} action={isPro ? "Download report" : "View plans"} onAction={isPro ? handleDownloadPdf : undefined} />
+      </section>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card className="editorial-card editorial-card--surface min-h-[190px] p-5 md:p-6">

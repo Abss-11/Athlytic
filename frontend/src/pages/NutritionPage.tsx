@@ -6,6 +6,7 @@ import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
+import SummaryCard from "../components/ui/SummaryCard";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 
@@ -223,6 +224,29 @@ export default function NutritionPage() {
         description="Macros reset daily and compare against yesterday. You can now edit, delete, and undo nutrition logs."
         badge={editingId ? "Editing entry" : "Today vs yesterday"}
       />
+
+      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Nutrition summary">
+        <SummaryCard
+          eyebrow="Today"
+          title="Calories consumed"
+          value={`${nutritionLogs.reduce((total, entry) => total + entry.calories, 0)} kcal`}
+          detail={`Target ${entries.find((entry) => entry.label === "Protein")?.target ? "personalized" : "loading"} · ${nutritionLogs.length} meal${nutritionLogs.length === 1 ? "" : "s"} logged`}
+        />
+        <SummaryCard
+          eyebrow="Macros"
+          title="Protein progress"
+          value={`${entries.find((entry) => entry.label === "Protein")?.consumed ?? 0}g`}
+          detail={`Target ${entries.find((entry) => entry.label === "Protein")?.target ?? 0}g · ${entries.find((entry) => entry.label === "Protein")?.yesterday ?? 0}g yesterday`}
+        />
+        <SummaryCard
+          eyebrow="Next action"
+          title="Fueling status"
+          value={nutritionLogs.length > 0 ? "Active" : "Start"}
+          detail={nutritionLogs.length > 0 ? "Review the macro progress below and keep the next meal aligned." : "Log your first meal to activate today's nutrition trend."}
+          action="Jump to meal form"
+          onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Meal name"]')?.focus()}
+        />
+      </section>
 
       {deletedEntry ? (
         <Card className="mb-6">

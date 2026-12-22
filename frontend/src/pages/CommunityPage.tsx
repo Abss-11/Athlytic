@@ -5,6 +5,7 @@ import PageHeader from "../components/layout/PageHeader";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import SummaryCard from "../components/ui/SummaryCard";
 import { useToast } from "../context/ToastContext";
 
 export default function CommunityPage() {
@@ -74,6 +75,12 @@ export default function CommunityPage() {
         description="Profiles, achievements, weekly challenges, badges, and community updates keep motivation high across the platform."
         badge="Weekly challenge live"
       />
+
+      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Community summary">
+        <SummaryCard eyebrow="Feed" title="Shared updates" value={`${posts.length}`} detail="Progress updates currently visible in your community feed." />
+        <SummaryCard eyebrow="Engagement" title="Total likes" value={`${posts.reduce((total, post) => total + post.likes, 0)}`} detail="A simple signal of how the community is responding to shared progress." />
+        <SummaryCard eyebrow="Next action" title="Share your work" value="Post" detail="Write a short win, lesson, or training update to add to the feed." action="Focus composer" onAction={() => postInputRef.current?.focus()} />
+      </section>
 
       <section className="grid gap-6 xl:grid-cols-[1fr_0.78fr]">
         <Card className="editorial-card editorial-card--surface min-h-[480px]">

@@ -16,6 +16,7 @@ import Card from "../components/ui/Card";
 import ProgressBar from "../components/ui/ProgressBar";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import SummaryCard from "../components/ui/SummaryCard";
 
 type Athlete = {
   id: string;
@@ -259,6 +260,12 @@ export default function CoachDashboardPage() {
         description="Assign programs, compare athlete performance, monitor nutrition adherence, and send feedback from a single operations dashboard."
         badge={`${summary.flaggedAthletes} athletes flagged`}
       />
+
+      <section className="mb-6 grid gap-4 md:grid-cols-3" aria-label="Coach summary">
+        <SummaryCard eyebrow="Roster" title="Monitored athletes" value={`${summary.monitoredAthletes}`} detail={`${summary.flaggedAthletes} athlete${summary.flaggedAthletes === 1 ? "" : "s"} currently need attention.`} />
+        <SummaryCard eyebrow="Compliance" title="Average progress" value={`${summary.averageCompliance}%`} detail="Average goal compliance across the current roster." />
+        <SummaryCard eyebrow="Coach queue" title="Open notes" value={`${summary.notes.length}`} detail={summary.notes.length > 0 ? "Review the attention queue before assigning the next block." : "No attention notes are active right now."} action="Review queue" onAction={() => document.querySelector('h3')?.scrollIntoView({ behavior: "smooth", block: "center" })} />
+      </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Card className="editorial-card editorial-card--surface min-h-[520px]">
