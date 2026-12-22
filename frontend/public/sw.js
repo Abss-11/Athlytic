@@ -1,5 +1,5 @@
-const CACHE_NAME = "athlytic-shell-v1";
-const APP_SHELL = ["/", "/dashboard", "/manifest.webmanifest", "/pwa-icon.svg"];
+const CACHE_NAME = "athlytic-shell-v2";
+const APP_SHELL = ["/manifest.webmanifest", "/pwa-icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,6 +23,15 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
 
   if (request.method !== "GET" || new URL(request.url).pathname.startsWith("/api")) {
+    return;
+  }
+
+  // Always fetch navigation HTML from the current deployment. Caching it can
+  // keep an older UI shell alive after a Vercel deployment.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request, { cache: "no-store" }).catch(() => caches.match(request))
+    );
     return;
   }
 
