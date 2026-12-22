@@ -22,6 +22,9 @@ const biomarkerRoutes = require("./routes/biomarkerRoutes");
 
 const app = express();
 app.disable("x-powered-by");
+// Vercel terminates the request before it reaches Express. Trust its single
+// proxy hop so rate limiting can safely derive the client IP from forwarded headers.
+app.set("trust proxy", 1);
 const frontendDistPath = path.resolve(__dirname, "../../frontend/dist");
 const frontendIndexPath = path.join(frontendDistPath, "index.html");
 const hasBuiltFrontend = fs.existsSync(frontendIndexPath);
