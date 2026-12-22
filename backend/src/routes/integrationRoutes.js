@@ -16,6 +16,10 @@ router.post("/sync/:provider", protect, async (req, res) => {
   try {
     const { provider } = req.params;
     const athleteId = req.user?.sub;
+    const supportedProviders = new Set(["apple_health", "garmin", "whoop", "oura"]);
+    if (!supportedProviders.has(provider)) {
+      return res.status(400).json({ message: "Unsupported integration provider." });
+    }
 
     // Simulate network delay communicating with the wearable provider's API
     await delay(1500 + Math.random() * 1000);

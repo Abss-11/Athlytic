@@ -14,4 +14,6 @@ const biomarkerLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+biomarkerLogSchema.index({ athleteId: 1, date: -1 });
+
 module.exports = mongoose.models.BiomarkerLog || mongoose.model("BiomarkerLog", biomarkerLogSchema);

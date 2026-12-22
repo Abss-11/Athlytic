@@ -13,4 +13,6 @@ const runningDataSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+runningDataSchema.index({ athleteId: 1, loggedAt: -1 });
+
 module.exports = mongoose.models.RunningData || mongoose.model("RunningData", runningDataSchema);

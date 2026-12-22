@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const { config } = require("../config/env");
 
 function generateToken(user) {
   return jwt.sign(
@@ -7,7 +8,7 @@ function generateToken(user) {
       role: user.role,
       email: user.email,
     },
-    process.env.JWT_SECRET || "athlytic-dev-secret",
+    config.jwtSecret,
     {
       expiresIn: "7d",
     }

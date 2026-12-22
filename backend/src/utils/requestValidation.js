@@ -665,10 +665,94 @@ function validateProfileInput(raw = {}) {
   };
 }
 
+function validateGoalInput(raw = {}) {
+  const errors = [];
+  const data = {};
+  const allowedCategories = ["protein", "calories", "gym", "running", "bodyWeight", "strength"];
+  const title = parseText(raw.title);
+  const category = parseText(raw.category);
+  const unit = parseText(raw.unit);
+
+  if (!title) addError(errors, "title", "title is required.");
+  else if (title.length > 120) addError(errors, "title", "title must be 120 characters or fewer.");
+  else data.title = title;
+
+  if (!isAllowedValue(category, allowedCategories)) {
+    addError(errors, "category", `category must be one of: ${allowedCategories.join(", ")}.`);
+  } else {
+    data.category = category;
+  }
+
+  parseNumberField({ raw, key: "targetValue", min: 0, max: 100000, required: true, errors, target: data });
+  parseNumberField({ raw, key: "currentValue", min: 0, max: 100000, required: false, errors, target: data });
+
+  if (!unit) addError(errors, "unit", "unit is required.");
+  else if (unit.length > 20) addError(errors, "unit", "unit must be 20 characters or fewer.");
+  else data.unit = unit;
+
+  if (raw.deadline !== undefined && raw.deadline !== "") {
+    const deadline = new Date(raw.deadline);
+    if (Number.isNaN(deadline.getTime())) addError(errors, "deadline", "deadline must be a valid date.");
+    else data.deadline = deadline;
+  }
+
+  return { isValid: errors.length === 0, errors, data };
+}
+
+function validateCommunityPostInput(raw = {}) {
+  const errors = [];
+  const content = parseText(raw.content);
+
+  if (!content) addError(errors, "content", "content is required.");
+  else if (content.length > 1000) addError(errors, "content", "content must be 1000 characters or fewer.");
+
+  return {
+    isValid: errors.length === 0,
+    errors,
+    data: content ? { content } : {},
+  };
+}
+
+function validateBiomarkerInput(raw = {}) {
+  const errors = [];
+  const data = {};
+  const fields = [
+    { key: "ferritin", max: 10000 },
+    { key: "vitaminD", max: 1000 },
+    { key: "cortisol", max: 10000 },
+    { key: "testosterone", max: 10000 },
+  ];
+
+  for (const field of fields) {
+    parseNumberField({ raw, key: field.key, min: 0, max: field.max, errors, target: data });
+  }
+
+  if (raw.date !== undefined && raw.date !== "") {
+    const date = new Date(raw.date);
+    if (Number.isNaN(date.getTime())) addError(errors, "date", "date must be a valid date.");
+    else data.date = date;
+  }
+
+  if (raw.notes !== undefined) {
+    const notes = parseText(raw.notes);
+    if (notes.length > 500) addError(errors, "notes", "notes must be 500 characters or fewer.");
+    else data.notes = notes;
+  }
+
+  if (!fields.some((field) => data[field.key] !== undefined)) {
+    addError(errors, "biomarkers", "Add at least one biomarker value.");
+  }
+
+  return { isValid: errors.length === 0, errors, data };
+}
+
 module.exports = {
   validateNutritionInput,
   validateWorkoutInput,
   validateRunningInput,
   validateSleepInput,
   validateProfileInput,
+  validateGoalInput,
+  validateCommunityPostInput,
+  validateBiomarkerInput,
 };

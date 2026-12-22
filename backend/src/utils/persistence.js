@@ -13,13 +13,15 @@ function normalizeDocument(document) {
   };
 }
 
-async function listRecords({ model, fallback }) {
+async function listRecords({ model, fallback, filter = {}, sort = { createdAt: -1 } }) {
   if (isDatabaseConnected()) {
-    const records = await model.find().sort({ createdAt: -1 });
+    const records = await model.find(filter).sort(sort).lean();
     return records.map(normalizeDocument);
   }
 
-  return fallback;
+  return fallback.filter((record) =>
+    Object.entries(filter).every(([key, expected]) => String(record[key]) === String(expected))
+  );
 }
 
 async function createRecord({ model, fallback, payload, transform }) {
@@ -39,7 +41,7 @@ async function updateRecord({ model, fallback, id, payload }) {
       return null;
     }
 
-    const updated = await model.findByIdAndUpdate(id, payload, { new: true });
+    const updated = await model.findByIdAndUpdate(id, payload, { new: true, runValidators: true }).lean();
     return normalizeDocument(updated);
   }
 

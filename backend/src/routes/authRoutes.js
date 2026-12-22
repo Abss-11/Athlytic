@@ -64,6 +64,7 @@ router.post("/register", async (req, res) => {
     email: normalizedEmail,
     passwordHash,
     role: normalizedRole,
+    loginCount: 0,
     profile: {
       sport,
     },
@@ -143,10 +144,24 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
+  const loginAt = new Date();
+  const nextLoginCount = (user.loginCount || 0) + 1;
   const normalizedUserEmail = normalizeEmail(user.email);
   if (isDatabaseConnected() && user._id && user.email !== normalizedUserEmail) {
-    await User.updateOne({ _id: user._id }, { $set: { email: normalizedUserEmail } });
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { email: normalizedUserEmail, lastLoginAt: loginAt }, $inc: { loginCount: 1 } }
+    );
     user.email = normalizedUserEmail;
+    user.lastLoginAt = loginAt;
+    user.loginCount = nextLoginCount;
+  } else if (isDatabaseConnected() && user._id) {
+    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: loginAt }, $inc: { loginCount: 1 } });
+    user.lastLoginAt = loginAt;
+    user.loginCount = nextLoginCount;
+  } else {
+    user.lastLoginAt = loginAt.toISOString();
+    user.loginCount = nextLoginCount;
   }
 
   return res.json({

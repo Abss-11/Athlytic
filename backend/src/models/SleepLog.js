@@ -10,4 +10,6 @@ const sleepLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+sleepLogSchema.index({ athleteId: 1, loggedAt: -1 });
+
 module.exports = mongoose.models.SleepLog || mongoose.model("SleepLog", sleepLogSchema);

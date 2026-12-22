@@ -14,4 +14,6 @@ const nutritionLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+nutritionLogSchema.index({ athleteId: 1, loggedAt: -1 });
+
 module.exports = mongoose.models.NutritionLog || mongoose.model("NutritionLog", nutritionLogSchema);

@@ -10,4 +10,6 @@ const communityPostSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+communityPostSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.models.CommunityPost || mongoose.model("CommunityPost", communityPostSchema);

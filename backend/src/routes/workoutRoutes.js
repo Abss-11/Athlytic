@@ -23,9 +23,8 @@ function filterByAthlete(records, athleteId) {
 }
 
 async function findOwnedWorkoutEntry({ id, athleteId }) {
-  const records = await listRecords({ model: Workout, fallback: workouts });
-  const scopedRecords = filterByAthlete(records, athleteId);
-  return scopedRecords.find((record) => String(record.id) === String(id)) || null;
+  const records = await listRecords({ model: Workout, fallback: workouts, filter: { athleteId } });
+  return records.find((record) => String(record.id) === String(id)) || null;
 }
 
 function getWorkoutExercises(record) {
@@ -98,9 +97,8 @@ function buildMuscleGroupStats(records) {
 }
 
 router.get("/", async (req, res) => {
-  const records = await listRecords({ model: Workout, fallback: workouts });
-  const scopedRecords = filterByAthlete(records, req.user?.sub);
-  res.json(scopedRecords);
+  const records = await listRecords({ model: Workout, fallback: workouts, filter: { athleteId: req.user.sub } });
+  res.json(records);
 });
 
 router.get("/summary", async (req, res) => {

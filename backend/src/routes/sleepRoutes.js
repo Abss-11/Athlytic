@@ -21,20 +21,18 @@ function filterByAthlete(records, athleteId) {
 }
 
 async function findOwnedSleepEntry({ id, athleteId }) {
-  const records = await listRecords({ model: SleepLog, fallback: sleepLogs });
-  const scopedRecords = filterByAthlete(records, athleteId);
-  return scopedRecords.find((record) => String(record.id) === String(id)) || null;
+  const records = await listRecords({ model: SleepLog, fallback: sleepLogs, filter: { athleteId } });
+  return records.find((record) => String(record.id) === String(id)) || null;
 }
 
 router.get("/", async (req, res) => {
-  const records = await listRecords({ model: SleepLog, fallback: sleepLogs });
-  const scopedRecords = filterByAthlete(records, req.user?.sub);
-  res.json(scopedRecords);
+  const records = await listRecords({ model: SleepLog, fallback: sleepLogs, filter: { athleteId: req.user.sub } });
+  res.json(records);
 });
 
 router.get("/summary", async (req, res) => {
-  const records = await listRecords({ model: SleepLog, fallback: sleepLogs });
-  const scopedRecords = filterByAthlete(records, req.user?.sub);
+  const records = await listRecords({ model: SleepLog, fallback: sleepLogs, filter: { athleteId: req.user.sub } });
+  const scopedRecords = records;
   const todayRecords = filterRecordsForDay(scopedRecords, 0);
   const yesterdayRecords = filterRecordsForDay(scopedRecords, -1);
   const currentUser = await getCurrentUser(req);

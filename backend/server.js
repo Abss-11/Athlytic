@@ -1,9 +1,11 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 const app = require("./src/app");
 const connectDatabase = require("./src/config/db");
+const { config } = require("./src/config/env");
 
-const PORT = process.env.PORT || 5000;
-const HOST = process.env.HOST || "127.0.0.1";
+const PORT = config.port;
+const HOST = config.host;
 
 async function startServer() {
   await connectDatabase();

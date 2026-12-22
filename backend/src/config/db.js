@@ -1,22 +1,48 @@
 const mongoose = require("mongoose");
+const { config, assertProductionConfig } = require("./env");
+
+let connectionPromise = null;
 
 async function connectDatabase() {
-  const mongoUri = process.env.MONGODB_URI;
+  assertProductionConfig();
 
-  if (!mongoUri) {
+  if (!config.mongoUri) {
     console.log("MONGODB_URI not provided. Starting Athlytic API with mock in-memory data.");
-    return;
+    return false;
   }
 
-  try {
-    await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 3000,
-    });
-    console.log("Connected to MongoDB");
-  } catch (error) {
-    console.warn("MongoDB connection failed. Starting Athlytic API with mock in-memory data instead.");
-    console.warn(error.message);
+  if (mongoose.connection.readyState === 1) {
+    return true;
   }
+
+  if (connectionPromise) {
+    await connectionPromise;
+    return true;
+  }
+
+  connectionPromise = mongoose
+    .connect(config.mongoUri, {
+      serverSelectionTimeoutMS: 3000,
+      maxPoolSize: 10,
+      minPoolSize: 0,
+      serverApi: { version: "1" },
+    })
+    .then(() => {
+      console.log("Connected to MongoDB");
+      return true;
+    })
+    .catch((error) => {
+      connectionPromise = null;
+      if (config.isProduction) {
+        throw new Error(`MongoDB connection failed in production: ${error.message}`);
+      }
+
+      console.warn("MongoDB connection failed. Starting Athlytic API with mock in-memory data instead.");
+      console.warn(error.message);
+      return false;
+    });
+
+  return connectionPromise;
 }
 
 function isDatabaseConnected() {

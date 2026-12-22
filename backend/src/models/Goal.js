@@ -17,4 +17,6 @@ const goalSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+goalSchema.index({ athleteId: 1, deadline: 1 });
+
 module.exports = mongoose.models.Goal || mongoose.model("Goal", goalSchema);

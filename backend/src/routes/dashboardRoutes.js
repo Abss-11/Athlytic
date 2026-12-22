@@ -1,6 +1,6 @@
 const express = require("express");
 const { dashboardSummary, goals, nutritionLogs, runningSessions, sleepLogs, workouts, sampleUsers } = require("../data/sampleData");
-const { protect } = require("../middleware/auth");
+const { protect, requireRole } = require("../middleware/auth");
 const User = require("../models/User");
 const Goal = require("../models/Goal");
 const NutritionLog = require("../models/NutritionLog");
@@ -41,18 +41,15 @@ router.get("/athlete", protect, async (req, res) => {
   const currentUser = await getCurrentUser(req);
   const macroPlan = buildMacroPlan(currentUser?.profile || {});
   const targets = macroPlan.dailyTargets;
-  const liveGoals = await listRecords({ model: Goal, fallback: goals });
-  const liveNutritionLogs = await listRecords({ model: NutritionLog, fallback: nutritionLogs });
-  const liveRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions });
-  const liveSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs });
-  const liveWorkouts = await listRecords({ model: Workout, fallback: workouts });
-  const liveBiomarkers = await listRecords({ model: BiomarkerLog, fallback: [] });
-  const scopedGoals = athleteId ? liveGoals.filter((goal) => goal.athleteId === athleteId) : liveGoals;
-  const scopedNutritionLogs = filterByAthlete(liveNutritionLogs, athleteId);
-  const scopedRunningSessions = filterByAthlete(liveRunningSessions, athleteId);
-  const scopedSleepLogs = filterByAthlete(liveSleepLogs, athleteId);
-  const scopedWorkouts = filterByAthlete(liveWorkouts, athleteId);
-  const scopedBiomarkers = filterByAthlete(liveBiomarkers, athleteId).sort((a, b) => new Date(b.date) - new Date(a.date));
+  const recordFilter = { athleteId };
+  const scopedGoals = await listRecords({ model: Goal, fallback: goals, filter: recordFilter });
+  const scopedNutritionLogs = await listRecords({ model: NutritionLog, fallback: nutritionLogs, filter: recordFilter });
+  const scopedRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions, filter: recordFilter });
+  const scopedSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs, filter: recordFilter });
+  const scopedWorkouts = await listRecords({ model: Workout, fallback: workouts, filter: recordFilter });
+  const scopedBiomarkers = (await listRecords({ model: BiomarkerLog, fallback: [], filter: recordFilter })).sort(
+    (a, b) => new Date(b.date) - new Date(a.date)
+  );
   const todayNutritionLogs = filterRecordsForDay(scopedNutritionLogs, 0);
   const yesterdayNutritionLogs = filterRecordsForDay(scopedNutritionLogs, -1);
   const todayWorkouts = filterRecordsForDay(scopedWorkouts, 0);
@@ -343,7 +340,7 @@ router.get("/notifications", protect, async (req, res) => {
   res.json(notifications);
 });
 
-router.get("/coach", protect, async (req, res) => {
+router.get("/coach", protect, requireRole("coach"), async (req, res) => {
   let athletesList = [];
   let workoutsList = [];
   let runningList = [];

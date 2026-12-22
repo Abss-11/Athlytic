@@ -39,4 +39,6 @@ const workoutSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+workoutSchema.index({ athleteId: 1, loggedAt: -1 });
+
 module.exports = mongoose.models.Workout || mongoose.model("Workout", workoutSchema);

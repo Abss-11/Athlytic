@@ -2,6 +2,7 @@ const express = require("express");
 const { protect } = require("../middleware/auth");
 const BiomarkerLog = require("../models/BiomarkerLog");
 const { listRecords, createRecord, deleteRecord } = require("../utils/persistence");
+const { validateBiomarkerInput } = require("../utils/requestValidation");
 
 const router = express.Router();
 
@@ -10,8 +11,7 @@ const fallbackBiomarkers = [];
 
 router.get("/", protect, async (req, res) => {
   const athleteId = req.user?.sub;
-  const records = await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers });
-  const athleteRecords = athleteId ? records.filter((r) => r.athleteId === athleteId) : records;
+  const athleteRecords = await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } });
   // Sort descending by date
   athleteRecords.sort((a, b) => new Date(b.date) - new Date(a.date));
   res.json(athleteRecords);
@@ -19,16 +19,27 @@ router.get("/", protect, async (req, res) => {
 
 router.post("/", protect, async (req, res) => {
   const athleteId = req.user?.sub;
+  const validation = validateBiomarkerInput(req.body);
+  if (!validation.isValid) {
+    return res.status(400).json({ message: "Biomarker input validation failed.", errors: validation.errors });
+  }
+
   const newLog = await createRecord({
     model: BiomarkerLog,
     fallback: fallbackBiomarkers,
-    payload: { ...req.body, athleteId },
+    payload: { ...validation.data, athleteId },
     transform: (payload, count) => ({ id: `bio-${count}`, ...payload, date: new Date().toISOString() }),
   });
   res.status(201).json(newLog);
 });
 
 router.delete("/:id", protect, async (req, res) => {
+  const records = await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId: req.user.sub } });
+  const ownedRecord = records.find((record) => String(record.id) === String(req.params.id));
+  if (!ownedRecord) {
+    return res.status(404).json({ message: "Biomarker record not found." });
+  }
+
   await deleteRecord({
     model: BiomarkerLog,
     fallback: fallbackBiomarkers,

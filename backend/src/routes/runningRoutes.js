@@ -18,15 +18,13 @@ function filterByAthlete(records, athleteId) {
 }
 
 async function findOwnedRunningEntry({ id, athleteId }) {
-  const records = await listRecords({ model: RunningData, fallback: runningSessions });
-  const scopedRecords = filterByAthlete(records, athleteId);
-  return scopedRecords.find((record) => String(record.id) === String(id)) || null;
+  const records = await listRecords({ model: RunningData, fallback: runningSessions, filter: { athleteId } });
+  return records.find((record) => String(record.id) === String(id)) || null;
 }
 
 router.get("/", async (req, res) => {
-  const records = await listRecords({ model: RunningData, fallback: runningSessions });
-  const scopedRecords = filterByAthlete(records, req.user?.sub);
-  res.json(scopedRecords);
+  const records = await listRecords({ model: RunningData, fallback: runningSessions, filter: { athleteId: req.user.sub } });
+  res.json(records);
 });
 
 router.post("/", async (req, res) => {

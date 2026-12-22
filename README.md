@@ -125,6 +125,7 @@ Athlytic is now structured so Vercel can:
 ```bash
 MONGODB_URI=your-mongodb-atlas-uri
 JWT_SECRET=your-strong-secret
+CORS_ORIGINS=https://your-vercel-domain.vercel.app
 VERCEL=1
 ```
 
@@ -135,7 +136,7 @@ VERCEL=1
 
 ### Important note for Vercel
 
-For production on Vercel, use MongoDB Atlas rather than a local MongoDB instance, because Vercel Functions cannot connect to databases running only on your laptop.
+For production on Vercel, use MongoDB Atlas rather than a local MongoDB instance, because Vercel Functions cannot connect to databases running only on your laptop. Production now fails fast when `MONGODB_URI` or `JWT_SECRET` is missing instead of silently using temporary in-memory data.
 
 ## Demo Credentials
 

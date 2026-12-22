@@ -1,5 +1,5 @@
 const express = require("express");
-const { protect } = require("../middleware/auth");
+const { protect, requireRole } = require("../middleware/auth");
 const User = require("../models/User");
 const Workout = require("../models/Workout");
 const RunningData = require("../models/RunningData");
@@ -14,7 +14,7 @@ const { normalizeDocument, createRecord } = require("../utils/persistence");
 
 const router = express.Router();
 
-router.use(protect);
+router.use(protect, requireRole("coach"));
 
 function toPublicUser(user) {
   return {
@@ -23,6 +23,9 @@ function toPublicUser(user) {
     email: user.email,
     role: user.role,
     profile: user.profile || {},
+    createdAt: user.createdAt,
+    lastLoginAt: user.lastLoginAt,
+    loginCount: user.loginCount || 0,
   };
 }
 

@@ -1,7 +1,11 @@
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { config } = require("./config/env");
 const authRoutes = require("./routes/authRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
@@ -17,23 +21,57 @@ const coachRoutes = require("./routes/coachRoutes");
 const biomarkerRoutes = require("./routes/biomarkerRoutes");
 
 const app = express();
+app.disable("x-powered-by");
 const frontendDistPath = path.resolve(__dirname, "../../frontend/dist");
 const frontendIndexPath = path.join(frontendDistPath, "index.html");
 const hasBuiltFrontend = fs.existsSync(frontendIndexPath);
 const isVercel = Boolean(process.env.VERCEL);
 
+app.use(helmet({ crossOriginResourcePolicy: false }));
+app.use((req, res, next) => {
+  req.requestId = req.headers["x-request-id"] || crypto.randomUUID();
+  res.setHeader("x-request-id", req.requestId);
+  next();
+});
 app.use(
   cors({
-    origin: "*",
+    origin: (origin, callback) => {
+      if (!origin || config.allowedOrigins.includes("*") || config.allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Origin is not allowed by CORS."));
+    },
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: false }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many authentication attempts. Please try again later." },
+});
+app.use("/api/auth", authLimiter);
 
 app.get("/api", (_req, res) => {
   res.json({
     name: "Athlytic API",
     status: "healthy",
     modules: ["auth", "profile", "dashboard", "nutrition", "running", "sleep", "workouts", "goals", "community"],
+  });
+});
+
+app.get("/api/health", (_req, res) => {
+  const { isDatabaseConnected } = require("./config/db");
+  const connected = isDatabaseConnected();
+
+  res.status(connected || !config.isProduction ? 200 : 503).json({
+    status: connected ? "healthy" : "degraded",
+    database: connected ? "connected" : "disconnected",
+    environment: config.isProduction ? "production" : "development",
   });
 });
 
@@ -70,10 +108,19 @@ if (!isVercel && hasBuiltFrontend) {
   });
 }
 
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api")) {
+    return res.status(404).json({ message: "API route not found.", requestId: req.requestId });
+  }
+
+  return next();
+});
+
 app.use((error, _req, res, _next) => {
-  console.error(error);
+  console.error({ requestId: _req.requestId, error });
   res.status(error.statusCode || 500).json({
-    message: error.message || "Unexpected server error",
+    message: config.isProduction ? "Unexpected server error" : error.message || "Unexpected server error",
+    requestId: _req.requestId,
   });
 });
 

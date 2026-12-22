@@ -16,6 +16,7 @@ const profileSchema = new mongoose.Schema(
     recentInjuries: String,
     medicalNotes: String,
     goalsSummary: String,
+    coachFeedback: String,
   },
   { _id: false }
 );
@@ -27,8 +28,12 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ["athlete", "coach"], required: true },
     profile: profileSchema,
+    lastLoginAt: Date,
+    loginCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );
+
+userSchema.index({ role: 1, createdAt: -1 });
 
 module.exports = mongoose.models.User || mongoose.model("User", userSchema);

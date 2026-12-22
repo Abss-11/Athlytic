@@ -79,6 +79,8 @@ function toPublicUser(user) {
     email: user.email,
     role: user.role,
     profile: user.profile || {},
+    createdAt: user.createdAt,
+    lastLoginAt: user.lastLoginAt,
   };
 }
 

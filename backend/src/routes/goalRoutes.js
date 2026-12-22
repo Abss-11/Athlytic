@@ -1,29 +1,44 @@
 const express = require("express");
 const { goals, achievements } = require("../data/sampleData");
+const { protect } = require("../middleware/auth");
 const Goal = require("../models/Goal");
 const Achievement = require("../models/Achievement");
 const { createRecord, listRecords } = require("../utils/persistence");
+const { validateGoalInput } = require("../utils/requestValidation");
 
 const router = express.Router();
+router.use(protect);
 
-router.get("/", async (_req, res) => {
+function filterByAthlete(records, athleteId) {
+  return records.filter((record) => record.athleteId === athleteId);
+}
+
+router.get("/", async (req, res) => {
   const goalRecords = await listRecords({ model: Goal, fallback: goals });
   const achievementRecords = await listRecords({ model: Achievement, fallback: achievements });
-  res.json({ goals: goalRecords, achievements: achievementRecords });
+  res.json({
+    goals: filterByAthlete(goalRecords, req.user.sub),
+    achievements: filterByAthlete(achievementRecords, req.user.sub),
+  });
 });
 
 router.post("/", async (req, res) => {
+  const validation = validateGoalInput(req.body);
+  if (!validation.isValid) {
+    return res.status(400).json({ message: "Goal input validation failed.", errors: validation.errors });
+  }
+
   const entry = await createRecord({
     model: Goal,
     fallback: goals,
-    payload: req.body,
+    payload: { ...validation.data, athleteId: req.user.sub, currentValue: validation.data.currentValue ?? 0 },
     transform: (payload, length) => ({
       id: `goal-${length + 1}`,
       ...payload,
     }),
   });
 
-  res.status(201).json(entry);
+  return res.status(201).json(entry);
 });
 
 module.exports = router;
