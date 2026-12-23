@@ -6,6 +6,7 @@ import Input from "../components/ui/Input";
 import PageHeader from "../components/layout/PageHeader";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
+import { parseBiomarkerReport } from "../lib/biomarkerReportParser";
 
 interface BiomarkerLog {
   _id?: string;
@@ -23,6 +24,7 @@ export default function BiomarkersPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isParsingReport, setIsParsingReport] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
+  const [reportSource, setReportSource] = useState("");
   const reportInputRef = useRef<HTMLInputElement>(null);
   const { pushToast } = useToast();
 
@@ -66,45 +68,21 @@ export default function BiomarkersPage() {
     }
   }
 
-  function findMetric(text: string, labels: string[]) {
-    const labelPattern = labels.join("|");
-    const match = text.match(new RegExp(`(?:${labelPattern})\\s*(?:[:=,\\t]|\\s)\\s*([0-9]+(?:\\.[0-9]+)?)`, "i"));
-    return match?.[1] ?? "";
-  }
-
   async function handleReportUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
     setReportMessage("");
+    setReportSource("");
     setIsParsingReport(true);
     try {
-      const extension = file.name.split(".").pop()?.toLowerCase();
-      if (!extension || !["txt", "csv", "json"].includes(extension)) {
-        setReportMessage("Automatic fill currently supports .txt, .csv, and .json lab exports. PDF/image OCR needs a separate OCR service.");
-        return;
-      }
-
-      const text = await file.text();
-      let searchableText = text;
-      if (extension === "json") {
-        try {
-          searchableText = JSON.stringify(JSON.parse(text));
-        } catch {
-          searchableText = text;
-        }
-      }
-
-      const nextForm = {
-        ferritin: findMetric(searchableText, ["ferritin"]),
-        vitaminD: findMetric(searchableText, ["vitamin\\s*d", "vitaminD", "25\\s*-?\\s*OH\\s*D"]),
-        cortisol: findMetric(searchableText, ["cortisol"]),
-        testosterone: findMetric(searchableText, ["testosterone"]),
-      };
-      const found = Object.values(nextForm).filter(Boolean).length;
-      setForm(nextForm);
+      const parsed = await parseBiomarkerReport(file);
+      setForm(parsed.values);
+      setReportSource(parsed.source);
       setIsModalOpen(true);
-      setReportMessage(found > 0 ? `Found ${found} biomarker value${found === 1 ? "" : "s"}. Review the fields before saving.` : "No supported biomarker values were found. You can enter them manually below.");
+      setReportMessage(parsed.detected > 0 ? `Found ${parsed.detected} biomarker value${parsed.detected === 1 ? "" : "s"}. Review the fields before saving.` : "No supported biomarker values were found. You can enter them manually below.");
+    } catch (error) {
+      setReportMessage(error instanceof Error ? error.message : "Could not read this report.");
     } finally {
       setIsParsingReport(false);
       if (reportInputRef.current) reportInputRef.current.value = "";
@@ -130,7 +108,7 @@ export default function BiomarkersPage() {
           { label: "Latest panel", value: logs[0] ? new Date(logs[0].date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "None", detail: logs[0] ? "Most recent saved context" : "No lab panel saved yet" },
           { label: "Ferritin", value: logs[0]?.ferritin != null ? `${logs[0].ferritin}` : "—", detail: "Latest saved value" },
           { label: "Vitamin D", value: logs[0]?.vitaminD != null ? `${logs[0].vitaminD}` : "—", detail: "Latest saved value" },
-          { label: "Import", value: isParsingReport ? "Reading" : "Ready", detail: "Text, CSV, or JSON export" },
+          { label: "Import", value: isParsingReport ? "Reading" : "Ready", detail: "PDF, image, or lab export" },
         ]}
         action="Choose report"
         onAction={() => reportInputRef.current?.click()}
@@ -139,13 +117,13 @@ export default function BiomarkersPage() {
       <Card className="editorial-card editorial-card--surface mb-6">
         <p className="field-label">Report import</p>
         <h2 className="mt-2 text-xl font-bold text-app-text">Auto-fill biomarker values</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-soft">Upload a text, CSV, or JSON lab export. Athlytic will detect Ferritin, Vitamin D, Cortisol, and Testosterone, then let you review the values before saving.</p>
-        <input ref={reportInputRef} type="file" accept=".txt,.csv,.json" className="sr-only" onChange={handleReportUpload} />
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-soft">Upload a PDF, image, text, CSV, or JSON lab report. Athlytic reads Ferritin, Vitamin D, Cortisol, and Testosterone in your browser, then lets you review the values before saving.</p>
+        <input ref={reportInputRef} type="file" accept=".pdf,.txt,.csv,.json,image/*" className="sr-only" onChange={handleReportUpload} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => reportInputRef.current?.click()} disabled={isParsingReport}>
             {isParsingReport ? "Reading report..." : "Upload lab export"}
           </Button>
-          {reportMessage ? <p className="text-sm text-app-text-soft">{reportMessage}</p> : null}
+          {reportMessage ? <p className="text-sm text-app-text-soft">{reportMessage}{reportSource ? ` · ${reportSource}` : ""}</p> : null}
         </div>
       </Card>
 

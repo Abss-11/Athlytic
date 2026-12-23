@@ -63,7 +63,7 @@ app.get("/api", (_req, res) => {
   res.json({
     name: "Athlytic API",
     status: "healthy",
-    modules: ["auth", "profile", "dashboard", "nutrition", "running", "sleep", "workouts", "goals", "community"],
+    modules: ["auth", "profile", "dashboard", "nutrition", "running", "sleep", "workouts", "goals", "community", "reports", "integrations", "coach", "biomarkers"],
   });
 });
 
