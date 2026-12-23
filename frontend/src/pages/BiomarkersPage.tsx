@@ -15,9 +15,24 @@ interface BiomarkerLog {
   date: string;
   hemoglobin?: number;
   hematocrit?: number;
+  rbc?: number;
   mcv?: number;
+  mch?: number;
+  mchc?: number;
+  mpv?: number;
+  rdw?: number;
   wbc?: number;
   platelets?: number;
+  neutrophils?: number;
+  lymphocytes?: number;
+  monocytes?: number;
+  eosinophils?: number;
+  basophils?: number;
+  absoluteNeutrophilCount?: number;
+  absoluteLymphocyteCount?: number;
+  absoluteMonocyteCount?: number;
+  absoluteEosinophilCount?: number;
+  absoluteBasophilCount?: number;
   serumIron?: number;
   tibc?: number;
   transferrinSaturation?: number;
@@ -68,9 +83,24 @@ type BiomarkerField = {
 const BIOMARKER_FIELDS: BiomarkerField[] = [
   { key: "hemoglobin", label: "Hemoglobin", unit: "g/dL", step: "0.1" },
   { key: "hematocrit", label: "Hematocrit", unit: "%", step: "0.1" },
+  { key: "rbc", label: "Red blood cells", unit: "10^12/L", step: "0.01" },
   { key: "mcv", label: "MCV", unit: "fL", step: "0.1" },
+  { key: "mch", label: "MCH", unit: "pg", step: "0.1" },
+  { key: "mchc", label: "MCHC", unit: "g/dL", step: "0.1" },
+  { key: "mpv", label: "MPV", unit: "fL", step: "0.1" },
+  { key: "rdw", label: "RDW", unit: "%", step: "0.1" },
   { key: "wbc", label: "White blood cells", unit: "10^3/uL", step: "0.1" },
   { key: "platelets", label: "Platelets", unit: "10^3/uL" },
+  { key: "neutrophils", label: "Neutrophils", unit: "%", step: "0.1" },
+  { key: "lymphocytes", label: "Lymphocytes", unit: "%", step: "0.1" },
+  { key: "monocytes", label: "Monocytes", unit: "%", step: "0.1" },
+  { key: "eosinophils", label: "Eosinophils", unit: "%", step: "0.1" },
+  { key: "basophils", label: "Basophils", unit: "%", step: "0.1" },
+  { key: "absoluteNeutrophilCount", label: "Absolute neutrophils", unit: "10^9/L", step: "0.01" },
+  { key: "absoluteLymphocyteCount", label: "Absolute lymphocytes", unit: "10^9/L", step: "0.01" },
+  { key: "absoluteMonocyteCount", label: "Absolute monocytes", unit: "10^9/L", step: "0.01" },
+  { key: "absoluteEosinophilCount", label: "Absolute eosinophils", unit: "10^9/L", step: "0.01" },
+  { key: "absoluteBasophilCount", label: "Absolute basophils", unit: "10^9/L", step: "0.01" },
   { key: "serumIron", label: "Serum iron", unit: "mcg/dL" },
   { key: "tibc", label: "TIBC", unit: "mcg/dL" },
   { key: "transferrinSaturation", label: "Transferrin saturation", unit: "%", step: "0.1" },
@@ -96,7 +126,12 @@ const FIELD_GROUPS: Array<{ title: string; description: string; keys: BiomarkerK
   {
     title: "Complete blood count",
     description: "Oxygen carrying capacity, blood cells, and platelets.",
-    keys: ["hemoglobin", "hematocrit", "mcv", "wbc", "platelets"],
+    keys: ["hemoglobin", "hematocrit", "rbc", "mcv", "mch", "mchc", "mpv", "rdw", "wbc", "platelets"],
+  },
+  {
+    title: "White-cell differential",
+    description: "Differential percentages and absolute counts when the report provides them.",
+    keys: ["neutrophils", "lymphocytes", "monocytes", "eosinophils", "basophils", "absoluteNeutrophilCount", "absoluteLymphocyteCount", "absoluteMonocyteCount", "absoluteEosinophilCount", "absoluteBasophilCount"],
   },
   {
     title: "Iron and nutrients",

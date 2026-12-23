@@ -1,9 +1,24 @@
 export type BiomarkerKey =
   | "hemoglobin"
   | "hematocrit"
+  | "rbc"
   | "mcv"
+  | "mch"
+  | "mchc"
+  | "mpv"
+  | "rdw"
   | "wbc"
   | "platelets"
+  | "neutrophils"
+  | "lymphocytes"
+  | "monocytes"
+  | "eosinophils"
+  | "basophils"
+  | "absoluteNeutrophilCount"
+  | "absoluteLymphocyteCount"
+  | "absoluteMonocyteCount"
+  | "absoluteEosinophilCount"
+  | "absoluteBasophilCount"
   | "serumIron"
   | "tibc"
   | "transferrinSaturation"
@@ -38,12 +53,12 @@ export type ParsedBiomarkers = {
   detected: number;
 };
 
-const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/L|fL|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|x10\\^3\\/uL|mcg\\/dL|µg\\/dL";
+const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/L|fL|pg|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|x10\\^3\\/uL|10\\^9\\/L|10\\^12\\/L|mcg\\/dL|µg\\/dL";
 
 const makeMetricPattern = (label: string) =>
-  new RegExp("(?:"
+  new RegExp("\\b(?:"
     + label
-    + ")\\D{0,32}(-?\\d+(?:[.,]\\d+)?)(?:\\s*("
+    + ")\\b\\D{0,80}(-?\\d+(?:[.,]\\d+)?)(?:\\s*("
     + unitPattern
     + "))?", "i");
 
@@ -55,11 +70,26 @@ const vitaminDPattern = new RegExp(
 );
 
 const metricPatterns: Record<BiomarkerKey, RegExp> = {
-  hemoglobin: makeMetricPattern("hemoglobin|hb"),
-  hematocrit: makeMetricPattern("hematocrit|hct"),
+  hemoglobin: makeMetricPattern("hemoglobin|haemoglobin|hb"),
+  hematocrit: makeMetricPattern("hematocrit|hct|packed cell\\s*,?\\s*volume|pcv"),
+  rbc: makeMetricPattern("red blood cell(?: count)?|rbc"),
   mcv: makeMetricPattern("mean corpuscular volume|mcv"),
-  wbc: makeMetricPattern("white blood cell(?: count)?|wbc"),
+  mch: makeMetricPattern("mch(?!c)"),
+  mchc: makeMetricPattern("mchc"),
+  mpv: makeMetricPattern("mpv"),
+  rdw: makeMetricPattern("rdw"),
+  wbc: makeMetricPattern("white blood cell(?: count)?|total leucocyte count|total leukocyte count|wbc|tlc"),
   platelets: makeMetricPattern("platelet(?: count)?|plt"),
+  neutrophils: makeMetricPattern("neutrophils?"),
+  lymphocytes: makeMetricPattern("lymphocytes?"),
+  monocytes: makeMetricPattern("monocytes?"),
+  eosinophils: makeMetricPattern("eosinophils?"),
+  basophils: makeMetricPattern("basophils?"),
+  absoluteNeutrophilCount: makeMetricPattern("absolute neutrophil count|anc"),
+  absoluteLymphocyteCount: makeMetricPattern("absolute lymphocytes? count|alc"),
+  absoluteMonocyteCount: makeMetricPattern("absolute monocytes? count|amc"),
+  absoluteEosinophilCount: makeMetricPattern("absolute eosin(?:o|i)phils? count|aec"),
+  absoluteBasophilCount: makeMetricPattern("absolute basophils? count|abc"),
   serumIron: makeMetricPattern("serum iron|iron"),
   tibc: makeMetricPattern("total iron binding capacity|tibc"),
   transferrinSaturation: makeMetricPattern("transferrin saturation|iron saturation"),
@@ -106,9 +136,28 @@ function normalizeDate(value: string): string {
   if (isoMatch) return isoMatch[1] + "-" + isoMatch[2].padStart(2, "0") + "-" + isoMatch[3].padStart(2, "0");
 
   const monthFirstMatch = value.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-  if (!monthFirstMatch) return "";
+  if (monthFirstMatch) {
+    const first = Number(monthFirstMatch[1]);
+    const second = Number(monthFirstMatch[2]);
+    const month = first > 12 ? second : first;
+    const day = first > 12 ? first : second;
+    return monthFirstMatch[3] + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+  }
 
-  return monthFirstMatch[3] + "-" + monthFirstMatch[1].padStart(2, "0") + "-" + monthFirstMatch[2].padStart(2, "0");
+  const monthNames: Record<string, string> = {
+    jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03", apr: "04", april: "04",
+    may: "05", jun: "06", june: "06", jul: "07", july: "07", aug: "08", august: "08", sep: "09", sept: "09",
+    september: "09", oct: "10", october: "10", nov: "11", november: "11", dec: "12", december: "12",
+  };
+  const dayMonthYear = value.match(/(\d{1,2})[\s/-]+([A-Za-z]{3,9})[\s/-]+(\d{4})/);
+  if (dayMonthYear && monthNames[dayMonthYear[2].toLowerCase()]) {
+    return dayMonthYear[3] + "-" + monthNames[dayMonthYear[2].toLowerCase()] + "-" + dayMonthYear[1].padStart(2, "0");
+  }
+
+  const monthDayYear = value.match(/([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/);
+  if (!monthDayYear || !monthNames[monthDayYear[1].toLowerCase()]) return "";
+
+  return monthDayYear[3] + "-" + monthNames[monthDayYear[1].toLowerCase()] + "-" + monthDayYear[2].padStart(2, "0");
 }
 
 function normalizeTime(value: string): string {
@@ -124,13 +173,24 @@ function normalizeTime(value: string): string {
 }
 
 function extractMetadata(text: string) {
-  const patientName = findLabeledValue(text, "patient\\s*(?:name)?");
-  const labName = findLabeledValue(text, "(?:lab(?:oratory)?|facility|clinic)(?:\\s*name)?");
-  const date = normalizeDate(findLabeledValue(text, "(?:collection|test|panel|report)\\s*date|date\\s*of\\s*collection"));
-  const collectionTime = normalizeTime(findLabeledValue(text, "(?:collection|test|sample)\\s*time|time\\s*of\\s*collection"));
+  const patientName = findLabeledValue(text, "patient\\s*(?:name|details)?")
+    .split(/\s+(?:service order date\s*&\s*time|gender\s*\/\s*age|uhid|lab\s*no|ref\s*doctor)\s*:/i)[0]
+    .trim();
+  const labName = findLabeledValue(text, "(?:lab(?:oratory)?|facility|clinic)(?:\\s*name)?")
+    || findLabeledValue(text, "test\\s*performed\\s*at")
+    || findLabeledValue(text, "centre")
+    || text.match(/central clinical laboratory(?:\\s*\\([^)]+\\))?/i)?.[0]
+    || "";
+  const dateTimeValue = findLabeledValue(text, "(?:collection|test|panel|report)\\s*date(?:\\s*(?:[/&]|and)\\s*time)?|date\\s*of\\s*collection");
+  const date = normalizeDate(dateTimeValue);
+  const collectionTime = normalizeTime(dateTimeValue)
+    || normalizeTime(findLabeledValue(text, "(?:collection|test|sample)\\s*time|time\\s*of\\s*collection"));
   const fastingValue = findLabeledValue(text, "fasting(?:\\s*status)?").toLowerCase();
   const fasting = fastingValue.startsWith("y") || fastingValue === "true" ? "true" : fastingValue.startsWith("n") || fastingValue === "false" ? "false" : "";
-  const sampleType = findLabeledValue(text, "sample\\s*type|specimen");
+  const sampleType = findLabeledValue(text, "sample\\s*type|specimen")
+    || text.match(/\bsample\s*[-:]\s*\(([^)]+)\)/i)?.[1]
+    || text.match(/CBC\s*\([^)]*\),\s*([A-Za-z]+)/i)?.[1]
+    || "";
   const referenceRangeNotes = text
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -155,12 +215,32 @@ async function extractPdfText(file: File): Promise<string> {
   return pages.join("\n");
 }
 
+async function preprocessImage(file: File): Promise<Blob | File> {
+  if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file;
+
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(2, 2400 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return file;
+
+  context.filter = "grayscale(1) contrast(1.35) brightness(1.08)";
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ?? file), "image/png", 1);
+  });
+}
+
 async function extractImageText(file: File): Promise<string> {
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("eng");
 
   try {
-    const result = await worker.recognize(file);
+    const result = await worker.recognize(await preprocessImage(file));
     return result.data.text;
   } finally {
     await worker.terminate();
