@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useState } from "react";
+import { coachApi } from "../../api/api";
+import { useToast } from "../../context/ToastContext";
+import Button from "../ui/Button";
+import Card from "../ui/Card";
+import Input from "../ui/Input";
+
+type Permissions = {
+  performance: boolean;
+  biomarkers: boolean;
+  medicalNotes: boolean;
+};
+
+type LinkItem = {
+  id: string;
+  status: "pending" | "active" | "revoked";
+  permissions: Permissions;
+  athlete?: { name: string; email: string };
+  inviteUrl?: string;
+};
+
+const permissionLabels: { key: keyof Permissions; label: string; description: string }[] = [
+  { key: "performance", label: "Performance", description: "Workouts, running, sleep, nutrition, and goals" },
+  { key: "biomarkers", label: "Biomarkers", description: "Lab results and biomarker history" },
+  { key: "medicalNotes", label: "Medical notes", description: "Illness, injury, allergies, and medical notes" },
+];
+
+export default function CoachInvitePanel() {
+  const { pushToast } = useToast();
+  const [athleteEmail, setAthleteEmail] = useState("");
+  const [permissions, setPermissions] = useState<Permissions>({ performance: true, biomarkers: false, medicalNotes: false });
+  const [links, setLinks] = useState<LinkItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCreating, setIsCreating] = useState(false);
+
+  const loadLinks = useCallback(async () => {
+    try {
+      const response = await coachApi.getLinks();
+      setLinks((response.data.links || []) as LinkItem[]);
+    } catch {
+      pushToast("Could not load coach consent links.", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [pushToast]);
+
+  useEffect(() => {
+    void loadLinks();
+  }, [loadLinks]);
+
+  async function handleCreateInvite() {
+    if (!athleteEmail.trim()) {
+      pushToast("Enter the athlete email before creating an invite.", "error");
+      return;
+    }
+
+    setIsCreating(true);
+    try {
+      const response = await coachApi.createInvite({ athleteEmail: athleteEmail.trim(), permissions });
+      const inviteUrl = response.data.invite?.inviteUrl as string | undefined;
+      if (inviteUrl) {
+        await navigator.clipboard?.writeText(inviteUrl);
+      }
+      setAthleteEmail("");
+      pushToast(inviteUrl ? "Invite created and copied to your clipboard." : "Invite created.", "success");
+      await loadLinks();
+    } catch {
+      pushToast("Could not create the coach invite.", "error");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  async function handleCopy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      pushToast("Invite link copied.", "success");
+    } catch {
+      pushToast("Copy failed. Open the invite and copy its URL manually.", "error");
+    }
+  }
+
+  async function handleRevoke(id: string) {
+    try {
+      await coachApi.revokeLink(id);
+      pushToast("Coach access revoked.", "success");
+      await loadLinks();
+    } catch {
+      pushToast("Could not revoke this link.", "error");
+    }
+  }
+
+  return (
+    <Card className="editorial-card editorial-card--surface">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="field-label">Consent-first roster</p>
+          <h3 className="mt-2 text-2xl font-semibold text-app-text">Invite an athlete</h3>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-app-text-soft">
+            Athletes must accept before anything appears in your roster. Biomarkers and medical notes are always separate permissions.
+          </p>
+        </div>
+        <span className="metric-chip">No access by default</span>
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+        <Input
+          type="email"
+          placeholder="Athlete email address"
+          value={athleteEmail}
+          onChange={(event) => setAthleteEmail(event.target.value)}
+        />
+        <Button type="button" variant="secondary" onClick={() => void handleCreateInvite()} disabled={isCreating}>
+          {isCreating ? "Creating invite..." : "Create invite link"}
+        </Button>
+      </div>
+
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {permissionLabels.map((permission) => (
+          <label key={permission.key} className="surface-tile flex cursor-pointer gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 accent-app-primary"
+              checked={permissions[permission.key]}
+              onChange={(event) => setPermissions((current) => ({ ...current, [permission.key]: event.target.checked }))}
+            />
+            <span>
+              <span className="block text-sm font-semibold text-app-text">{permission.label}</span>
+              <span className="mt-1 block text-xs leading-5 text-app-text-soft">{permission.description}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+
+      <div className="mt-6 border-t border-app-border/50 pt-5">
+        <p className="field-label">Pending and active links</p>
+        {isLoading ? (
+          <p className="mt-3 text-sm text-app-text-soft">Loading consent links...</p>
+        ) : links.length === 0 ? (
+          <p className="mt-3 rounded-2xl border border-dashed border-app-border p-4 text-sm text-app-text-soft">
+            No invites yet. Create one above to start a consented athlete relationship.
+          </p>
+        ) : (
+          <div className="mt-3 grid gap-3">
+            {links.map((link) => (
+              <div key={link.id} className="surface-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-semibold text-app-text">{link.athlete?.name || "Athlete"}</p>
+                  <p className="text-xs text-app-text-soft">{link.athlete?.email}</p>
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-app-text-soft">{link.status}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {link.inviteUrl ? (
+                    <Button type="button" variant="ghost" onClick={() => void handleCopy(link.inviteUrl!)}>
+                      Copy invite
+                    </Button>
+                  ) : null}
+                  {link.status !== "revoked" ? (
+                    <Button type="button" variant="ghost" onClick={() => void handleRevoke(link.id)}>
+                      Revoke
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

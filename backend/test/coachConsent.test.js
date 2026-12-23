@@ -1,0 +1,141 @@
+process.env.NODE_ENV = "test";
+process.env.JWT_SECRET = "coach-consent-test-secret";
+process.env.MONGODB_URI = "";
+
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const request = require("supertest");
+const app = require("../src/app");
+
+async function register(name, email, role) {
+  const response = await request(app).post("/api/auth/register").send({
+    name,
+    email,
+    password: "password123",
+    role,
+    sport: role === "athlete" ? "Track" : "Performance coaching",
+  });
+  assert.equal(response.status, 201);
+  return response.body;
+}
+
+function asUser(token) {
+  const withAuth = (method, path) => request(app)[method](path).set("Authorization", `Bearer ${token}`);
+  return {
+    get: (path) => withAuth("get", path),
+    post: (path) => withAuth("post", path),
+    put: (path) => withAuth("put", path),
+    patch: (path) => withAuth("patch", path),
+  };
+}
+
+test("coach access requires athlete consent and respects every permission toggle", async () => {
+  const unique = Date.now();
+  const coach = await register("Consent Coach", `coach-${unique}@example.com`, "coach");
+  const athlete = await register("Consent Athlete", `athlete-${unique}@example.com`, "athlete");
+  const otherAthlete = await register("Other Athlete", `other-athlete-${unique}@example.com`, "athlete");
+
+  const coachClient = asUser(coach.token);
+  const athleteClient = asUser(athlete.token);
+  const otherAthleteClient = asUser(otherAthlete.token);
+
+  const unlinkedRoster = await coachClient.get("/api/coach/athletes");
+  assert.equal(unlinkedRoster.status, 200);
+  assert.deepEqual(unlinkedRoster.body.athletes, []);
+  const unlinkedDashboard = await coachClient.get("/api/dashboard/coach");
+  assert.equal(unlinkedDashboard.status, 200);
+  assert.equal(unlinkedDashboard.body.monitoredAthletes, 0);
+
+  const unlinkedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(unlinkedPerformance.status, 403);
+
+  const unlinkedNotes = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "private" });
+  assert.equal(unlinkedNotes.status, 403);
+
+  const inviteResponse = await coachClient.post("/api/coach/invites").send({
+    athleteEmail: athlete.user.email,
+    permissions: { performance: true, biomarkers: true, medicalNotes: true },
+  });
+  assert.equal(inviteResponse.status, 201);
+  assert.equal(Object.hasOwn(inviteResponse.body.invite, "athlete"), false);
+  const inviteCode = inviteResponse.body.invite.inviteCode;
+  const linkId = inviteResponse.body.invite.id;
+
+  const pendingLinks = await coachClient.get("/api/coach/links");
+  assert.equal(pendingLinks.status, 200);
+  assert.equal(Object.hasOwn(pendingLinks.body.links[0], "athlete"), false);
+
+  const publicInvite = await request(app).get(`/api/coach/invites/${inviteCode}`);
+  assert.equal(publicInvite.status, 200);
+  assert.equal(publicInvite.body.invite.coach.name, coach.user.name);
+  assert.deepEqual(publicInvite.body.requestedPermissions, { performance: true, biomarkers: true, medicalNotes: true });
+
+  const wrongAthleteResponse = await otherAthleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({ decision: "accept" });
+  assert.equal(wrongAthleteResponse.status, 403);
+
+  const accepted = await athleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({
+    decision: "accept",
+    permissions: { performance: true, biomarkers: false, medicalNotes: false },
+  });
+  assert.equal(accepted.status, 200);
+
+  await athleteClient.put("/api/profile/me").send({ profile: { medicalNotes: "private medical context" } });
+  const biomarker = await athleteClient.post("/api/biomarkers").send({ hemoglobin: 13.4 });
+  assert.equal(biomarker.status, 201);
+
+  const linkedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(linkedPerformance.status, 200);
+  assert.equal(Object.hasOwn(linkedPerformance.body, "biomarkers"), false);
+  assert.equal(Object.hasOwn(linkedPerformance.body.athlete.profile, "medicalNotes"), false);
+  assert.equal(Object.hasOwn(linkedPerformance.body.athlete.profile, "recentIllness"), false);
+  const linkedDashboard = await coachClient.get("/api/dashboard/coach");
+  assert.equal(linkedDashboard.body.monitoredAthletes, 1);
+
+  const blockedNotes = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "not allowed" });
+  assert.equal(blockedNotes.status, 403);
+
+  const enabled = await athleteClient.patch(`/api/coach/athlete-links/${linkId}/permissions`).send({
+    permissions: { performance: true, biomarkers: true, medicalNotes: true },
+  });
+  assert.equal(enabled.status, 200);
+
+  const fullPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(fullPerformance.status, 200);
+  assert.equal(fullPerformance.body.biomarkers.length, 1);
+  assert.equal(fullPerformance.body.athlete.profile.medicalNotes, "private medical context");
+
+  const notesUpdate = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "shared note" });
+  assert.equal(notesUpdate.status, 200);
+
+  const biomarkerOnly = await athleteClient.patch(`/api/coach/athlete-links/${linkId}/permissions`).send({
+    permissions: { performance: true, biomarkers: false, medicalNotes: true },
+  });
+  assert.equal(biomarkerOnly.status, 200);
+  const medicalOnlyPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(Object.hasOwn(medicalOnlyPerformance.body, "biomarkers"), false);
+  assert.equal(medicalOnlyPerformance.body.athlete.profile.medicalNotes, "shared note");
+
+  const athleteRevoked = await athleteClient.post(`/api/coach/athlete-links/${linkId}/revoke`);
+  assert.equal(athleteRevoked.status, 200);
+  const revokedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(revokedPerformance.status, 403);
+
+  const secondInvite = await coachClient.post("/api/coach/invites").send({
+    athleteEmail: athlete.user.email,
+    permissions: { performance: true, biomarkers: false, medicalNotes: false },
+  });
+  assert.equal(secondInvite.status, 201);
+  const secondCode = secondInvite.body.invite.inviteCode;
+  const secondLinkId = secondInvite.body.invite.id;
+  const secondAccepted = await athleteClient.post(`/api/coach/invites/${secondCode}/respond`).send({ decision: "accept" });
+  assert.equal(secondAccepted.status, 200);
+
+  const coachRevoked = await coachClient.post(`/api/coach/links/${secondLinkId}/revoke`);
+  assert.equal(coachRevoked.status, 200);
+  const coachRevokedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(coachRevokedPerformance.status, 403);
+
+  const revokedLinks = await coachClient.get("/api/coach/links");
+  const revokedLink = revokedLinks.body.links.find((link) => link.id === secondLinkId);
+  assert.equal(Object.hasOwn(revokedLink, "athlete"), false);
+});

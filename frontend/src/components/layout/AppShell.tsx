@@ -222,19 +222,21 @@ export default function AppShell() {
                 )}
               </NavLink>
             ))}
-            <NavLink
-              to="/coach"
-              className={({ isActive }) =>
-                `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
-                  isActive
-                    ? "bg-gradient-to-r from-app-accent to-app-accent-strong text-slate-950 shadow-soft"
-                    : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
-                }`
-              }
-            >
-              <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">◈</span>
-              Coach Portal
-            </NavLink>
+            {user?.role === "coach" ? (
+              <NavLink
+                to="/coach"
+                className={({ isActive }) =>
+                  `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
+                    isActive
+                      ? "bg-gradient-to-r from-app-accent to-app-accent-strong text-slate-950 shadow-soft"
+                      : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
+                  }`
+                }
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">◈</span>
+                Coach Portal
+              </NavLink>
+            ) : null}
           </nav>
 
           <div className="mt-auto rounded-3xl border border-app-border/70 bg-app-surface-strong/80 p-5">

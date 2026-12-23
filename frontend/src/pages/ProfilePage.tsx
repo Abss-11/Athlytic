@@ -7,6 +7,7 @@ import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import CoachAccessSettings from "../components/coach/CoachAccessSettings";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useBillingPlan } from "../lib/plans";
@@ -214,6 +215,8 @@ export default function ProfilePage() {
         action="Jump to profile form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Full name"]')?.focus()}
       />
+
+      {user?.role === "athlete" ? <CoachAccessSettings /> : null}
 
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <Card className="editorial-card editorial-card--surface min-h-[620px]">

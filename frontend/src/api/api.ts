@@ -86,6 +86,16 @@ export const integrationApi = {
 
 export const coachApi = {
   getAthletes: () => api.get("/coach/athletes"),
+  getLinks: () => api.get("/coach/links"),
+  createInvite: (payload: { athleteEmail: string; permissions: Record<string, boolean> }) => api.post("/coach/invites", payload),
+  revokeLink: (linkId: string) => api.post(`/coach/links/${linkId}/revoke`),
+  getInvite: (code: string) => api.get(`/coach/invites/${encodeURIComponent(code)}`),
+  respondToInvite: (code: string, payload: { decision: "accept" | "decline"; permissions?: Record<string, boolean> }) =>
+    api.post(`/coach/invites/${encodeURIComponent(code)}/respond`, payload),
+  getAthleteLinks: () => api.get("/coach/athlete-links"),
+  updateAthleteLinkPermissions: (linkId: string, permissions: Record<string, boolean>) =>
+    api.patch(`/coach/athlete-links/${linkId}/permissions`, { permissions }),
+  revokeAthleteLink: (linkId: string) => api.post(`/coach/athlete-links/${linkId}/revoke`),
   updateNotes: (athleteId: string, notes: string) => api.put(`/coach/athletes/${athleteId}/notes`, { notes }),
   getAthletePerformance: (athleteId: string) => api.get(`/coach/athletes/${athleteId}/performance`),
   assignGoal: (athleteId: string, goalPayload: Record<string, unknown>) => api.post(`/coach/athletes/${athleteId}/goals`, goalPayload),

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { Navigate } from "react-router-dom";
 import axios from "axios";
 import {
   ResponsiveContainer,
@@ -17,6 +18,14 @@ import ProgressBar from "../components/ui/ProgressBar";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import CoachInvitePanel from "../components/coach/CoachInvitePanel";
+import { useAuth } from "../context/AuthContext";
+
+type Permissions = {
+  performance: boolean;
+  biomarkers: boolean;
+  medicalNotes: boolean;
+};
 
 type Athlete = {
   id: string;
@@ -35,6 +44,8 @@ type Athlete = {
     medicalNotes?: string;
     coachFeedback?: string;
   };
+  permissions?: Permissions;
+  linkId?: string;
 };
 
 type GoalCategory = "protein" | "calories" | "gym" | "running" | "bodyWeight" | "strength";
@@ -79,6 +90,7 @@ type AthletePerformanceData = {
   workouts: PerformanceWorkout[];
   nutrition: PerformanceNutrition[];
   goals: PerformanceGoal[];
+  biomarkers?: Record<string, unknown>[];
 };
 
 function isGoalCategory(value: string): value is GoalCategory {
@@ -86,6 +98,7 @@ function isGoalCategory(value: string): value is GoalCategory {
 }
 
 export default function CoachDashboardPage() {
+  const { user } = useAuth();
   const { pushToast } = useToast();
   const [summary, setSummary] = useState({
     monitoredAthletes: 0,
@@ -252,6 +265,10 @@ export default function CoachDashboardPage() {
     }));
   };
 
+  if (user?.role !== "coach") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
     <div className="app-page">
       <PageHeader
@@ -277,6 +294,8 @@ export default function CoachDashboardPage() {
         action="Review queue"
         onAction={() => document.querySelector("h3")?.scrollIntoView({ behavior: "smooth", block: "center" })}
       />
+
+      <CoachInvitePanel />
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Card className="editorial-card editorial-card--surface min-h-[520px]">
@@ -306,8 +325,13 @@ export default function CoachDashboardPage() {
                     <div>
                       <p className="font-semibold text-app-text text-base">{athlete.name}</p>
                       <p className="text-xs text-app-text-soft mt-1">{athlete.email}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {athlete.permissions?.performance ? <span className="metric-chip">Performance</span> : null}
+                        {athlete.permissions?.biomarkers ? <span className="metric-chip">Biomarkers</span> : null}
+                        {athlete.permissions?.medicalNotes ? <span className="metric-chip">Medical notes</span> : null}
+                      </div>
                     </div>
-                    <Button variant="secondary" type="button">
+                    <Button variant="secondary" type="button" disabled={!athlete.permissions?.performance}>
                       {expandedAthleteId === athlete.id ? "Close Panel" : "Inspect Logs"}
                     </Button>
                   </div>
@@ -362,7 +386,7 @@ export default function CoachDashboardPage() {
                           </div>
 
                           {/* Health Warnings */}
-                          {(athlete.profile?.recentInjuries || athlete.profile?.recentIllness) && (
+                          {athlete.permissions?.medicalNotes && (athlete.profile?.recentInjuries || athlete.profile?.recentIllness) && (
                             <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-3 text-xs space-y-1">
                               <p className="font-bold text-red-400 uppercase tracking-wider">Health Status Alerts</p>
                               {athlete.profile?.recentIllness && (
@@ -381,20 +405,25 @@ export default function CoachDashboardPage() {
                             </div>
                           )}
 
-                          {/* Coach Directives Note */}
-                          <div>
-                            <label className="text-xs font-semibold uppercase text-app-text-soft">Coach Notes & Medical Directives</label>
-                            <textarea
-                              className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
-                              rows={3}
-                              placeholder="Enter active directives, fatigue warnings, or injury notes..."
-                              value={editingNotes[athlete.id] || ""}
-                              onChange={(e) => setEditingNotes(prev => ({ ...prev, [athlete.id]: e.target.value }))}
-                            />
-                            <div className="mt-2 flex justify-end">
-                              <Button type="button" onClick={() => handleSaveNotes(athlete.id)}>Save Medical Directive</Button>
+                          {athlete.permissions?.medicalNotes ? (
+                            <div>
+                              <label className="text-xs font-semibold uppercase text-app-text-soft">Coach Notes & Medical Directives</label>
+                              <textarea
+                                className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
+                                rows={3}
+                                placeholder="Enter active directives, fatigue warnings, or injury notes..."
+                                value={editingNotes[athlete.id] || ""}
+                                onChange={(e) => setEditingNotes(prev => ({ ...prev, [athlete.id]: e.target.value }))}
+                              />
+                              <div className="mt-2 flex justify-end">
+                                <Button type="button" onClick={() => handleSaveNotes(athlete.id)}>Save Medical Directive</Button>
+                              </div>
                             </div>
-                          </div>
+                          ) : (
+                            <div className="rounded-2xl border border-dashed border-app-border p-3 text-xs text-app-text-soft">
+                              Medical notes, illness, injury, and allergy data are hidden until the athlete grants that permission.
+                            </div>
+                          )}
 
                           {/* Coach Direct Message Feedback */}
                           <div className="border-t border-app-border/40 pt-4">

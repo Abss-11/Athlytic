@@ -40,6 +40,13 @@ export default function LoginPage() {
     try {
       await login(email, password, role);
       pushToast("Logged in successfully.", "success");
+      const pendingInvite = window.localStorage.getItem("athlytic-pending-coach-invite");
+      if (pendingInvite && role === "athlete") {
+        window.localStorage.removeItem("athlytic-pending-coach-invite");
+        navigate(`/coach-consent?code=${encodeURIComponent(pendingInvite)}`);
+        return;
+      }
+
       if (role === "coach") {
         navigate("/coach");
         return;

@@ -3,11 +3,9 @@ const { protect } = require("../middleware/auth");
 const BiomarkerLog = require("../models/BiomarkerLog");
 const { listRecords, createRecord, deleteRecord } = require("../utils/persistence");
 const { validateBiomarkerInput } = require("../utils/requestValidation");
+const { fallbackBiomarkers } = require("../data/fallbackData");
 
 const router = express.Router();
-
-// Fallback data if MongoDB is disconnected
-const fallbackBiomarkers = [];
 
 router.get("/", protect, async (req, res) => {
   const athleteId = req.user?.sub;

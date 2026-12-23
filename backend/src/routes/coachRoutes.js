@@ -8,120 +8,288 @@ const NutritionLog = require("../models/NutritionLog");
 const Goal = require("../models/Goal");
 const BiomarkerLog = require("../models/BiomarkerLog");
 
-const { sampleUsers, workouts, runningSessions, sleepLogs, nutritionLogs, goals } = require("../data/sampleData");
+const { workouts, runningSessions, sleepLogs, nutritionLogs, goals } = require("../data/sampleData");
+const { fallbackBiomarkers } = require("../data/fallbackData");
 const { isDatabaseConnected } = require("../config/db");
 const { normalizeDocument, createRecord } = require("../utils/persistence");
+const {
+  createOrRefreshInvite,
+  findAthleteByEmail,
+  findLink,
+  findUserById,
+  getActiveLink,
+  getLinkForId,
+  isExpired,
+  listLinks,
+  normalizePermissions,
+  recordCoachAccess,
+  serializeLink,
+  toPublicUser,
+  updateLink,
+} = require("../utils/coachAccess");
 
 const router = express.Router();
 
-router.use(protect, requireRole("coach"));
+function getFrontendUrl(req) {
+  return String(process.env.FRONTEND_URL || req.get("origin") || "").replace(/\/$/, "");
+}
 
-function toPublicUser(user) {
+function inviteUrl(req, code) {
+  const base = getFrontendUrl(req);
+  return `${base || ""}/coach-consent?code=${encodeURIComponent(code)}`;
+}
+
+async function getCoachLinkOrDeny(req, res, athleteId, permission) {
+  const link = await getActiveLink(req.user.sub, athleteId);
+  if (!link) {
+    res.status(403).json({ message: "This athlete has not granted you active access." });
+    return null;
+  }
+
+  const permissions = normalizePermissions(link.permissions, { performance: false, biomarkers: false, medicalNotes: false });
+  if (permission && !permissions[permission]) {
+    res.status(403).json({ message: `Athlete consent does not include ${permission} access.` });
+    return null;
+  }
+
+  return { link, permissions };
+}
+
+async function getAthleteOrNotFound(id) {
+  const athlete = await findUserById(id);
+  return athlete?.role === "athlete" ? athlete : null;
+}
+
+async function getCoachLinksWithAthletes(coachId, statuses = ["active"]) {
+  const links = (await listLinks({ coachId })).filter((link) => statuses.includes(link.status));
+  const rows = await Promise.all(
+    links.map(async (link) => ({ link, athlete: await getAthleteOrNotFound(link.athleteId) })),
+  );
+  return rows.filter((row) => row.athlete);
+}
+
+async function getAthleteLinksWithCoaches(athleteId) {
+  const links = (await listLinks({ athleteId })).filter((link) => ["pending", "active"].includes(link.status));
+  const rows = await Promise.all(
+    links.map(async (link) => ({ link, coach: await findUserById(link.coachId) })),
+  );
+  return rows.filter((row) => row.coach?.role === "coach");
+}
+
+function capPermissions(requestedPermissions, selectedPermissions) {
   return {
-    id: user._id ? String(user._id) : user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    profile: user.profile || {},
-    createdAt: user.createdAt,
-    lastLoginAt: user.lastLoginAt,
-    loginCount: user.loginCount || 0,
+    performance: Boolean(requestedPermissions.performance && selectedPermissions.performance),
+    biomarkers: Boolean(requestedPermissions.biomarkers && selectedPermissions.biomarkers),
+    medicalNotes: Boolean(requestedPermissions.medicalNotes && selectedPermissions.medicalNotes),
   };
 }
 
-// 1. Get all athletes
+function clearInviteFields() {
+  return { $unset: { inviteCode: 1, inviteExpiresAt: 1 } };
+}
+
+// Public so an invite can be opened before the athlete logs in.
+router.get("/invites/:code", async (req, res) => {
+  const link = await findLink({ inviteCode: req.params.code });
+  if (!link || link.status !== "pending" || isExpired(link)) {
+    return res.status(404).json({ message: "This invite is invalid or has expired." });
+  }
+
+  const coach = await findUserById(link.coachId);
+  const athlete = await findUserById(link.athleteId);
+  if (!coach || coach.role !== "coach" || !athlete || athlete.role !== "athlete") {
+    return res.status(404).json({ message: "This invite is no longer available." });
+  }
+
+  return res.json({
+    invite: serializeLink(link, null, coach),
+    requestedPermissions: normalizePermissions(link.requestedPermissions || link.permissions),
+  });
+});
+
+router.post("/invites/:code/respond", protect, requireRole("athlete"), async (req, res) => {
+  const link = await findLink({ inviteCode: req.params.code });
+  if (!link || link.status !== "pending" || isExpired(link)) {
+    return res.status(404).json({ message: "This invite is invalid or has expired." });
+  }
+
+  if (String(link.athleteId) !== String(req.user.sub)) {
+    return res.status(403).json({ message: "This invite belongs to another athlete account." });
+  }
+
+  const decision = String(req.body?.decision || "").toLowerCase();
+  if (!["accept", "decline"].includes(decision)) {
+    return res.status(400).json({ message: "Choose whether to accept or decline this invite." });
+  }
+
+  if (decision === "decline") {
+    const updated = await updateLink(link.id, {
+      status: "revoked",
+      permissions: { performance: false, biomarkers: false, medicalNotes: false },
+      ...clearInviteFields(),
+    });
+    return res.json({ message: "Coach invite declined.", link: serializeLink(updated) });
+  }
+
+  const requestedPermissions = normalizePermissions(link.requestedPermissions || link.permissions);
+  const selectedPermissions = normalizePermissions(req.body?.permissions || requestedPermissions, requestedPermissions);
+  const updated = await updateLink(link.id, {
+    status: "active",
+    permissions: capPermissions(requestedPermissions, selectedPermissions),
+    ...clearInviteFields(),
+  });
+
+  return res.json({ message: "Coach access accepted.", link: serializeLink(updated) });
+});
+
+router.get("/athlete-links", protect, requireRole("athlete"), async (req, res) => {
+  const rows = await getAthleteLinksWithCoaches(req.user.sub);
+  return res.json({ links: rows.map(({ link, coach }) => serializeLink(link, null, coach)) });
+});
+
+router.patch("/athlete-links/:id/permissions", protect, requireRole("athlete"), async (req, res) => {
+  const link = await getLinkForId(req.params.id);
+  if (!link || String(link.athleteId) !== String(req.user.sub) || link.status !== "active") {
+    return res.status(403).json({ message: "Active coach consent was not found." });
+  }
+
+  const requestedPermissions = normalizePermissions(link.requestedPermissions || link.permissions);
+  const selectedPermissions = normalizePermissions(req.body?.permissions || {}, link.permissions);
+  const updated = await updateLink(link.id, { permissions: capPermissions(requestedPermissions, selectedPermissions) });
+
+  return res.json({ message: "Coach visibility settings updated.", link: serializeLink(updated) });
+});
+
+router.post("/athlete-links/:id/revoke", protect, requireRole("athlete"), async (req, res) => {
+  const link = await getLinkForId(req.params.id);
+  if (!link || String(link.athleteId) !== String(req.user.sub)) {
+    return res.status(403).json({ message: "Coach consent was not found." });
+  }
+
+  const updated = await updateLink(link.id, {
+    status: "revoked",
+    permissions: { performance: false, biomarkers: false, medicalNotes: false },
+    ...clearInviteFields(),
+  });
+  return res.json({ message: "Coach access revoked immediately.", link: serializeLink(updated) });
+});
+
+router.use(protect, requireRole("coach"));
+
+router.post("/invites", async (req, res) => {
+  const athleteEmail = String(req.body?.athleteEmail || "").trim().toLowerCase();
+  if (!athleteEmail) {
+    return res.status(400).json({ message: "Athlete email is required." });
+  }
+
+  const athlete = await findAthleteByEmail(athleteEmail);
+  if (!athlete) {
+    return res.status(404).json({ message: "No athlete account was found for that email." });
+  }
+
+  const link = await createOrRefreshInvite({
+    coachId: req.user.sub,
+    athleteId: athlete._id ? String(athlete._id) : athlete.id,
+    permissions: req.body?.permissions,
+  });
+  const coach = await findUserById(req.user.sub);
+
+  return res.status(201).json({
+    invite: {
+      ...serializeLink(link, null, coach),
+      inviteCode: link.inviteCode,
+      inviteUrl: inviteUrl(req, link.inviteCode),
+    },
+  });
+});
+
+router.get("/links", async (req, res) => {
+  const rows = await getCoachLinksWithAthletes(req.user.sub, ["pending", "active", "revoked"]);
+  return res.json({
+    links: rows.map(({ link, athlete }) => ({
+      ...serializeLink(link, link.status === "active" ? athlete : null),
+      inviteCode: link.status === "pending" ? link.inviteCode : undefined,
+      inviteUrl: link.status === "pending" && link.inviteCode ? inviteUrl(req, link.inviteCode) : undefined,
+    })),
+  });
+});
+
+router.post("/links/:id/revoke", async (req, res) => {
+  const link = await getLinkForId(req.params.id);
+  if (!link || String(link.coachId) !== String(req.user.sub)) {
+    return res.status(403).json({ message: "Coach link was not found." });
+  }
+
+  const updated = await updateLink(link.id, {
+    status: "revoked",
+    permissions: { performance: false, biomarkers: false, medicalNotes: false },
+    ...clearInviteFields(),
+  });
+  return res.json({ message: "Athlete access revoked immediately.", link: serializeLink(updated) });
+});
+
 router.get("/athletes", async (req, res) => {
-  let athletes = [];
-
-  if (isDatabaseConnected()) {
-    const dbAthletes = await User.find({ role: "athlete" });
-    athletes = dbAthletes.map(normalizeDocument);
-  } else {
-    athletes = sampleUsers.filter((u) => u.role === "athlete");
-  }
-
-  res.json({
-    athletes: athletes.map(toPublicUser),
+  const rows = await getCoachLinksWithAthletes(req.user.sub, ["active"]);
+  return res.json({
+    athletes: rows.map(({ link, athlete }) => ({
+      ...toPublicUser(athlete, normalizePermissions(link.permissions)),
+      permissions: normalizePermissions(link.permissions),
+      linkId: link.id,
+    })),
   });
 });
 
-// 2. Update athlete notes (medical notes)
 router.put("/athletes/:id/notes", async (req, res) => {
-  const { notes } = req.body;
-  const { id } = req.params;
+  const access = await getCoachLinkOrDeny(req, res, req.params.id, "medicalNotes");
+  if (!access) return;
 
-  let targetUser = null;
+  const targetUser = await getAthleteOrNotFound(req.params.id);
+  if (!targetUser) return res.status(404).json({ message: "Athlete not found." });
 
+  const notes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
   if (isDatabaseConnected()) {
-    targetUser = await User.findById(id);
-    if (targetUser && targetUser.role === "athlete") {
-      const currentProfile = targetUser.profile && typeof targetUser.profile.toObject === 'function' 
-        ? targetUser.profile.toObject() 
-        : (targetUser.profile || {});
-      targetUser.profile = { ...currentProfile, medicalNotes: notes };
-      await targetUser.save();
-      targetUser = normalizeDocument(targetUser);
-    } else {
-      targetUser = null;
-    }
-  } else {
-    targetUser = sampleUsers.find((u) => u.id === id && u.role === "athlete");
-    if (targetUser) {
-      targetUser.profile = { ...(targetUser.profile || {}), medicalNotes: notes };
-    }
+    const currentProfile = targetUser.profile || {};
+    const updated = await User.findByIdAndUpdate(
+      req.params.id,
+      { profile: { ...currentProfile, medicalNotes: notes } },
+      { new: true, runValidators: true },
+    );
+    return res.json({ message: "Notes updated successfully.", athlete: toPublicUser(normalizeDocument(updated), access.permissions) });
   }
 
-  if (!targetUser) {
-    return res.status(404).json({ message: "Athlete not found." });
-  }
-
-  res.json({
-    message: "Notes updated successfully",
-    athlete: toPublicUser(targetUser),
-  });
+  targetUser.profile = { ...(targetUser.profile || {}), medicalNotes: notes };
+  return res.json({ message: "Notes updated successfully.", athlete: toPublicUser(targetUser, access.permissions) });
 });
 
-// 3. Update athlete coach feedback
 router.put("/athletes/:id/feedback", async (req, res) => {
-  const { feedback } = req.body;
-  const { id } = req.params;
+  const access = await getCoachLinkOrDeny(req, res, req.params.id, "performance");
+  if (!access) return;
 
-  let targetUser = null;
+  const targetUser = await getAthleteOrNotFound(req.params.id);
+  if (!targetUser) return res.status(404).json({ message: "Athlete not found." });
 
+  const feedback = typeof req.body?.feedback === "string" ? req.body.feedback.trim() : "";
   if (isDatabaseConnected()) {
-    targetUser = await User.findById(id);
-    if (targetUser && targetUser.role === "athlete") {
-      const currentProfile = targetUser.profile && typeof targetUser.profile.toObject === 'function' 
-        ? targetUser.profile.toObject() 
-        : (targetUser.profile || {});
-      targetUser.profile = { ...currentProfile, coachFeedback: feedback };
-      await targetUser.save();
-      targetUser = normalizeDocument(targetUser);
-    } else {
-      targetUser = null;
-    }
-  } else {
-    targetUser = sampleUsers.find((u) => u.id === id && u.role === "athlete");
-    if (targetUser) {
-      targetUser.profile = { ...(targetUser.profile || {}), coachFeedback: feedback };
-    }
+    const currentProfile = targetUser.profile || {};
+    const updated = await User.findByIdAndUpdate(
+      req.params.id,
+      { profile: { ...currentProfile, coachFeedback: feedback } },
+      { new: true, runValidators: true },
+    );
+    return res.json({ message: "Feedback updated successfully.", athlete: toPublicUser(normalizeDocument(updated), access.permissions) });
   }
 
-  if (!targetUser) {
-    return res.status(404).json({ message: "Athlete not found." });
-  }
-
-  res.json({
-    message: "Feedback updated successfully",
-    athlete: toPublicUser(targetUser),
-  });
+  targetUser.profile = { ...(targetUser.profile || {}), coachFeedback: feedback };
+  return res.json({ message: "Feedback updated successfully.", athlete: toPublicUser(targetUser, access.permissions) });
 });
 
-// 4. Get athlete performance deep dive logs
 router.get("/athletes/:id/performance", async (req, res) => {
-  const { id } = req.params;
+  const access = await getCoachLinkOrDeny(req, res, req.params.id, "performance");
+  if (!access) return;
 
-  let targetUser = null;
+  const targetUser = await getAthleteOrNotFound(req.params.id);
+  if (!targetUser) return res.status(404).json({ message: "Athlete not found." });
+
   let workoutsList = [];
   let runningList = [];
   let sleepList = [];
@@ -130,58 +298,75 @@ router.get("/athletes/:id/performance", async (req, res) => {
   let biomarkersList = [];
 
   if (isDatabaseConnected()) {
-    targetUser = await User.findById(id);
-    if (targetUser && targetUser.role === "athlete") {
-      workoutsList = await Workout.find({ athleteId: id });
-      runningList = await RunningData.find({ athleteId: id });
-      sleepList = await SleepLog.find({ athleteId: id });
-      nutritionList = await NutritionLog.find({ athleteId: id });
-      goalsList = await Goal.find({ athleteId: id });
-      biomarkersList = await BiomarkerLog.find({ athleteId: id });
+    workoutsList = await Workout.find({ athleteId: req.params.id });
+    runningList = await RunningData.find({ athleteId: req.params.id });
+    sleepList = await SleepLog.find({ athleteId: req.params.id });
+    nutritionList = await NutritionLog.find({ athleteId: req.params.id });
+    goalsList = await Goal.find({ athleteId: req.params.id });
+    if (access.permissions.biomarkers) {
+      biomarkersList = await BiomarkerLog.find({ athleteId: req.params.id });
     }
   } else {
-    targetUser = sampleUsers.find((u) => u.id === id && u.role === "athlete");
-    if (targetUser) {
-      workoutsList = workouts.filter((w) => w.athleteId === id);
-      runningList = runningSessions.filter((r) => r.athleteId === id);
-      sleepList = sleepLogs.filter((s) => s.athleteId === id);
-      nutritionList = nutritionLogs.filter((n) => n.athleteId === id);
-      goalsList = goals.filter((g) => g.athleteId === id);
-      biomarkersList = [];
+    workoutsList = workouts.filter((entry) => entry.athleteId === req.params.id);
+    runningList = runningSessions.filter((entry) => entry.athleteId === req.params.id);
+    sleepList = sleepLogs.filter((entry) => entry.athleteId === req.params.id);
+    nutritionList = nutritionLogs.filter((entry) => entry.athleteId === req.params.id);
+    goalsList = goals.filter((entry) => entry.athleteId === req.params.id);
+    if (access.permissions.biomarkers) {
+      biomarkersList = fallbackBiomarkers.filter((entry) => entry.athleteId === req.params.id);
     }
   }
 
-  if (!targetUser) {
-    return res.status(404).json({ message: "Athlete not found." });
+  if (access.permissions.biomarkers) {
+    await recordCoachAccess({
+      coachId: req.user.sub,
+      athleteId: req.params.id,
+      linkId: access.link.id,
+      action: "view_biomarkers",
+      requestId: req.requestId,
+    });
+  }
+  if (access.permissions.medicalNotes) {
+    await recordCoachAccess({
+      coachId: req.user.sub,
+      athleteId: req.params.id,
+      linkId: access.link.id,
+      action: "view_medical_notes",
+      requestId: req.requestId,
+    });
   }
 
-  res.json({
-    athlete: toPublicUser(targetUser),
+  const response = {
+    athlete: toPublicUser(targetUser, access.permissions),
     workouts: workoutsList.map(normalizeDocument),
     running: runningList.map(normalizeDocument),
     sleep: sleepList.map(normalizeDocument),
     nutrition: nutritionList.map(normalizeDocument),
     goals: goalsList.map(normalizeDocument),
-    biomarkers: biomarkersList.map(normalizeDocument),
-  });
+  };
+  if (access.permissions.biomarkers) {
+    response.biomarkers = biomarkersList.map(normalizeDocument);
+  }
+
+  return res.json(response);
 });
 
-// 5. Assign goal directly to athlete
 router.post("/athletes/:id/goals", async (req, res) => {
-  const { id } = req.params;
-  const payload = { ...req.body, athleteId: id };
+  const access = await getCoachLinkOrDeny(req, res, req.params.id, "performance");
+  if (!access) return;
 
+  const athlete = await getAthleteOrNotFound(req.params.id);
+  if (!athlete) return res.status(404).json({ message: "Athlete not found." });
+
+  const payload = { ...req.body, athleteId: req.params.id };
   const entry = await createRecord({
     model: Goal,
     fallback: goals,
     payload,
-    transform: (p, length) => ({
-      id: `goal-${length + 1}`,
-      ...p,
-    }),
+    transform: (value, length) => ({ id: `goal-${length + 1}`, ...value }),
   });
 
-  res.status(201).json(entry);
+  return res.status(201).json(entry);
 });
 
 module.exports = router;

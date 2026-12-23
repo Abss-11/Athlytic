@@ -17,6 +17,7 @@ const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const IntegrationsPage = lazy(() => import("./pages/IntegrationsPage"));
 const BiomarkersPage = lazy(() => import("./pages/BiomarkersPage"));
+const CoachConsentPage = lazy(() => import("./pages/CoachConsentPage"));
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<RegisterPage />} />
+        <Route path="/coach-consent" element={<CoachConsentPage />} />
 
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<AthleteDashboardPage />} />

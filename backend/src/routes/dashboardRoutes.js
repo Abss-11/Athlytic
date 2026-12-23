@@ -1,7 +1,6 @@
 const express = require("express");
-const { dashboardSummary, goals, nutritionLogs, runningSessions, sleepLogs, workouts, sampleUsers } = require("../data/sampleData");
+const { dashboardSummary, goals, nutritionLogs, runningSessions, sleepLogs, workouts } = require("../data/sampleData");
 const { protect, requireRole } = require("../middleware/auth");
-const User = require("../models/User");
 const Goal = require("../models/Goal");
 const NutritionLog = require("../models/NutritionLog");
 const RunningData = require("../models/RunningData");
@@ -11,7 +10,7 @@ const BiomarkerLog = require("../models/BiomarkerLog");
 const { listRecords } = require("../utils/persistence");
 const { getCurrentUser } = require("../utils/currentUser");
 const { buildMacroPlan } = require("../utils/macroPlanner");
-const { isDatabaseConnected } = require("../config/db");
+const { listLinks, findUserById, normalizePermissions, recordCoachAccess } = require("../utils/coachAccess");
 const {
   filterRecordsForDay,
   sumNutrition,
@@ -345,24 +344,31 @@ router.get("/notifications", protect, async (req, res) => {
 });
 
 router.get("/coach", protect, requireRole("coach"), async (req, res) => {
-  let athletesList = [];
+  const links = (await listLinks({ coachId: req.user.sub })).filter(
+    (link) => link.status === "active" && normalizePermissions(link.permissions, { performance: false }).performance,
+  );
+  const linkedAthletes = (await Promise.all(
+    links.map(async (link) => ({ link, athlete: await findUserById(link.athleteId) })),
+  )).filter((entry) => entry.athlete?.role === "athlete");
+  const athletesList = linkedAthletes.map((entry) => entry.athlete);
   let workoutsList = [];
   let runningList = [];
   let sleepList = [];
   let goalsList = [];
 
-  if (isDatabaseConnected()) {
-    athletesList = await User.find({ role: "athlete" });
+  if (linkedAthletes.length > 0) {
+    const { isDatabaseConnected } = require("../config/db");
+    if (isDatabaseConnected()) {
     workoutsList = await Workout.find();
     runningList = await RunningData.find();
     sleepList = await SleepLog.find();
     goalsList = await Goal.find();
-  } else {
-    athletesList = sampleUsers.filter((u) => u.role === "athlete");
+    } else {
     workoutsList = workouts;
     runningList = runningSessions;
     sleepList = sleepLogs;
     goalsList = goals;
+    }
   }
 
   const monitoredAthletes = athletesList.length;
@@ -372,7 +378,7 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
   const notes = [];
 
   // Calculate readiness score for each athlete
-  for (const athlete of athletesList) {
+  for (const { athlete, link } of linkedAthletes) {
     const athleteId = athlete._id ? String(athlete._id) : athlete.id;
     const athleteWorkouts = workoutsList.filter((w) => w.athleteId === athleteId);
     const athleteSleep = sleepList.filter((s) => s.athleteId === athleteId);
@@ -396,8 +402,18 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
       windowDays: 3,
     });
 
-    const hasInjury = Boolean(athlete.profile?.recentInjuries && athlete.profile.recentInjuries.trim() !== "");
-    const hasIllness = Boolean(athlete.profile?.recentIllness && athlete.profile.recentIllness.trim() !== "");
+    const medicalAccess = normalizePermissions(link.permissions).medicalNotes;
+    if (medicalAccess) {
+      await recordCoachAccess({
+        coachId: req.user.sub,
+        athleteId,
+        linkId: link.id,
+        action: "view_medical_notes",
+        requestId: req.requestId,
+      });
+    }
+    const hasInjury = medicalAccess && Boolean(athlete.profile?.recentInjuries && athlete.profile.recentInjuries.trim() !== "");
+    const hasIllness = medicalAccess && Boolean(athlete.profile?.recentIllness && athlete.profile.recentIllness.trim() !== "");
 
     let isFlagged = false;
     if (readinessScore < 70) {
@@ -441,11 +457,11 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
     }
   }
 
-  const averageCompliance = complianceCount > 0 ? Math.round(totalComplianceSum / complianceCount) : 80;
+  const averageCompliance = complianceCount > 0 ? Math.round(totalComplianceSum / complianceCount) : 0;
 
   // Add default notice if attention queue is empty
   if (notes.length === 0) {
-    notes.push("✅ All athletes are fully compliant and recovered. No actions required.");
+    notes.push(monitoredAthletes > 0 ? "✅ No coach actions are waiting." : "No athletes have granted active performance access yet.");
   }
 
   res.json({
