@@ -717,8 +717,26 @@ function validateBiomarkerInput(raw = {}) {
   const errors = [];
   const data = {};
   const fields = [
+    { key: "hemoglobin", max: 30 },
+    { key: "hematocrit", max: 100 },
+    { key: "mcv", max: 200 },
+    { key: "wbc", max: 500 },
+    { key: "platelets", max: 2000 },
+    { key: "serumIron", max: 1000 },
+    { key: "tibc", max: 2000 },
+    { key: "transferrinSaturation", max: 100 },
     { key: "ferritin", max: 10000 },
     { key: "vitaminD", max: 1000 },
+    { key: "vitaminB12", max: 10000 },
+    { key: "folate", max: 1000 },
+    { key: "tsh", max: 100 },
+    { key: "freeT4", max: 100 },
+    { key: "glucose", max: 2000 },
+    { key: "hba1c", max: 30 },
+    { key: "creatinine", max: 30 },
+    { key: "egfr", max: 500 },
+    { key: "ast", max: 10000 },
+    { key: "alt", max: 10000 },
     { key: "cortisol", max: 10000 },
     { key: "testosterone", max: 10000 },
   ];
@@ -731,6 +749,41 @@ function validateBiomarkerInput(raw = {}) {
     const date = new Date(raw.date);
     if (Number.isNaN(date.getTime())) addError(errors, "date", "date must be a valid date.");
     else data.date = date;
+  }
+
+  if (raw.collectionTime !== undefined && raw.collectionTime !== "") {
+    const collectionTime = new Date(raw.collectionTime);
+    if (Number.isNaN(collectionTime.getTime())) addError(errors, "collectionTime", "collectionTime must be a valid date and time.");
+    else data.collectionTime = collectionTime;
+  }
+
+  if (raw.fasting !== undefined && raw.fasting !== "") {
+    const fasting = parseBoolean(raw.fasting);
+    if (fasting === null) addError(errors, "fasting", "fasting must be true or false.");
+    else data.fasting = fasting;
+  }
+
+  for (const key of ["source", "sampleType", "referenceRangeNotes"]) {
+    if (raw[key] === undefined) continue;
+    const value = parseText(raw[key]);
+    const maxLength = key === "referenceRangeNotes" ? 1000 : 120;
+    if (value.length > maxLength) addError(errors, key, `${key} must be ${maxLength} characters or fewer.`);
+    else data[key] = value;
+  }
+
+  if (raw.units !== undefined) {
+    const allowedUnitFields = new Set(fields.map((field) => field.key));
+    if (!raw.units || typeof raw.units !== "object" || Array.isArray(raw.units)) {
+      addError(errors, "units", "units must be an object.");
+    } else {
+      data.units = {};
+      for (const [key, value] of Object.entries(raw.units)) {
+        if (!allowedUnitFields.has(key)) continue;
+        const unit = parseText(value);
+        if (unit.length > 40) addError(errors, `units.${key}`, "unit must be 40 characters or fewer.");
+        else if (unit) data.units[key] = unit;
+      }
+    }
   }
 
   if (raw.notes !== undefined) {

@@ -139,18 +139,22 @@ router.get("/athlete", protect, async (req, res) => {
   });
 
   if (readinessScore < 70) {
-    let biomarkerInsightAdded = false;
     if (scopedBiomarkers.length > 0) {
       const latestBiomarker = scopedBiomarkers[0];
-      if (latestBiomarker.ferritin && latestBiomarker.ferritin < 30) {
-        aiInsights.push(`Your ferritin levels were low (${latestBiomarker.ferritin} ng/mL) in your last lab test. This recent drop in performance and readiness might be linked to iron deficiency. Consider consulting your doctor about an iron supplement.`);
-        biomarkerInsightAdded = true;
+      const markerCount = Object.keys(latestBiomarker).filter((key) => [
+        "hemoglobin",
+        "ferritin",
+        "vitaminD",
+        "tsh",
+        "cortisol",
+        "testosterone",
+      ].includes(key) && latestBiomarker[key] !== undefined && latestBiomarker[key] !== null).length;
+      if (markerCount > 0) {
+        aiInsights.push("Your latest bloodwork is available as context. Review the lab's reference ranges with a qualified clinician alongside your recovery and training data.");
       }
     }
-    
-    if (!biomarkerInsightAdded) {
-      aiInsights.push(`Readiness is low (${Math.round(readinessScore)}/100). You're trending toward overtraining based on recent intense workouts and sleep history. Consider a rest day.`);
-    }
+
+    aiInsights.push(`Readiness is low (${Math.round(readinessScore)}/100). You're trending toward overtraining based on recent intense workouts and sleep history. Consider a rest day.`);
   }
 
   res.json({

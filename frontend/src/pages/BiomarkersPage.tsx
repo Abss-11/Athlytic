@@ -7,15 +7,120 @@ import PageHeader from "../components/layout/PageHeader";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { parseBiomarkerReport } from "../lib/biomarkerReportParser";
+import type { BiomarkerKey } from "../lib/biomarkerReportParser";
 
 interface BiomarkerLog {
   _id?: string;
   id?: string;
   date: string;
+  hemoglobin?: number;
+  hematocrit?: number;
+  mcv?: number;
+  wbc?: number;
+  platelets?: number;
+  serumIron?: number;
+  tibc?: number;
+  transferrinSaturation?: number;
   ferritin?: number;
   vitaminD?: number;
+  vitaminB12?: number;
+  folate?: number;
+  tsh?: number;
+  freeT4?: number;
+  glucose?: number;
+  hba1c?: number;
+  creatinine?: number;
+  egfr?: number;
+  ast?: number;
+  alt?: number;
   cortisol?: number;
   testosterone?: number;
+  units?: Record<string, string>;
+  collectionTime?: string;
+  fasting?: boolean;
+  source?: string;
+  sampleType?: string;
+  referenceRangeNotes?: string;
+}
+
+type BiomarkerForm = Record<BiomarkerKey, string> & {
+  date: string;
+  collectionTime: string;
+  fasting: string;
+  source: string;
+  sampleType: string;
+  referenceRangeNotes: string;
+  notes: string;
+  units: Record<BiomarkerKey, string>;
+};
+
+type BiomarkerField = {
+  key: BiomarkerKey;
+  label: string;
+  unit: string;
+  step?: string;
+};
+
+const BIOMARKER_FIELDS: BiomarkerField[] = [
+  { key: "hemoglobin", label: "Hemoglobin", unit: "g/dL", step: "0.1" },
+  { key: "hematocrit", label: "Hematocrit", unit: "%", step: "0.1" },
+  { key: "mcv", label: "MCV", unit: "fL", step: "0.1" },
+  { key: "wbc", label: "White blood cells", unit: "10^3/uL", step: "0.1" },
+  { key: "platelets", label: "Platelets", unit: "10^3/uL" },
+  { key: "serumIron", label: "Serum iron", unit: "mcg/dL" },
+  { key: "tibc", label: "TIBC", unit: "mcg/dL" },
+  { key: "transferrinSaturation", label: "Transferrin saturation", unit: "%", step: "0.1" },
+  { key: "ferritin", label: "Ferritin", unit: "ng/mL" },
+  { key: "vitaminD", label: "Vitamin D (25-OH)", unit: "ng/mL", step: "0.1" },
+  { key: "vitaminB12", label: "Vitamin B12", unit: "pg/mL" },
+  { key: "folate", label: "Folate", unit: "ng/mL", step: "0.1" },
+  { key: "tsh", label: "TSH", unit: "mIU/L", step: "0.01" },
+  { key: "freeT4", label: "Free T4", unit: "ng/dL", step: "0.01" },
+  { key: "glucose", label: "Glucose", unit: "mg/dL" },
+  { key: "hba1c", label: "HbA1c", unit: "%", step: "0.1" },
+  { key: "creatinine", label: "Creatinine", unit: "mg/dL", step: "0.01" },
+  { key: "egfr", label: "eGFR", unit: "mL/min/1.73m2" },
+  { key: "ast", label: "AST", unit: "U/L" },
+  { key: "alt", label: "ALT", unit: "U/L" },
+  { key: "cortisol", label: "Cortisol", unit: "mcg/dL", step: "0.1" },
+  { key: "testosterone", label: "Testosterone", unit: "ng/dL" },
+];
+
+const DEFAULT_UNITS = Object.fromEntries(BIOMARKER_FIELDS.map((field) => [field.key, field.unit])) as Record<BiomarkerKey, string>;
+
+const FIELD_GROUPS: Array<{ title: string; description: string; keys: BiomarkerKey[] }> = [
+  {
+    title: "Complete blood count",
+    description: "Oxygen carrying capacity, blood cells, and platelets.",
+    keys: ["hemoglobin", "hematocrit", "mcv", "wbc", "platelets"],
+  },
+  {
+    title: "Iron and nutrients",
+    description: "Iron stores and nutrient markers commonly relevant to fatigue and recovery context.",
+    keys: ["serumIron", "tibc", "transferrinSaturation", "ferritin", "vitaminD", "vitaminB12", "folate"],
+  },
+  {
+    title: "Thyroid and metabolic panel",
+    description: "General health context from thyroid, glucose, kidney, and liver markers.",
+    keys: ["tsh", "freeT4", "glucose", "hba1c", "creatinine", "egfr", "ast", "alt"],
+  },
+];
+
+const CONTEXT_KEYS: BiomarkerKey[] = ["cortisol", "testosterone"];
+
+function createEmptyForm(values: Partial<Record<BiomarkerKey, string>> = {}, units: Partial<Record<BiomarkerKey, string>> = {}): BiomarkerForm {
+  const emptyValues = Object.fromEntries(BIOMARKER_FIELDS.map((field) => [field.key, values[field.key] ?? ""])) as Record<BiomarkerKey, string>;
+  return {
+    ...emptyValues,
+    date: "",
+    collectionTime: "",
+    fasting: "",
+    source: "",
+    sampleType: "",
+    referenceRangeNotes: "",
+    notes: "",
+    units: { ...DEFAULT_UNITS, ...units },
+  };
 }
 
 export default function BiomarkersPage() {
@@ -28,12 +133,7 @@ export default function BiomarkersPage() {
   const reportInputRef = useRef<HTMLInputElement>(null);
   const { pushToast } = useToast();
 
-  const [form, setForm] = useState({
-    ferritin: "",
-    vitaminD: "",
-    cortisol: "",
-    testosterone: "",
-  });
+  const [form, setForm] = useState<BiomarkerForm>(() => createEmptyForm());
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -53,15 +153,31 @@ export default function BiomarkersPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
+      const values = Object.fromEntries(
+        BIOMARKER_FIELDS
+          .filter((field) => form[field.key])
+          .map((field) => [field.key, Number(form[field.key])])
+      );
+      const units = Object.fromEntries(
+        BIOMARKER_FIELDS
+          .filter((field) => form[field.key] && form.units[field.key])
+          .map((field) => [field.key, form.units[field.key]])
+      );
+
       await biomarkerApi.create({
-        ferritin: form.ferritin ? Number(form.ferritin) : undefined,
-        vitaminD: form.vitaminD ? Number(form.vitaminD) : undefined,
-        cortisol: form.cortisol ? Number(form.cortisol) : undefined,
-        testosterone: form.testosterone ? Number(form.testosterone) : undefined,
+        ...values,
+        units,
+        date: form.date || undefined,
+        collectionTime: form.collectionTime ? new Date(form.collectionTime).toISOString() : undefined,
+        fasting: form.fasting === "true" ? true : form.fasting === "false" ? false : undefined,
+        source: form.source || undefined,
+        sampleType: form.sampleType || undefined,
+        referenceRangeNotes: form.referenceRangeNotes || undefined,
+        notes: form.notes || undefined,
       });
       pushToast("Lab results logged successfully", "success");
       setIsModalOpen(false);
-      setForm({ ferritin: "", vitaminD: "", cortisol: "", testosterone: "" });
+      setForm(createEmptyForm());
       void fetchLogs();
     } catch {
       pushToast("Failed to log lab results", "error");
@@ -77,7 +193,7 @@ export default function BiomarkersPage() {
     setIsParsingReport(true);
     try {
       const parsed = await parseBiomarkerReport(file);
-      setForm(parsed.values);
+      setForm({ ...createEmptyForm(parsed.values, parsed.units), source: file.name });
       setReportSource(parsed.source);
       setIsModalOpen(true);
       setReportMessage(parsed.detected > 0 ? `Found ${parsed.detected} biomarker value${parsed.detected === 1 ? "" : "s"}. Review the fields before saving.` : "No supported biomarker values were found. You can enter them manually below.");
@@ -87,6 +203,10 @@ export default function BiomarkersPage() {
       setIsParsingReport(false);
       if (reportInputRef.current) reportInputRef.current.value = "";
     }
+  }
+
+  function updateFormValue(key: BiomarkerKey, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
   }
 
   return (
@@ -100,7 +220,7 @@ export default function BiomarkersPage() {
       <PageSummaryCard
         eyebrow="Biomarker overview"
         title="Give the performance story more context."
-        description="Keep bloodwork alongside training and recovery. Imported values are always reviewable before they are saved, and Athlytic does not diagnose conditions."
+        description="Keep a focused core panel alongside training and recovery. Imported values are always reviewable before they are saved, and Athlytic does not diagnose conditions."
         value={`${logs.length}`}
         valueLabel="panels logged"
         tone="plum"
@@ -117,7 +237,7 @@ export default function BiomarkersPage() {
       <Card className="editorial-card editorial-card--surface mb-6">
         <p className="field-label">Report import</p>
         <h2 className="mt-2 text-xl font-bold text-app-text">Auto-fill biomarker values</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-soft">Upload a PDF, image, text, CSV, or JSON lab report. Athlytic reads Ferritin, Vitamin D, Cortisol, and Testosterone in your browser, then lets you review the values before saving.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-soft">Upload a PDF, image, text, CSV, or JSON lab report. Athlytic reads the core panel and contextual markers in your browser, then lets you review every value before saving.</p>
         <input ref={reportInputRef} type="file" accept=".pdf,.txt,.csv,.json,image/*" className="sr-only" onChange={handleReportUpload} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => reportInputRef.current?.click()} disabled={isParsingReport}>
@@ -136,46 +256,90 @@ export default function BiomarkersPage() {
 
       {isModalOpen && (
         <Card className="editorial-card editorial-card--surface border-app-primary/20 shadow-xl">
-          <h2 className="text-xl font-bold text-app-text mb-4">Add Lab Results</h2>
+          <h2 className="text-xl font-bold text-app-text mb-2">Add Lab Results</h2>
+          <p className="mb-6 text-sm leading-6 text-app-text-soft">Use the reference ranges printed on your report. Athlytic stores the values as context and does not diagnose conditions from a single result.</p>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {FIELD_GROUPS.map((group) => (
+              <section key={group.title} className="rounded-2xl border border-app-border/50 bg-app-surface/35 p-4">
+                <h3 className="text-base font-bold text-app-text">{group.title}</h3>
+                <p className="mt-1 text-xs leading-5 text-app-text-soft">{group.description}</p>
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {group.keys.map((key) => {
+                    const field = BIOMARKER_FIELDS.find((candidate) => candidate.key === key);
+                    if (!field) return null;
+                    return (
+                      <div key={field.key}>
+                        <label className="block text-sm font-medium text-app-text-soft mb-1">{field.label} ({field.unit})</label>
+                        <Input
+                          type="number"
+                          step={field.step}
+                          value={form[field.key]}
+                          onChange={(e) => updateFormValue(field.key, e.target.value)}
+                          placeholder="Optional"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+
+            <section className="rounded-2xl border border-app-border/50 bg-app-surface/35 p-4">
+              <h3 className="text-base font-bold text-app-text">Contextual markers</h3>
+              <p className="mt-1 text-xs leading-5 text-app-text-soft">Keep these for clinician-guided context. Cortisol is time-sensitive; testosterone depends on assay, timing, and clinical context.</p>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {CONTEXT_KEYS.map((key) => {
+                  const field = BIOMARKER_FIELDS.find((candidate) => candidate.key === key);
+                  if (!field) return null;
+                  return (
+                    <div key={field.key}>
+                      <label className="block text-sm font-medium text-app-text-soft mb-1">{field.label} ({field.unit})</label>
+                      <Input
+                        type="number"
+                        step={field.step}
+                        value={form[field.key]}
+                        onChange={(e) => updateFormValue(field.key, e.target.value)}
+                        placeholder="Optional"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <label className="block text-sm font-medium text-app-text-soft mb-1">Ferritin (ng/mL)</label>
-                <Input
-                  type="number"
-                  value={form.ferritin}
-                  onChange={(e) => setForm({ ...form, ferritin: e.target.value })}
-                  placeholder="e.g. 45"
-                />
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Panel date</label>
+                <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-app-text-soft mb-1">Vitamin D (ng/mL)</label>
-                <Input
-                  type="number"
-                  value={form.vitaminD}
-                  onChange={(e) => setForm({ ...form, vitaminD: e.target.value })}
-                  placeholder="e.g. 30"
-                />
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Collection time</label>
+                <Input type="datetime-local" value={form.collectionTime} onChange={(e) => setForm({ ...form, collectionTime: e.target.value })} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-app-text-soft mb-1">Cortisol (mcg/dL)</label>
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={form.cortisol}
-                  onChange={(e) => setForm({ ...form, cortisol: e.target.value })}
-                  placeholder="e.g. 15.5"
-                />
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Fasting status</label>
+                <select value={form.fasting} onChange={(e) => setForm({ ...form, fasting: e.target.value })} className="focus-ring w-full rounded-[1.1rem] border border-app-border bg-app-surface/82 px-4 py-3 text-sm text-app-text outline-none">
+                  <option value="">Unknown / not provided</option>
+                  <option value="true">Fasted</option>
+                  <option value="false">Not fasted</option>
+                </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-app-text-soft mb-1">Testosterone (ng/dL)</label>
-                <Input
-                  type="number"
-                  value={form.testosterone}
-                  onChange={(e) => setForm({ ...form, testosterone: e.target.value })}
-                  placeholder="e.g. 600"
-                />
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Report source</label>
+                <Input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="Clinic or file name" />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Sample type</label>
+                <Input value={form.sampleType} onChange={(e) => setForm({ ...form, sampleType: e.target.value })} placeholder="e.g. serum" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-app-text-soft mb-1">Lab reference ranges</label>
+              <Input value={form.referenceRangeNotes} onChange={(e) => setForm({ ...form, referenceRangeNotes: e.target.value })} placeholder="Paste the ranges from the report, if available" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-app-text-soft mb-1">Notes</label>
+              <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional context for this panel" />
             </div>
             <div className="flex justify-end gap-3 mt-4">
               <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
@@ -214,34 +378,19 @@ export default function BiomarkersPage() {
                   <h3 className="text-lg font-bold text-app-text">Lab Panel</h3>
                 </div>
                 <div className="space-y-3">
-                  {log.ferritin !== undefined && (
-                    <div className="flex justify-between items-center border-b border-app-border/40 pb-2">
-                      <span className="text-sm text-app-text-soft">Ferritin</span>
-                      <span className={`text-sm font-bold ${log.ferritin < 30 ? "text-app-danger" : "text-app-text"}`}>
-                        {log.ferritin} ng/mL
-                      </span>
-                    </div>
-                  )}
-                  {log.vitaminD !== undefined && (
-                    <div className="flex justify-between items-center border-b border-app-border/40 pb-2">
-                      <span className="text-sm text-app-text-soft">Vitamin D</span>
-                      <span className={`text-sm font-bold ${log.vitaminD < 20 ? "text-app-danger" : "text-app-text"}`}>
-                        {log.vitaminD} ng/mL
-                      </span>
-                    </div>
-                  )}
-                  {log.cortisol !== undefined && (
-                    <div className="flex justify-between items-center border-b border-app-border/40 pb-2">
-                      <span className="text-sm text-app-text-soft">Cortisol</span>
-                      <span className="text-sm font-bold text-app-text">{log.cortisol} mcg/dL</span>
-                    </div>
-                  )}
-                  {log.testosterone !== undefined && (
-                    <div className="flex justify-between items-center pt-1">
-                      <span className="text-sm text-app-text-soft">Testosterone</span>
-                      <span className="text-sm font-bold text-app-text">{log.testosterone} ng/dL</span>
-                    </div>
-                  )}
+                  {BIOMARKER_FIELDS.map((field) => {
+                    const value = log[field.key];
+                    if (value === undefined || value === null) return null;
+                    return (
+                      <div key={field.key} className="flex justify-between items-center border-b border-app-border/40 pb-2">
+                        <span className="text-sm text-app-text-soft">{field.label}</span>
+                        <span className="text-sm font-bold text-app-text">{value} {log.units?.[field.key] || field.unit}</span>
+                      </div>
+                    );
+                  })}
+                  {log.source ? <p className="pt-2 text-xs text-app-text-soft">Source: {log.source}</p> : null}
+                  {log.fasting !== undefined ? <p className="text-xs text-app-text-soft">Fasting: {log.fasting ? "Yes" : "No"}</p> : null}
+                  {log.referenceRangeNotes ? <p className="text-xs leading-5 text-app-text-soft">Lab ranges: {log.referenceRangeNotes}</p> : null}
                 </div>
               </div>
             </Card>

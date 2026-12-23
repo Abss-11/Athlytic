@@ -1,26 +1,74 @@
-export type BiomarkerKey = "ferritin" | "vitaminD" | "cortisol" | "testosterone";
+export type BiomarkerKey =
+  | "hemoglobin"
+  | "hematocrit"
+  | "mcv"
+  | "wbc"
+  | "platelets"
+  | "serumIron"
+  | "tibc"
+  | "transferrinSaturation"
+  | "ferritin"
+  | "vitaminD"
+  | "vitaminB12"
+  | "folate"
+  | "tsh"
+  | "freeT4"
+  | "glucose"
+  | "hba1c"
+  | "creatinine"
+  | "egfr"
+  | "ast"
+  | "alt"
+  | "cortisol"
+  | "testosterone";
 
 export type ParsedBiomarkers = {
   values: Record<BiomarkerKey, string>;
+  units: Record<BiomarkerKey, string>;
   source: string;
   detected: number;
 };
 
+const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/L|fL|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|x10\\^3\\/uL|mcg\\/dL|µg\\/dL";
+const makeMetricPattern = (label: string) => new RegExp(`(?:${label})\\D{0,32}(-?\\d+(?:[.,]\\d+)?)(?:\\s*(${unitPattern}))?`, "i");
+
 const metricPatterns: Record<BiomarkerKey, RegExp> = {
-  ferritin: /ferritin\D{0,32}(-?\d+(?:[.,]\d+)?)/i,
-  vitaminD: /(?:vitamin\s*d|vitamin\s*d3|25\s*-?\s*oh\s*d|25\s*-?\s*hydroxyvitamin\s*d)\D{0,32}(-?\d+(?:[.,]\d+)?)/i,
-  cortisol: /cortisol\D{0,32}(-?\d+(?:[.,]\d+)?)/i,
-  testosterone: /testosterone\D{0,32}(-?\d+(?:[.,]\d+)?)/i,
+  hemoglobin: makeMetricPattern("hemoglobin|hb"),
+  hematocrit: makeMetricPattern("hematocrit|hct"),
+  mcv: makeMetricPattern("mean corpuscular volume|mcv"),
+  wbc: makeMetricPattern("white blood cell(?: count)?|wbc"),
+  platelets: makeMetricPattern("platelet(?: count)?|plt"),
+  serumIron: makeMetricPattern("serum iron|iron"),
+  tibc: makeMetricPattern("total iron binding capacity|tibc"),
+  transferrinSaturation: makeMetricPattern("transferrin saturation|iron saturation"),
+  ferritin: makeMetricPattern("ferritin"),
+  vitaminD: makeMetricPattern("vitamin\\s*d|vitamin\\s*d3|25\\s*-?\\s*oh\\s*d|25\\s*-?\\s*hydroxyvitamin\\s*d"),
+  vitaminB12: makeMetricPattern("vitamin\\s*b12|b12|cobalamin"),
+  folate: makeMetricPattern("folate|folic acid"),
+  tsh: makeMetricPattern("thyroid stimulating hormone|tsh"),
+  freeT4: makeMetricPattern("free\\s*t4|ft4|free thyroxine"),
+  glucose: makeMetricPattern("fasting glucose|blood glucose|glucose"),
+  hba1c: makeMetricPattern("hemoglobin a1c|hba1c|a1c"),
+  creatinine: makeMetricPattern("creatinine"),
+  egfr: makeMetricPattern("estimated glomerular filtration rate|egfr|e-gfr"),
+  ast: makeMetricPattern("aspartate aminotransferase|ast|sgot"),
+  alt: makeMetricPattern("alanine aminotransferase|alt|sgpt"),
+  cortisol: makeMetricPattern("cortisol"),
+  testosterone: makeMetricPattern("testosterone"),
 };
 
-function extractValues(text: string): Record<BiomarkerKey, string> {
+function extractMetrics(text: string): { values: Record<BiomarkerKey, string>; units: Record<BiomarkerKey, string> } {
   const normalizedText = text.replace(/\u00a0/g, " ").replace(/\r/g, " ");
+  const values = {} as Record<BiomarkerKey, string>;
+  const units = {} as Record<BiomarkerKey, string>;
 
-  return Object.entries(metricPatterns).reduce((values, [key, pattern]) => {
+  Object.entries(metricPatterns).forEach(([key, pattern]) => {
     const match = normalizedText.match(pattern);
     values[key as BiomarkerKey] = match?.[1]?.replace(",", ".") ?? "";
-    return values;
-  }, {} as Record<BiomarkerKey, string>);
+    units[key as BiomarkerKey] = match?.[2] ?? "";
+  });
+
+  return { values, units };
 }
 
 async function extractPdfText(file: File): Promise<string> {
@@ -72,9 +120,10 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
     throw new Error("Upload a PDF, image, TXT, CSV, or JSON lab report.");
   }
 
-  const values = extractValues(text);
+  const { values, units } = extractMetrics(text);
   return {
     values,
+    units,
     source,
     detected: Object.values(values).filter(Boolean).length,
   };
