@@ -70,7 +70,7 @@ const vitaminDPattern = new RegExp(
 );
 
 const metricPatterns: Record<BiomarkerKey, RegExp> = {
-  hemoglobin: makeMetricPattern("hemoglobin|haemoglobin|hb"),
+  hemoglobin: makeMetricPattern("hemoglobin|haemoglobin|aemoglobin|hb"),
   hematocrit: makeMetricPattern("hematocrit|hct|packed cell\\s*,?\\s*volume|pcv"),
   rbc: makeMetricPattern("red blood cell(?: count)?|rbc"),
   mcv: makeMetricPattern("mean corpuscular volume|mcv"),
@@ -109,14 +109,45 @@ const metricPatterns: Record<BiomarkerKey, RegExp> = {
   testosterone: makeMetricPattern("testosterone"),
 };
 
-function extractMetrics(text: string): { values: Record<BiomarkerKey, string>; units: Record<BiomarkerKey, string> } {
+function repairImageOcrNumber(rawValue: string, context: string, key: BiomarkerKey): string {
+  if (!/^\d+$/.test(rawValue)) return rawValue;
+
+  const referenceRange = context.match(/\b(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\b/);
+  if (!referenceRange) return rawValue;
+
+  const maximum = Number(referenceRange[2]);
+  let value = Number(rawValue);
+  let divisor = 1;
+  while (value > maximum && divisor < 1000) {
+    value /= 10;
+    divisor *= 10;
+  }
+
+  if (divisor > 1) return String(Number(value.toFixed(3)));
+
+  // Tesseract can drop the decimal in compact rows whose reference range is
+  // also partially misread. Only repair metrics where this is unambiguous.
+  const likelyDecimalMetric = new Set<BiomarkerKey>(["mcv", "mch", "mchc", "mpv", "rdw"]);
+  if (likelyDecimalMetric.has(key) && Number(rawValue) >= 100) {
+    return String(Number((Number(rawValue) / 10).toFixed(3)));
+  }
+  if ((key === "eosinophils" || key === "basophils") && Number(rawValue) > 0 && Number(rawValue) <= 20) {
+    return String(Number((Number(rawValue) / 10).toFixed(1)));
+  }
+
+  return rawValue;
+}
+
+function extractMetrics(text: string, imageOcr = false): { values: Record<BiomarkerKey, string>; units: Record<BiomarkerKey, string> } {
   const normalizedText = text.replace(/\u00a0/g, " ").replace(/\r/g, " ");
   const values = {} as Record<BiomarkerKey, string>;
   const units = {} as Record<BiomarkerKey, string>;
 
   Object.entries(metricPatterns).forEach(([key, pattern]) => {
     const match = normalizedText.match(pattern);
-    values[key as BiomarkerKey] = match?.[1]?.replace(",", ".") ?? "";
+    const rawValue = match?.[1]?.replace(",", ".") ?? "";
+    const context = match?.index === undefined ? "" : normalizedText.slice(match.index, match.index + 220);
+    values[key as BiomarkerKey] = imageOcr ? repairImageOcrNumber(rawValue, context, key as BiomarkerKey) : rawValue;
     units[key as BiomarkerKey] = match?.[2] ?? "";
   });
 
@@ -173,9 +204,16 @@ function normalizeTime(value: string): string {
 }
 
 function extractMetadata(text: string) {
-  const patientName = findLabeledValue(text, "patient\\s*(?:name|details)?")
-    .split(/\s+(?:service order date\s*&\s*time|gender\s*\/\s*age|uhid|lab\s*no|ref\s*doctor)\s*:/i)[0]
+  const cleanPatientName = (value: string) => value
+    .split(/\s+(?:service order date\s*&\s*time|gender\s*\/\s*age|uhid|lab\s*no|ref\s*doctor|centre)\s*:?/i)[0]
     .trim();
+  const labeledPatientName = cleanPatientName(findLabeledValue(text, "patient\\s*(?:name|details)?"));
+  const ocrPatientName = cleanPatientName(
+    text.match(/\bpatient\s*(?:name|details)?\s*:?[\t ]+([^\r\n]+)/i)?.[1] ?? "",
+  );
+  const nameBeforeCentre = text.match(/\b(?:mr|mrs|ms|miss)\.?\s+[A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*){1,4}(?=\s+centre\b)/i)?.[0]?.trim() ?? "";
+  const patientName = [labeledPatientName, ocrPatientName, nameBeforeCentre]
+    .find((value) => value && !/^(?:ne|na|n\/a|unknown|not provided)$/i.test(value)) ?? "";
   const labName = findLabeledValue(text, "(?:lab(?:oratory)?|facility|clinic)(?:\\s*name)?")
     || findLabeledValue(text, "test\\s*performed\\s*at")
     || findLabeledValue(text, "centre")
@@ -194,7 +232,7 @@ function extractMetadata(text: string) {
   const referenceRangeNotes = text
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => /reference\s*range|ref(?:erence)?\s*:/i.test(line))
+    .filter((line) => /reference\s*range|ref(?:erence)?\s*:/i.test(line) && /\d+\s*[-–]\s*\d+/.test(line))
     .join("; ");
 
   return { patientName, labName, date, collectionTime, fasting, sampleType, referenceRangeNotes };
@@ -219,7 +257,7 @@ async function preprocessImage(file: File): Promise<Blob | File> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file;
 
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(2, 2400 / bitmap.width);
+  const scale = Math.min(3, 3000 / bitmap.width);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -236,10 +274,11 @@ async function preprocessImage(file: File): Promise<Blob | File> {
 }
 
 async function extractImageText(file: File): Promise<string> {
-  const { createWorker } = await import("tesseract.js");
+  const { createWorker, PSM } = await import("tesseract.js");
   const worker = await createWorker("eng");
 
   try {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
     const result = await worker.recognize(await preprocessImage(file));
     return result.data.text;
   } finally {
@@ -255,6 +294,7 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
   const extension = file.name.split(".").pop()?.toLowerCase();
   let text: string;
   let source: string;
+  let imageOcr = false;
 
   if (extension === "pdf" || file.type === "application/pdf") {
     text = await extractPdfText(file);
@@ -262,6 +302,7 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
   } else if (file.type.startsWith("image/")) {
     text = await extractImageText(file);
     source = "On-device image OCR";
+    imageOcr = true;
   } else if (["txt", "csv", "json"].includes(extension ?? "") || file.type.startsWith("text/")) {
     text = await file.text();
     source = "Lab text export";
@@ -269,7 +310,7 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
     throw new Error("Upload a PDF, image, TXT, CSV, or JSON lab report.");
   }
 
-  const { values, units } = extractMetrics(text);
+  const { values, units } = extractMetrics(text, imageOcr);
   return {
     values,
     units,
