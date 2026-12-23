@@ -763,7 +763,7 @@ function validateBiomarkerInput(raw = {}) {
     else data.fasting = fasting;
   }
 
-  for (const key of ["source", "sampleType", "referenceRangeNotes"]) {
+  for (const key of ["patientName", "labName", "source", "sampleType", "referenceRangeNotes"]) {
     if (raw[key] === undefined) continue;
     const value = parseText(raw[key]);
     const maxLength = key === "referenceRangeNotes" ? 1000 : 120;

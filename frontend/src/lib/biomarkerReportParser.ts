@@ -25,12 +25,34 @@ export type BiomarkerKey =
 export type ParsedBiomarkers = {
   values: Record<BiomarkerKey, string>;
   units: Record<BiomarkerKey, string>;
+  metadata: {
+    patientName: string;
+    labName: string;
+    date: string;
+    collectionTime: string;
+    fasting: string;
+    sampleType: string;
+    referenceRangeNotes: string;
+  };
   source: string;
   detected: number;
 };
 
 const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/L|fL|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|x10\\^3\\/uL|mcg\\/dL|µg\\/dL";
-const makeMetricPattern = (label: string) => new RegExp(`(?:${label})\\D{0,32}(-?\\d+(?:[.,]\\d+)?)(?:\\s*(${unitPattern}))?`, "i");
+
+const makeMetricPattern = (label: string) =>
+  new RegExp("(?:"
+    + label
+    + ")\\D{0,32}(-?\\d+(?:[.,]\\d+)?)(?:\\s*("
+    + unitPattern
+    + "))?", "i");
+
+const vitaminDPattern = new RegExp(
+  "(?:25\\s*-?\\s*(?:oh\\s*d|hydroxy(?:vitamin)?\\s*d)|vitamin\\s*d(?:3)?)(?:\\s*\\(\\s*25\\s*-\\s*oh\\s*\\))?\\s*[:=,-]?\\s*(-?\\d+(?:[.,]\\d+)?)(?:\\s*("
+    + unitPattern
+    + "))?",
+  "i"
+);
 
 const metricPatterns: Record<BiomarkerKey, RegExp> = {
   hemoglobin: makeMetricPattern("hemoglobin|hb"),
@@ -42,7 +64,7 @@ const metricPatterns: Record<BiomarkerKey, RegExp> = {
   tibc: makeMetricPattern("total iron binding capacity|tibc"),
   transferrinSaturation: makeMetricPattern("transferrin saturation|iron saturation"),
   ferritin: makeMetricPattern("ferritin"),
-  vitaminD: makeMetricPattern("vitamin\\s*d|vitamin\\s*d3|25\\s*-?\\s*oh\\s*d|25\\s*-?\\s*hydroxyvitamin\\s*d"),
+  vitaminD: vitaminDPattern,
   vitaminB12: makeMetricPattern("vitamin\\s*b12|b12|cobalamin"),
   folate: makeMetricPattern("folate|folic acid"),
   tsh: makeMetricPattern("thyroid stimulating hormone|tsh"),
@@ -69,6 +91,53 @@ function extractMetrics(text: string): { values: Record<BiomarkerKey, string>; u
   });
 
   return { values, units };
+}
+
+function findLabeledValue(text: string, labels: string): string {
+  const pattern = new RegExp("(?:"
+    + labels
+    + ")\\s*[:\\-]\\s*([^\\r\\n]+)", "i");
+  const match = text.match(pattern);
+  return match?.[1]?.replace(/["']/g, "").trim() ?? "";
+}
+
+function normalizeDate(value: string): string {
+  const isoMatch = value.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (isoMatch) return isoMatch[1] + "-" + isoMatch[2].padStart(2, "0") + "-" + isoMatch[3].padStart(2, "0");
+
+  const monthFirstMatch = value.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (!monthFirstMatch) return "";
+
+  return monthFirstMatch[3] + "-" + monthFirstMatch[1].padStart(2, "0") + "-" + monthFirstMatch[2].padStart(2, "0");
+}
+
+function normalizeTime(value: string): string {
+  const match = value.match(/(\d{1,2}):(\d{2})(?:\s*([ap]\.?m\.?))?/i);
+  if (!match) return "";
+
+  let hour = Number(match[1]);
+  const minute = match[2];
+  const meridiem = match[3]?.toLowerCase().replace(/\./g, "");
+  if (meridiem === "pm" && hour < 12) hour += 12;
+  if (meridiem === "am" && hour === 12) hour = 0;
+  return String(hour).padStart(2, "0") + ":" + minute;
+}
+
+function extractMetadata(text: string) {
+  const patientName = findLabeledValue(text, "patient\\s*(?:name)?");
+  const labName = findLabeledValue(text, "(?:lab(?:oratory)?|facility|clinic)(?:\\s*name)?");
+  const date = normalizeDate(findLabeledValue(text, "(?:collection|test|panel|report)\\s*date|date\\s*of\\s*collection"));
+  const collectionTime = normalizeTime(findLabeledValue(text, "(?:collection|test|sample)\\s*time|time\\s*of\\s*collection"));
+  const fastingValue = findLabeledValue(text, "fasting(?:\\s*status)?").toLowerCase();
+  const fasting = fastingValue.startsWith("y") || fastingValue === "true" ? "true" : fastingValue.startsWith("n") || fastingValue === "false" ? "false" : "";
+  const sampleType = findLabeledValue(text, "sample\\s*type|specimen");
+  const referenceRangeNotes = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /reference\s*range|ref(?:erence)?\s*:/i.test(line))
+    .join("; ");
+
+  return { patientName, labName, date, collectionTime, fasting, sampleType, referenceRangeNotes };
 }
 
 async function extractPdfText(file: File): Promise<string> {
@@ -124,6 +193,7 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
   return {
     values,
     units,
+    metadata: extractMetadata(text),
     source,
     detected: Object.values(values).filter(Boolean).length,
   };

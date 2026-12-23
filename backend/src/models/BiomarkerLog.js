@@ -32,6 +32,8 @@ const biomarkerLogSchema = new mongoose.Schema(
     testosterone: { type: Number },
     collectionTime: { type: Date },
     fasting: { type: Boolean },
+    patientName: { type: String },
+    labName: { type: String },
     source: { type: String },
     sampleType: { type: String },
     units: { type: Object, default: {} },

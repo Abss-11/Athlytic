@@ -38,6 +38,8 @@ interface BiomarkerLog {
   units?: Record<string, string>;
   collectionTime?: string;
   fasting?: boolean;
+  patientName?: string;
+  labName?: string;
   source?: string;
   sampleType?: string;
   referenceRangeNotes?: string;
@@ -47,6 +49,8 @@ type BiomarkerForm = Record<BiomarkerKey, string> & {
   date: string;
   collectionTime: string;
   fasting: string;
+  patientName: string;
+  labName: string;
   source: string;
   sampleType: string;
   referenceRangeNotes: string;
@@ -115,6 +119,8 @@ function createEmptyForm(values: Partial<Record<BiomarkerKey, string>> = {}, uni
     date: "",
     collectionTime: "",
     fasting: "",
+    patientName: "",
+    labName: "",
     source: "",
     sampleType: "",
     referenceRangeNotes: "",
@@ -163,13 +169,18 @@ export default function BiomarkersPage() {
           .filter((field) => form[field.key] && form.units[field.key])
           .map((field) => [field.key, form.units[field.key]])
       );
+      const collectionTime = form.date && form.collectionTime
+        ? new Date(`${form.date}T${form.collectionTime}`).toISOString()
+        : undefined;
 
       await biomarkerApi.create({
         ...values,
         units,
         date: form.date || undefined,
-        collectionTime: form.collectionTime ? new Date(form.collectionTime).toISOString() : undefined,
+        collectionTime,
         fasting: form.fasting === "true" ? true : form.fasting === "false" ? false : undefined,
+        patientName: form.patientName || undefined,
+        labName: form.labName || undefined,
         source: form.source || undefined,
         sampleType: form.sampleType || undefined,
         referenceRangeNotes: form.referenceRangeNotes || undefined,
@@ -193,7 +204,11 @@ export default function BiomarkersPage() {
     setIsParsingReport(true);
     try {
       const parsed = await parseBiomarkerReport(file);
-      setForm({ ...createEmptyForm(parsed.values, parsed.units), source: file.name });
+      setForm({
+        ...createEmptyForm(parsed.values, parsed.units),
+        ...parsed.metadata,
+        source: parsed.metadata.labName || file.name,
+      });
       setReportSource(parsed.source);
       setIsModalOpen(true);
       setReportMessage(parsed.detected > 0 ? `Found ${parsed.detected} biomarker value${parsed.detected === 1 ? "" : "s"}. Review the fields before saving.` : "No supported biomarker values were found. You can enter them manually below.");
@@ -309,12 +324,20 @@ export default function BiomarkersPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Patient name</label>
+                <Input value={form.patientName} onChange={(e) => setForm({ ...form, patientName: e.target.value })} placeholder="Name on the report" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-app-text-soft mb-1">Lab / facility</label>
+                <Input value={form.labName} onChange={(e) => setForm({ ...form, labName: e.target.value })} placeholder="Clinic or lab name" />
+              </div>
+              <div>
                 <label className="block text-sm font-medium text-app-text-soft mb-1">Panel date</label>
                 <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-app-text-soft mb-1">Collection time</label>
-                <Input type="datetime-local" value={form.collectionTime} onChange={(e) => setForm({ ...form, collectionTime: e.target.value })} />
+                <Input type="time" value={form.collectionTime} onChange={(e) => setForm({ ...form, collectionTime: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-app-text-soft mb-1">Fasting status</label>
@@ -388,6 +411,8 @@ export default function BiomarkersPage() {
                       </div>
                     );
                   })}
+                  {log.patientName ? <p className="pt-2 text-xs text-app-text-soft">Patient: {log.patientName}</p> : null}
+                  {log.labName ? <p className="text-xs text-app-text-soft">Lab: {log.labName}</p> : null}
                   {log.source ? <p className="pt-2 text-xs text-app-text-soft">Source: {log.source}</p> : null}
                   {log.fasting !== undefined ? <p className="text-xs text-app-text-soft">Fasting: {log.fasting ? "Yes" : "No"}</p> : null}
                   {log.referenceRangeNotes ? <p className="text-xs leading-5 text-app-text-soft">Lab ranges: {log.referenceRangeNotes}</p> : null}

@@ -1,0 +1,41 @@
+ATHLYTIC SAMPLE BLOODWORK REPORT
+
+Patient name: Alex Athlete
+Lab: Northstar Sports Medicine Laboratory
+Collection date: 2026-12-23
+Collection time: 08:15 AM
+Fasting status: Yes
+Sample type: Serum
+
+COMPLETE BLOOD COUNT
+Hemoglobin: 14.2 g/dL
+Hematocrit: 42.5 %
+MCV: 89.1 fL
+WBC: 6.4 10^3/uL
+Platelets: 247 10^3/uL
+
+IRON AND NUTRIENTS
+Serum iron: 95 mcg/dL
+TIBC: 320 mcg/dL
+Transferrin saturation: 30 %
+Ferritin: 42 ng/mL
+Vitamin D (25-OH): 36 ng/mL
+Vitamin B12: 540 pg/mL
+Folate: 12.4 ng/mL
+
+THYROID AND METABOLIC PANEL
+TSH: 1.60 mIU/L
+Free T4: 1.20 ng/dL
+Glucose: 88 mg/dL
+HbA1c: 5.1 %
+Creatinine: 0.90 mg/dL
+eGFR: 110 mL/min/1.73m2
+AST: 22 U/L
+ALT: 19 U/L
+
+CONTEXTUAL MARKERS
+Cortisol: 16.2 mcg/dL
+Testosterone: 580 ng/dL
+
+Reference ranges: Hemoglobin 12.0-17.5 g/dL; Hematocrit 36-52%; Ferritin 15-150 ng/mL; Vitamin D 30-100 ng/mL; TSH 0.40-4.50 mIU/L; Glucose 70-99 mg/dL.
+Note: This is synthetic sample data for testing the Athlytic importer. It is not medical information.
