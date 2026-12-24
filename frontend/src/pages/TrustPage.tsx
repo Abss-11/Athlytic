@@ -30,8 +30,8 @@ const pageContent: Record<TrustPageKind, { eyebrow: string; title: string; intro
     title: "Clear billing terms before you pay.",
     intro: "Athlytic billing is not currently connected to a live payment processor. Paid plans shown in the product are not a charge or a promise of automatic renewal.",
     sections: [
-      { heading: "Current status", body: "Pro, yearly, and student pricing are preview information while payments are being implemented. No card is collected through this app." },
-      { heading: "Cancellation", body: "Because live billing is not enabled, there is no active subscription to cancel and no renewal is processed." },
+      { heading: "Current status", body: "Pro, yearly, and student pricing are preview information while payments are being implemented. No card, payment method, trial, renewal, or GST charge is collected through this app." },
+      { heading: "Cancellation", body: "Because live billing is not enabled, there is no active subscription to cancel and no renewal is processed. The final cancellation terms will be shown before checkout." },
       { heading: "Refunds", body: "If a payment is ever taken in error after billing launches, contact support with the account email and payment reference. The final refund policy will be shown before checkout." },
     ],
   },

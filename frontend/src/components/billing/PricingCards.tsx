@@ -62,18 +62,23 @@ export default function PricingCards({ currentPlanId, onSelectPlan, compact = fa
                   type="button"
                   variant={plan.featured ? "secondary" : "ghost"}
                   className="w-full"
-                  disabled={isCurrentPlan}
-                  onClick={() => onSelectPlan(plan.id)}
+                  disabled={isCurrentPlan || plan.id !== "free"}
+                  onClick={() => {
+                    if (plan.id === "free") {
+                      onSelectPlan(plan.id);
+                    }
+                  }}
                 >
-                  {isCurrentPlan ? "Current plan" : plan.id === "free" ? "Use Free" : "Choose plan"}
+                  {isCurrentPlan ? "Current plan" : plan.id === "free" ? "Use Free" : "Coming soon"}
                 </Button>
               ) : (
-                <Link
-                  to={`/signup?plan=${encodeURIComponent(plan.id)}`}
-                  className={buttonClassName(plan.featured ? "secondary" : "ghost", "w-full")}
-                >
-                  {plan.id === "free" ? "Start Free" : "Get Started"}
-                </Link>
+                plan.id === "free" ? (
+                  <Link to="/signup?plan=free" className={buttonClassName("ghost", "w-full")}>Start Free</Link>
+                ) : (
+                  <span className="inline-flex min-h-11 items-center justify-center rounded-full bg-app-surface-strong px-5 py-3 text-sm font-semibold text-app-text-soft">
+                    Coming soon
+                  </span>
+                )
               )}
             </div>
           </div>

@@ -282,8 +282,8 @@ export default function ReportsPage() {
         <div className="mb-6">
           <ProFeatureLock
             title="PDF exports are available on Athlytic Pro"
-            description="Upgrade to Pro monthly, Pro yearly, or Student Pro to export weekly reports and share coach-ready performance summaries."
-            cta="Compare plans"
+            description="Paid reports are coming soon. No card is collected and no subscription renewal is processed in this release."
+            cta="View billing terms"
           />
         </div>
       ) : null}

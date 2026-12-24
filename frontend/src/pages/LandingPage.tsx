@@ -176,6 +176,9 @@ export default function LandingPage() {
             <div className="mt-6">
               <PricingCards />
             </div>
+            <p className="mt-5 text-xs leading-6 text-app-text-soft">
+              Billing preview only: paid plans are coming soon. No trial, renewal, cancellation, payment method, GST, or card charge is active. Any final refund policy and Free history limit will be shown before checkout.
+            </p>
           </Card>
         </section>
 

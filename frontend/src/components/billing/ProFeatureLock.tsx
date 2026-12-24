@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import Button from "../ui/Button";
+import { buttonClassName } from "../ui/buttonStyles";
 
 type ProFeatureLockProps = {
   title: string;
@@ -16,9 +16,7 @@ export default function ProFeatureLock({ title, description, cta = "View plans" 
           <h3 className="mt-3 text-lg font-semibold text-app-text">{title}</h3>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-app-text-soft">{description}</p>
         </div>
-        <Link to="/profile">
-          <Button variant="secondary">{cta}</Button>
-        </Link>
+        <Link to="/refunds" className={buttonClassName("secondary")}>{cta}</Link>
       </div>
     </div>
   );

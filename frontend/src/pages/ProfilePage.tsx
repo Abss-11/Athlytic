@@ -365,7 +365,7 @@ export default function ProfilePage() {
                 <p className="field-label">Subscription</p>
                 <h3 className="mt-2 text-xl font-semibold text-app-text">{plan.name}</h3>
                 <p className="mt-1 text-sm text-app-text-soft">
-                  {plan.price} {plan.cadence}. {isPro ? "Advanced insights are active." : "Upgrade to unlock reports and deeper analytics."}
+                  {isPro ? `${plan.price} ${plan.cadence}. Advanced insights are active.` : "Free tracking is active. Paid plans and live billing are coming soon; no card or renewal is processed."}
                 </p>
               </div>
               <span className={`metric-chip ${isPro ? "border-app-accent/30 bg-app-accent/10 text-app-accent" : "border-app-primary/30 bg-app-primary/10 text-app-primary"}`}>
@@ -378,7 +378,7 @@ export default function ProfilePage() {
                 currentPlanId={planId}
                 onSelectPlan={(nextPlanId) => {
                   setPlanId(nextPlanId);
-                  pushToast("Plan updated for this demo workspace.", "success");
+                  pushToast("Free plan is active. Paid billing is coming soon and no charge was made.", "info");
                 }}
               />
             </div>

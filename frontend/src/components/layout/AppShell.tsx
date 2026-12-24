@@ -266,7 +266,7 @@ export default function AppShell() {
                 navigate("/profile");
               }}
             >
-              {isPro ? "Weekly report ready" : "Unlock weekly reports"}
+              {isPro ? "Weekly report ready" : "Weekly reports coming soon"}
             </Button>
             <Button
               variant="ghost"

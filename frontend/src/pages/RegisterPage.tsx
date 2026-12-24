@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
@@ -10,9 +10,11 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { isValidEmail } from "../lib/validation";
 import type { UserRole } from "../types";
+import { getPlan, type PlanId } from "../lib/plans";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { register } = useAuth();
   const { pushToast } = useToast();
   const [role, setRole] = useState<UserRole>("athlete");
@@ -26,6 +28,8 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const requestedPlan = searchParams.get("plan") as PlanId | null;
+  const selectedPlan = requestedPlan && ["free", "pro_monthly", "pro_yearly", "student"].includes(requestedPlan) ? getPlan(requestedPlan) : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,6 +107,11 @@ export default function RegisterPage() {
       <Card className="w-full max-w-xl p-8">
         <p className="field-label">Create account</p>
         <h2 className="mt-3 text-4xl font-bold text-app-text">Join Athlytic</h2>
+        {selectedPlan ? (
+          <p className="mt-3 rounded-2xl border border-app-primary/20 bg-app-primary/8 p-3 text-sm text-app-text-soft">
+            Selected plan: <span className="font-semibold text-app-text">{selectedPlan.name}</span>. Paid plans are coming soon; your account will start on Free and no charge will be made.
+          </p>
+        ) : null}
         <form className="mt-8 grid gap-4" onSubmit={handleSubmit}>
           <div className="grid gap-4 md:grid-cols-2">
             <div>
