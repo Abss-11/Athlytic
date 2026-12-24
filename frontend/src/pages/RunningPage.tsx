@@ -266,7 +266,7 @@ export default function RunningPage() {
       ) : null}
 
       {/* Summary Stats Bar */}
-      <section className="mb-6 grid gap-4 grid-cols-2 lg:grid-cols-4">
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="editorial-card editorial-card--surface min-h-[140px] p-4 text-center">
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Total Runs</p>
           <p className="mt-1 text-2xl font-bold text-app-text">{sessions.length}</p>
@@ -304,7 +304,7 @@ export default function RunningPage() {
                 });
               }}
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 placeholder="Duration (minutes)"
                 value={form.durationMinutes}

@@ -292,7 +292,7 @@ export default function NutritionPage() {
               value={form.calories}
               onChange={(event) => setForm((current) => ({ ...current, calories: event.target.value }))}
             />
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 placeholder="Protein"
                 value={form.protein}

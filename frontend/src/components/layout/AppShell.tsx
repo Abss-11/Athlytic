@@ -160,7 +160,7 @@ export default function AppShell() {
       </div>
 
       <div className="relative mx-auto flex min-h-screen max-w-[1600px] flex-col px-3 pb-24 pt-3 md:px-5 lg:flex-row lg:gap-5 lg:pb-6 lg:pt-5">
-        <aside className="glass-panel mb-4 flex w-full flex-col gap-5 p-4 lg:sticky lg:top-5 lg:mb-0 lg:h-[calc(100vh-2.5rem)] lg:w-80 lg:p-5">
+        <aside className="glass-panel mb-4 hidden w-full flex-col gap-5 p-4 lg:sticky lg:top-5 lg:mb-0 lg:flex lg:h-[calc(100vh-2.5rem)] lg:w-80 lg:p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-app-primary to-app-accent text-lg font-black text-white shadow-lift">

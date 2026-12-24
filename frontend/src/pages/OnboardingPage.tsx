@@ -12,6 +12,7 @@ import { useToast } from "../context/ToastContext";
 import type { MacroPlan } from "../types";
 
 type OnboardingForm = {
+  sport: string;
   age: string;
   weight: string;
   height: string;
@@ -22,6 +23,7 @@ type OnboardingForm = {
   allergies: string;
   recentIllness: string;
   recentInjuries: string;
+  firstAction: "workout" | "nutrition" | "integrations";
 };
 
 const selectClassName =
@@ -43,16 +45,18 @@ export default function OnboardingPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [macroPlan, setMacroPlan] = useState<MacroPlan | null>(null);
   const [form, setForm] = useState<OnboardingForm>({
+    sport: "",
     age: "",
     weight: "",
     height: "",
     sex: "other",
     activityLevel: "moderate",
-    goalType: "maintenance",
+    goalType: "",
     dietaryPreference: "none",
     allergies: "",
     recentIllness: "",
     recentInjuries: "",
+    firstAction: "workout",
   });
 
   useEffect(() => {
@@ -69,6 +73,7 @@ export default function OnboardingPage() {
         replaceUser(nextUser);
         setMacroPlan(nextMacroPlan);
         setForm({
+          sport: nextUser.profile?.sport || "",
           age: nextUser.profile?.age ? String(nextUser.profile.age) : "",
           weight: nextUser.profile?.weight ? String(nextUser.profile.weight) : "",
           height: nextUser.profile?.height ? String(nextUser.profile.height) : "",
@@ -79,6 +84,7 @@ export default function OnboardingPage() {
           allergies: Array.isArray(nextUser.profile?.allergies) ? nextUser.profile.allergies.join(", ") : "",
           recentIllness: nextUser.profile?.recentIllness || "",
           recentInjuries: nextUser.profile?.recentInjuries || "",
+          firstAction: "workout",
         });
       } catch (error) {
         if (axios.isAxiosError(error)) {
@@ -96,6 +102,13 @@ export default function OnboardingPage() {
 
   function handleNext() {
     if (step === 1) {
+      if (!form.sport.trim() || !form.goalType) {
+        pushToast("Choose your primary sport and goal to continue.", "error");
+        return;
+      }
+    }
+
+    if (step === 2) {
       if (!form.age || !form.weight || !form.height) {
         pushToast("Age, weight, and height are required to continue.", "error");
         return;
@@ -116,6 +129,7 @@ export default function OnboardingPage() {
     try {
       const payload = {
         profile: {
+          sport: form.sport.trim(),
           age: parseNumber(form.age),
           weight: parseNumber(form.weight),
           height: parseNumber(form.height),
@@ -136,7 +150,7 @@ export default function OnboardingPage() {
       replaceUser(response.data.user);
       setMacroPlan(response.data.macroPlan as MacroPlan);
       pushToast("Onboarding complete. Personalized plan is now active.", "success");
-      navigate("/dashboard");
+      navigate(form.firstAction === "nutrition" ? "/nutrition" : form.firstAction === "integrations" ? "/integrations" : "/workouts");
     } catch (error) {
       if (axios.isAxiosError(error)) {
         pushToast(error.response?.data?.message || "Could not save onboarding data.", "error");
@@ -160,9 +174,9 @@ export default function OnboardingPage() {
         valueLabel="setup complete"
         metrics={[
           { label: "Step", value: `${step} of 3`, detail: "Current onboarding stage" },
-          { label: "Body metrics", value: step > 1 ? "Added" : "Next", detail: "Age, weight, and height" },
-          { label: "Training intent", value: step > 2 ? "Added" : "Next", detail: "Activity and goal" },
-          { label: "Health context", value: macroPlan?.hasEnoughProfileData ? "Ready" : "Open", detail: "Allergies, illness, and injuries" },
+          { label: "Goal + sport", value: step > 1 ? "Added" : "Next", detail: "Choose your training direction" },
+          { label: "Body metrics", value: step > 2 ? "Added" : "Next", detail: "Explain your daily targets" },
+          { label: "First action", value: step === 3 ? "Choose" : "Next", detail: "Log or connect" },
         ]}
       />
       <Card className="editorial-card editorial-card--surface min-h-[680px] p-6 md:p-8">
@@ -171,10 +185,10 @@ export default function OnboardingPage() {
             <p className="field-label">Athlete onboarding</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight text-app-text">Set up your performance profile</h1>
             <p className="mt-3 text-sm leading-7 text-app-text-soft">
-              Personal targets start with a few body metrics, training context, and health notes.
+              Three short steps turn an empty dashboard into a useful first week.
             </p>
             <div className="mt-6 grid gap-3">
-              {["Body metrics", "Training intent", "Health context"].map((label, index) => (
+              {["Goal + sport", "Body metrics", "First action"].map((label, index) => (
                 <div key={label} className={`surface-tile ${step === index + 1 ? "border-app-primary bg-app-primary/8" : ""}`}>
                   <div className="flex items-center gap-3">
                     <span className="grid h-8 w-8 place-items-center rounded-xl bg-app-primary text-sm font-bold text-white">
@@ -207,6 +221,41 @@ export default function OnboardingPage() {
             {step === 1 ? (
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
+                  placeholder="Primary sport (e.g. football, running, strength)"
+                  value={form.sport}
+                  onChange={(event) => setForm((current) => ({ ...current, sport: event.target.value }))}
+                />
+                <select
+                  className={selectClassName}
+                  value={form.activityLevel}
+                  onChange={(event) => setForm((current) => ({ ...current, activityLevel: event.target.value }))}
+                >
+                  <option value="sedentary">Sedentary</option>
+                  <option value="light">Lightly active</option>
+                  <option value="moderate">Moderately active</option>
+                  <option value="high">Highly active</option>
+                  <option value="elite">Elite training</option>
+                </select>
+                <select
+                  className={selectClassName}
+                  value={form.goalType}
+                  onChange={(event) => setForm((current) => ({ ...current, goalType: event.target.value }))}
+                >
+                  <option value="">Choose your goal</option>
+                  <option value="fat_loss">Fat loss</option>
+                  <option value="maintenance">Maintenance</option>
+                  <option value="muscle_gain">Muscle gain</option>
+                  <option value="endurance">Endurance performance</option>
+                </select>
+                <p className="rounded-2xl bg-app-surface-strong p-4 text-sm leading-6 text-app-text-soft md:col-span-2">
+                  Your goal and sport give the dashboard a useful direction. You can change both later from Profile.
+                </p>
+              </div>
+            ) : null}
+
+            {step === 2 ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                <Input
                   type="number"
                   placeholder="Age"
                   value={form.age}
@@ -233,32 +282,14 @@ export default function OnboardingPage() {
                   <option value="female">Female</option>
                   <option value="other">Other</option>
                 </select>
+                <div className="rounded-2xl bg-app-surface-strong p-4 text-sm leading-6 text-app-text-soft md:col-span-2">
+                  These values explain how targets are calculated. Athlytic will not show personalized macro or recovery targets until they are saved.
+                </div>
               </div>
             ) : null}
 
-            {step === 2 ? (
+            {step === 3 ? (
               <div className="grid gap-4 md:grid-cols-2">
-                <select
-                  className={selectClassName}
-                  value={form.activityLevel}
-                  onChange={(event) => setForm((current) => ({ ...current, activityLevel: event.target.value }))}
-                >
-                  <option value="sedentary">Sedentary</option>
-                  <option value="light">Lightly active</option>
-                  <option value="moderate">Moderately active</option>
-                  <option value="high">Highly active</option>
-                  <option value="elite">Elite training</option>
-                </select>
-                <select
-                  className={selectClassName}
-                  value={form.goalType}
-                  onChange={(event) => setForm((current) => ({ ...current, goalType: event.target.value }))}
-                >
-                  <option value="fat_loss">Fat loss</option>
-                  <option value="maintenance">Maintenance</option>
-                  <option value="muscle_gain">Muscle gain</option>
-                  <option value="endurance">Endurance performance</option>
-                </select>
                 <select
                   className={selectClassName}
                   value={form.dietaryPreference}
@@ -275,11 +306,6 @@ export default function OnboardingPage() {
                   value={form.allergies}
                   onChange={(event) => setForm((current) => ({ ...current, allergies: event.target.value }))}
                 />
-              </div>
-            ) : null}
-
-            {step === 3 ? (
-              <div className="grid gap-4">
                 <textarea
                   rows={4}
                   className={textareaClassName}
@@ -294,10 +320,25 @@ export default function OnboardingPage() {
                   value={form.recentInjuries}
                   onChange={(event) => setForm((current) => ({ ...current, recentInjuries: event.target.value }))}
                 />
-                <div className="rounded-2xl bg-app-surface-strong p-4 text-sm text-app-text-soft">
-                  {macroPlan?.hasEnoughProfileData
-                    ? "You already have enough data for personalized targets. Save to refresh your latest plan."
-                    : "Complete this step to activate personalized daily targets and AI recommendations."}
+                <div className="md:col-span-2">
+                  <p className="mb-3 text-sm font-semibold text-app-text">Choose your first action</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {[
+                      { value: "workout", label: "Log a workout", detail: "Start your training history" },
+                      { value: "nutrition", label: "Log a meal", detail: "Start your fueling history" },
+                      { value: "integrations", label: "View integrations", detail: "Device connections are coming soon" },
+                    ].map((action) => (
+                      <button
+                        key={action.value}
+                        type="button"
+                        className={`rounded-2xl border p-4 text-left transition ${form.firstAction === action.value ? "border-app-primary bg-app-primary/10" : "border-app-border bg-app-surface hover:border-app-primary/50"}`}
+                        onClick={() => setForm((current) => ({ ...current, firstAction: action.value as OnboardingForm["firstAction"] }))}
+                      >
+                        <p className="font-semibold text-app-text">{action.label}</p>
+                        <p className="mt-1 text-xs leading-5 text-app-text-soft">{action.detail}</p>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : null}

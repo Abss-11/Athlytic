@@ -383,6 +383,38 @@ export default function AthleteDashboardPage() {
             ))}
           </div>
         </section>
+      ) : needsOnboarding ? (
+        <Card className="border-app-accent/35 bg-app-surface/90 p-6 md:p-8">
+          <div className="grid gap-6 lg:grid-cols-[1fr_0.85fr] lg:items-center">
+            <div>
+              <p className="field-label">Your first week</p>
+              <h2 className="mt-3 text-3xl font-bold text-app-text">Start with three clear steps.</h2>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-app-text-soft">
+                Your dashboard is intentionally quiet until it has the context to be useful. Set your direction, add body metrics, then make one first log.
+              </p>
+              <Button type="button" className="mt-6" onClick={() => navigate("/onboarding")}>
+                Start 3-step setup
+              </Button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
+              {[
+                ["1", "Goal + sport", "Choose what you are training for."],
+                ["2", "Body metrics", "Explain your personalized targets."],
+                ["3", "First action", "Log a workout, meal, or view integrations."],
+              ].map(([number, title, detail]) => (
+                <div key={number} className="surface-tile">
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-app-primary text-sm font-bold text-white">{number}</span>
+                    <div>
+                      <p className="font-semibold text-app-text">{title}</p>
+                      <p className="mt-1 text-xs leading-5 text-app-text-soft">{detail}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
       ) : (
         <section className="grid gap-6">
           <PageSummaryCard
