@@ -7,7 +7,7 @@ import PageHeader from "../components/layout/PageHeader";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { parseBiomarkerReport } from "../lib/biomarkerReportParser";
-import type { BiomarkerKey } from "../lib/biomarkerReportParser";
+import type { BiomarkerFinding, BiomarkerKey } from "../lib/biomarkerReportParser";
 
 interface BiomarkerLog {
   _id?: string;
@@ -58,6 +58,7 @@ interface BiomarkerLog {
   source?: string;
   sampleType?: string;
   referenceRangeNotes?: string;
+  markerFindings?: Record<string, BiomarkerFinding>;
 }
 
 type BiomarkerForm = Record<BiomarkerKey, string> & {
@@ -71,6 +72,7 @@ type BiomarkerForm = Record<BiomarkerKey, string> & {
   referenceRangeNotes: string;
   notes: string;
   units: Record<BiomarkerKey, string>;
+  markerFindings: Partial<Record<BiomarkerKey, BiomarkerFinding>>;
 };
 
 type BiomarkerField = {
@@ -147,7 +149,11 @@ const FIELD_GROUPS: Array<{ title: string; description: string; keys: BiomarkerK
 
 const CONTEXT_KEYS: BiomarkerKey[] = ["cortisol", "testosterone"];
 
-function createEmptyForm(values: Partial<Record<BiomarkerKey, string>> = {}, units: Partial<Record<BiomarkerKey, string>> = {}): BiomarkerForm {
+function createEmptyForm(
+  values: Partial<Record<BiomarkerKey, string>> = {},
+  units: Partial<Record<BiomarkerKey, string>> = {},
+  markerFindings: Partial<Record<BiomarkerKey, BiomarkerFinding>> = {},
+): BiomarkerForm {
   const emptyValues = Object.fromEntries(BIOMARKER_FIELDS.map((field) => [field.key, values[field.key] ?? ""])) as Record<BiomarkerKey, string>;
   return {
     ...emptyValues,
@@ -161,6 +167,7 @@ function createEmptyForm(values: Partial<Record<BiomarkerKey, string>> = {}, uni
     referenceRangeNotes: "",
     notes: "",
     units: { ...DEFAULT_UNITS, ...units },
+    markerFindings,
   };
 }
 
@@ -219,6 +226,7 @@ export default function BiomarkersPage() {
         source: form.source || undefined,
         sampleType: form.sampleType || undefined,
         referenceRangeNotes: form.referenceRangeNotes || undefined,
+        markerFindings: form.markerFindings,
         notes: form.notes || undefined,
       });
       pushToast("Lab results logged successfully", "success");
@@ -240,7 +248,7 @@ export default function BiomarkersPage() {
     try {
       const parsed = await parseBiomarkerReport(file);
       setForm({
-        ...createEmptyForm(parsed.values, parsed.units),
+        ...createEmptyForm(parsed.values, parsed.units, parsed.markerFindings),
         ...parsed.metadata,
         source: parsed.metadata.labName || file.name,
       });
@@ -309,6 +317,32 @@ export default function BiomarkersPage() {
           <h2 className="text-xl font-bold text-app-text mb-2">Add Lab Results</h2>
           <p className="mb-6 text-sm leading-6 text-app-text-soft">Use the reference ranges printed on your report. Athlytic stores the values as context and does not diagnose conditions from a single result.</p>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {Object.keys(form.markerFindings).length > 0 ? (
+              <section className="rounded-2xl border border-app-primary/30 bg-app-primary/5 p-4">
+                <h3 className="text-base font-bold text-app-text">OCR evidence review</h3>
+                <p className="mt-1 text-xs leading-5 text-app-text-soft">Values were not repaired or converted. Review every imported value before saving. The source snippet is retained with the panel for auditability.</p>
+                <div className="mt-4 space-y-3">
+                  {Object.entries(form.markerFindings).map(([key, finding]) => {
+                    if (!finding) return null;
+                    const field = BIOMARKER_FIELDS.find((candidate) => candidate.key === key);
+                    return (
+                      <div key={key} className="rounded-xl border border-app-border/50 bg-app-surface/70 p-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-app-text">{field?.label || key}</span>
+                          <span className={finding.reviewRequired ? "font-bold text-amber-700" : "font-bold text-emerald-700"}>
+                            {finding.confidence} confidence · {finding.plausibility.replace("_", " ")}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-app-text-soft">Detected: {finding.value} {finding.unit}{finding.observedUnit && finding.observedUnit !== finding.unit ? ` · report unit: ${finding.observedUnit}` : ""}</p>
+                        <p className="mt-1 text-app-text-soft">Evidence: {finding.sourceSnippet}</p>
+                        <p className="mt-1 text-app-text-soft">{finding.reason}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
             {FIELD_GROUPS.map((group) => (
               <section key={group.title} className="rounded-2xl border border-app-border/50 bg-app-surface/35 p-4">
                 <h3 className="text-base font-bold text-app-text">{group.title}</h3>
@@ -443,6 +477,17 @@ export default function BiomarkersPage() {
                       <div key={field.key} className="flex justify-between items-center border-b border-app-border/40 pb-2">
                         <span className="text-sm text-app-text-soft">{field.label}</span>
                         <span className="text-sm font-bold text-app-text">{value} {log.units?.[field.key] || field.unit}</span>
+                      </div>
+                    );
+                  })}
+                  {Object.entries(log.markerFindings ?? {}).filter(([, finding]) => finding?.reviewRequired).map(([key, finding]) => {
+                    if (!finding) return null;
+                    const field = BIOMARKER_FIELDS.find((candidate) => candidate.key === key);
+                    return (
+                      <div key={`evidence-${key}`} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-app-text-soft">
+                        <p className="font-bold text-amber-800">Review imported {field?.label || key} · {finding.confidence} confidence</p>
+                        <p className="mt-1">{finding.reason}</p>
+                        <p className="mt-1">Evidence: {finding.sourceSnippet}</p>
                       </div>
                     );
                   })}

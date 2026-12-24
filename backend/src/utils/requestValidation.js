@@ -846,6 +846,59 @@ function validateBiomarkerInput(raw = {}) {
     }
   }
 
+  if (raw.markerFindings !== undefined) {
+    const allowedMarkerFields = new Set(fields.map((field) => field.key));
+    const allowedConfidence = new Set(["high", "medium", "low"]);
+    const allowedPlausibility = new Set(["within_range", "outside_range", "unknown"]);
+
+    if (!raw.markerFindings || typeof raw.markerFindings !== "object" || Array.isArray(raw.markerFindings)) {
+      addError(errors, "markerFindings", "markerFindings must be an object.");
+    } else {
+      data.markerFindings = {};
+      for (const [key, rawFinding] of Object.entries(raw.markerFindings)) {
+        if (!allowedMarkerFields.has(key)) {
+          addError(errors, `markerFindings.${key}`, "Unknown biomarker finding.");
+          continue;
+        }
+        if (!rawFinding || typeof rawFinding !== "object" || Array.isArray(rawFinding)) {
+          addError(errors, `markerFindings.${key}`, "Each biomarker finding must be an object.");
+          continue;
+        }
+
+        const finding = {};
+        const value = parseText(rawFinding.value);
+        const unit = parseText(rawFinding.unit);
+        const sourceSnippet = parseText(rawFinding.sourceSnippet);
+        const reason = parseText(rawFinding.reason);
+        const confidence = parseText(rawFinding.confidence);
+        const plausibility = parseText(rawFinding.plausibility);
+        const reviewRequired = parseBoolean(rawFinding.reviewRequired);
+
+        if (!value || value.length > 40) addError(errors, `markerFindings.${key}.value`, "value must be a non-empty string of 40 characters or fewer.");
+        else finding.value = value;
+        if (!unit || unit.length > 40) addError(errors, `markerFindings.${key}.unit`, "unit must be a non-empty string of 40 characters or fewer.");
+        else finding.unit = unit;
+        if (rawFinding.observedUnit !== undefined) {
+          const observedUnit = parseText(rawFinding.observedUnit);
+          if (observedUnit.length > 40) addError(errors, `markerFindings.${key}.observedUnit`, "observedUnit must be 40 characters or fewer.");
+          else if (observedUnit) finding.observedUnit = observedUnit;
+        }
+        if (sourceSnippet.length > 300) addError(errors, `markerFindings.${key}.sourceSnippet`, "sourceSnippet must be 300 characters or fewer.");
+        else finding.sourceSnippet = sourceSnippet;
+        if (!allowedConfidence.has(confidence)) addError(errors, `markerFindings.${key}.confidence`, "confidence must be high, medium, or low.");
+        else finding.confidence = confidence;
+        if (!allowedPlausibility.has(plausibility)) addError(errors, `markerFindings.${key}.plausibility`, "plausibility is invalid.");
+        else finding.plausibility = plausibility;
+        if (reviewRequired === null) addError(errors, `markerFindings.${key}.reviewRequired`, "reviewRequired must be true or false.");
+        else finding.reviewRequired = reviewRequired;
+        if (reason.length > 240) addError(errors, `markerFindings.${key}.reason`, "reason must be 240 characters or fewer.");
+        else finding.reason = reason;
+
+        data.markerFindings[key] = finding;
+      }
+    }
+  }
+
   if (raw.notes !== undefined) {
     const notes = parseText(raw.notes);
     if (notes.length > 500) addError(errors, "notes", "notes must be 500 characters or fewer.");

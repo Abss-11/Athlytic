@@ -37,9 +37,24 @@ export type BiomarkerKey =
   | "cortisol"
   | "testosterone";
 
+export type BiomarkerConfidence = "high" | "medium" | "low";
+export type BiomarkerPlausibility = "within_range" | "outside_range" | "unknown";
+
+export type BiomarkerFinding = {
+  value: string;
+  unit: string;
+  observedUnit?: string;
+  sourceSnippet: string;
+  confidence: BiomarkerConfidence;
+  plausibility: BiomarkerPlausibility;
+  reviewRequired: boolean;
+  reason: string;
+};
+
 export type ParsedBiomarkers = {
   values: Record<BiomarkerKey, string>;
   units: Record<BiomarkerKey, string>;
+  markerFindings: Partial<Record<BiomarkerKey, BiomarkerFinding>>;
   metadata: {
     patientName: string;
     labName: string;
@@ -53,7 +68,117 @@ export type ParsedBiomarkers = {
   detected: number;
 };
 
-const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/L|fL|pg|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|x10\\^3\\/uL|10\\^9\\/L|10\\^12\\/L|mcg\\/dL|µg\\/dL";
+const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/dl|g\\/L|fL|pg|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|10\\^3\\/L|x10\\^3\\/uL|10\\^9\\/L|10\\^12\\/L|mcg\\/dL|µg\\/dL";
+
+const CANONICAL_UNITS: Record<BiomarkerKey, string> = {
+  hemoglobin: "g/dL",
+  hematocrit: "%",
+  rbc: "10^12/L",
+  mcv: "fL",
+  mch: "pg",
+  mchc: "g/dL",
+  mpv: "fL",
+  rdw: "%",
+  wbc: "10^3/uL",
+  platelets: "10^3/uL",
+  neutrophils: "%",
+  lymphocytes: "%",
+  monocytes: "%",
+  eosinophils: "%",
+  basophils: "%",
+  absoluteNeutrophilCount: "10^9/L",
+  absoluteLymphocyteCount: "10^9/L",
+  absoluteMonocyteCount: "10^9/L",
+  absoluteEosinophilCount: "10^9/L",
+  absoluteBasophilCount: "10^9/L",
+  serumIron: "mcg/dL",
+  tibc: "mcg/dL",
+  transferrinSaturation: "%",
+  ferritin: "ng/mL",
+  vitaminD: "ng/mL",
+  vitaminB12: "pg/mL",
+  folate: "ng/mL",
+  tsh: "mIU/L",
+  freeT4: "ng/dL",
+  glucose: "mg/dL",
+  hba1c: "%",
+  creatinine: "mg/dL",
+  egfr: "mL/min/1.73m2",
+  ast: "U/L",
+  alt: "U/L",
+  cortisol: "mcg/dL",
+  testosterone: "ng/dL",
+};
+
+const PLAUSIBILITY_RANGES: Record<BiomarkerKey, [number, number]> = {
+  hemoglobin: [0, 30],
+  hematocrit: [0, 100],
+  rbc: [0, 20],
+  mcv: [20, 200],
+  mch: [0, 100],
+  mchc: [0, 100],
+  mpv: [0, 50],
+  rdw: [0, 100],
+  wbc: [0, 500],
+  platelets: [0, 2000],
+  neutrophils: [0, 100],
+  lymphocytes: [0, 100],
+  monocytes: [0, 100],
+  eosinophils: [0, 100],
+  basophils: [0, 100],
+  absoluteNeutrophilCount: [0, 500],
+  absoluteLymphocyteCount: [0, 500],
+  absoluteMonocyteCount: [0, 500],
+  absoluteEosinophilCount: [0, 500],
+  absoluteBasophilCount: [0, 500],
+  serumIron: [0, 1000],
+  tibc: [0, 3000],
+  transferrinSaturation: [0, 100],
+  ferritin: [0, 10000],
+  vitaminD: [0, 10000],
+  vitaminB12: [0, 10000],
+  folate: [0, 10000],
+  tsh: [0, 100],
+  freeT4: [0, 100],
+  glucose: [0, 2000],
+  hba1c: [0, 30],
+  creatinine: [0, 30],
+  egfr: [0, 500],
+  ast: [0, 10000],
+  alt: [0, 10000],
+  cortisol: [0, 1000],
+  testosterone: [0, 10000],
+};
+
+function normalizeUnit(unit: string): string {
+  const normalized = unit.trim().replace(/\\s+/g, "").toLowerCase();
+  const aliases: Record<string, string> = {
+    "g/dl": "g/dL",
+    "g/l": "g/L",
+    "fl": "fL",
+    "pg": "pg",
+    "%": "%",
+    "miu/l": "mIU/L",
+    "uiu/ml": "uIU/mL",
+    "mmol/l": "mmol/L",
+    "umol/l": "umol/L",
+    "u/l": "U/L",
+    "iu/l": "IU/L",
+    "pg/ml": "pg/mL",
+    "ng/ml": "ng/mL",
+    "ng/dl": "ng/dL",
+    "mg/dl": "mg/dL",
+    "ml/min/1.73m2": "mL/min/1.73m2",
+    "10^3/ul": "10^3/uL",
+    "x10^3/ul": "10^3/uL",
+    "10^3/l": "10^3/L",
+    "10^9/l": "10^9/L",
+    "10^12/l": "10^12/L",
+    "mcg/dl": "mcg/dL",
+    "µg/dl": "µg/dL",
+  };
+  return aliases[normalized] ?? unit.trim();
+}
 
 const makeMetricPattern = (label: string) =>
   new RegExp("\\b(?:"
@@ -109,49 +234,62 @@ const metricPatterns: Record<BiomarkerKey, RegExp> = {
   testosterone: makeMetricPattern("testosterone"),
 };
 
-function repairImageOcrNumber(rawValue: string, context: string, key: BiomarkerKey): string {
-  if (!/^\d+$/.test(rawValue)) return rawValue;
-
-  const referenceRange = context.match(/\b(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\b/);
-  if (!referenceRange) return rawValue;
-
-  const maximum = Number(referenceRange[2]);
-  let value = Number(rawValue);
-  let divisor = 1;
-  while (value > maximum && divisor < 1000) {
-    value /= 10;
-    divisor *= 10;
-  }
-
-  if (divisor > 1) return String(Number(value.toFixed(3)));
-
-  // Tesseract can drop the decimal in compact rows whose reference range is
-  // also partially misread. Only repair metrics where this is unambiguous.
-  const likelyDecimalMetric = new Set<BiomarkerKey>(["mcv", "mch", "mchc", "mpv", "rdw"]);
-  if (likelyDecimalMetric.has(key) && Number(rawValue) >= 100) {
-    return String(Number((Number(rawValue) / 10).toFixed(3)));
-  }
-  if ((key === "eosinophils" || key === "basophils") && Number(rawValue) > 0 && Number(rawValue) <= 20) {
-    return String(Number((Number(rawValue) / 10).toFixed(1)));
-  }
-
-  return rawValue;
-}
-
-function extractMetrics(text: string, imageOcr = false): { values: Record<BiomarkerKey, string>; units: Record<BiomarkerKey, string> } {
+function extractMetrics(text: string, imageOcr = false): {
+  values: Record<BiomarkerKey, string>;
+  units: Record<BiomarkerKey, string>;
+  markerFindings: Partial<Record<BiomarkerKey, BiomarkerFinding>>;
+} {
   const normalizedText = text.replace(/\u00a0/g, " ").replace(/\r/g, " ");
   const values = {} as Record<BiomarkerKey, string>;
   const units = {} as Record<BiomarkerKey, string>;
+  const markerFindings: Partial<Record<BiomarkerKey, BiomarkerFinding>> = {};
 
   Object.entries(metricPatterns).forEach(([key, pattern]) => {
     const match = normalizedText.match(pattern);
+    const biomarkerKey = key as BiomarkerKey;
     const rawValue = match?.[1]?.replace(",", ".") ?? "";
-    const context = match?.index === undefined ? "" : normalizedText.slice(match.index, match.index + 220);
-    values[key as BiomarkerKey] = imageOcr ? repairImageOcrNumber(rawValue, context, key as BiomarkerKey) : rawValue;
-    units[key as BiomarkerKey] = match?.[2] ?? "";
+    const observedUnit = match?.[2] ? normalizeUnit(match[2]) : "";
+    const canonicalUnit = CANONICAL_UNITS[biomarkerKey];
+    values[biomarkerKey] = rawValue;
+    units[biomarkerKey] = canonicalUnit;
+
+    if (!rawValue || match?.index === undefined) return;
+
+    const sourceSnippet = normalizedText
+      .slice(Math.max(0, match.index - 30), match.index + Math.min(220, match[0].length + 160))
+      .replace(/\s+/g, " ")
+      .trim();
+    const numericValue = Number(rawValue);
+    const range = PLAUSIBILITY_RANGES[biomarkerKey];
+    const plausibility: BiomarkerPlausibility = Number.isFinite(numericValue) && range
+      ? numericValue >= range[0] && numericValue <= range[1] ? "within_range" : "outside_range"
+      : "unknown";
+    const unitMismatch = Boolean(observedUnit && observedUnit !== canonicalUnit);
+    const confidence: BiomarkerConfidence = plausibility === "outside_range" || unitMismatch
+      ? "low"
+      : imageOcr || !observedUnit
+        ? "medium"
+        : "high";
+    const reasons: string[] = [];
+    if (imageOcr) reasons.push("Image OCR requires manual review.");
+    if (!observedUnit) reasons.push("No report unit was detected.");
+    if (unitMismatch) reasons.push(`Report unit ${observedUnit} differs from canonical ${canonicalUnit}; value was not converted.`);
+    if (plausibility === "outside_range") reasons.push("Value is outside the parser plausibility range; no repair was applied.");
+    if (reasons.length === 0) reasons.push("Value and unit matched the report text and parser sanity range.");
+
+    markerFindings[biomarkerKey] = {
+      value: rawValue,
+      unit: canonicalUnit,
+      ...(observedUnit ? { observedUnit } : {}),
+      sourceSnippet,
+      confidence,
+      plausibility,
+      reviewRequired: confidence !== "high",
+      reason: reasons.join(" "),
+    };
   });
 
-  return { values, units };
+  return { values, units, markerFindings };
 }
 
 function findLabeledValue(text: string, labels: string): string {
@@ -286,6 +424,18 @@ async function extractImageText(file: File): Promise<string> {
   }
 }
 
+export function parseBiomarkerText(text: string, source: string, imageOcr = false): ParsedBiomarkers {
+  const { values, units, markerFindings } = extractMetrics(text, imageOcr);
+  return {
+    values,
+    units,
+    markerFindings,
+    metadata: extractMetadata(text),
+    source,
+    detected: Object.values(values).filter(Boolean).length,
+  };
+}
+
 export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers> {
   if (file.size > 15 * 1024 * 1024) {
     throw new Error("Please choose a report smaller than 15 MB.");
@@ -310,12 +460,5 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
     throw new Error("Upload a PDF, image, TXT, CSV, or JSON lab report.");
   }
 
-  const { values, units } = extractMetrics(text, imageOcr);
-  return {
-    values,
-    units,
-    metadata: extractMetadata(text),
-    source,
-    detected: Object.values(values).filter(Boolean).length,
-  };
+  return parseBiomarkerText(text, source, imageOcr);
 }

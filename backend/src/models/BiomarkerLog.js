@@ -52,6 +52,7 @@ const biomarkerLogSchema = new mongoose.Schema(
     source: { type: String },
     sampleType: { type: String },
     units: { type: Object, default: {} },
+    markerFindings: { type: Object, default: {} },
     referenceRangeNotes: { type: String },
     notes: { type: String },
   },

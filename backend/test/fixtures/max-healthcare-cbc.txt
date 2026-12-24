@@ -1,0 +1,25 @@
+Laboratory Investigation Report
+Patient Name : Mr. Trilokinath Chaturvedi
+Centre : 5655 - Max - Starlit Medical Centre Private Limited
+Collection Date/Time : 18/Dec/2026 11:53AM
+CBC (Complete Blood Count), EDTA
+Haemoglobin 9.7 g/dL 13.0 - 17.0
+Packed Cell, Volume 30.4 % 40 - 50
+Total Leucocyte Count (TLC) 9.50 10^3/L 4.0 - 10.0
+RBC Count 3.31 10^12/L 4.5 - 5.5
+MCV 91.8 fL 83 - 101
+MCH 29.3 pg 27 - 32
+MCHC 31.9 g/dL 31.5 - 34.5
+Platelet Count 164 10^9/L 150 - 410
+MPV 13.4 fL 7.8 - 11.2
+RDW 15.4 % 11.5 - 14.5
+Neutrophils 82.5 %
+Lymphocytes 13.6 %
+Monocytes 2.0 %
+Eosinophils 1.2 %
+Basophils 0.7 %
+Absolute Neutrophil Count 7.84 10^9/L
+Absolute Lymphocyte Count 1.3 10^9/L
+Absolute Monocyte Count 0.19 10^9/L
+Absolute Eosinophil Count 0.11 10^9/L
+Absolute Basophil Count 0.070 10^9/L
