@@ -21,7 +21,7 @@ export const plans: Plan[] = [
   {
     id: "free",
     name: "Free",
-    price: "Rs 0",
+    price: "₹0",
     cadence: "forever",
     tagline: "Start tracking",
     description: "Core logging for athletes building a consistent training habit.",
@@ -31,7 +31,7 @@ export const plans: Plan[] = [
   {
     id: "pro_monthly",
     name: "Pro",
-    price: "Rs 299",
+    price: "₹299",
     cadence: "per month",
     tagline: "Most flexible",
     description: "Advanced performance intelligence for serious athletes.",
@@ -49,9 +49,9 @@ export const plans: Plan[] = [
   {
     id: "pro_yearly",
     name: "Pro Yearly",
-    price: "Rs 2,799",
+    price: "₹2,799",
     cadence: "per year",
-    tagline: "Save Rs 789",
+    tagline: "Save ₹789",
     description: "Best value for athletes committing to a full training year.",
     badge: "Best value",
     features: [
@@ -65,7 +65,7 @@ export const plans: Plan[] = [
   {
     id: "student",
     name: "Student Pro",
-    price: "Rs 199",
+    price: "₹199",
     cadence: "per month",
     tagline: "Student pricing",
     description: "Full Pro access at a student-friendly monthly price.",

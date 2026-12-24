@@ -125,6 +125,10 @@ export default function ProfilePage() {
   }, [pushToast, replaceUser]);
 
   const targetCards = useMemo(() => {
+    if (!macroPlan?.hasEnoughProfileData) {
+      return [];
+    }
+
     const targets = macroPlan?.dailyTargets;
     if (!targets) {
       return [];
@@ -138,7 +142,7 @@ export default function ProfilePage() {
       { label: "Water", value: `${targets.waterLiters} L` },
       { label: "Sleep", value: `${targets.sleepHours} h` },
     ];
-  }, [macroPlan?.dailyTargets]);
+  }, [macroPlan?.dailyTargets, macroPlan?.hasEnoughProfileData]);
 
   async function handleSave() {
     if (!form.name.trim()) {

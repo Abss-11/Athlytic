@@ -13,11 +13,34 @@ function filterByAthlete(records, athleteId) {
   return records.filter((record) => record.athleteId === athleteId);
 }
 
+function isActiveGoal(goal, now = new Date()) {
+  const currentValue = Number(goal.currentValue ?? 0);
+  const targetValue = Number(goal.targetValue);
+  if (!Number.isFinite(targetValue) || currentValue >= targetValue) {
+    return false;
+  }
+
+  if (!goal.deadline) {
+    return true;
+  }
+
+  const deadline = new Date(goal.deadline);
+  if (Number.isNaN(deadline.getTime())) {
+    return false;
+  }
+
+  deadline.setHours(23, 59, 59, 999);
+  return deadline >= now;
+}
+
 router.get("/", async (req, res) => {
   const goalRecords = await listRecords({ model: Goal, fallback: goals });
   const achievementRecords = await listRecords({ model: Achievement, fallback: achievements });
   res.json({
-    goals: filterByAthlete(goalRecords, req.user.sub),
+    goals: filterByAthlete(goalRecords, req.user.sub).map((goal) => ({
+      ...goal,
+      isActive: isActiveGoal(goal),
+    })),
     achievements: filterByAthlete(achievementRecords, req.user.sub),
   });
 });

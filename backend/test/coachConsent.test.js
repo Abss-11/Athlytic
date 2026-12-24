@@ -160,3 +160,74 @@ test("fresh athlete receives consistent not-enough-data state", async () => {
   assert.equal(notifications.body[0].id, "not_enough_data");
   assert.doesNotMatch(JSON.stringify(notifications.body), /All Good|Prioritize recovery/);
 });
+
+test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {
+  const unique = Date.now();
+  const athlete = await register("Data Integrity Athlete", `data-${unique}@example.com`, "athlete");
+  const client = asUser(athlete.token);
+
+  const profile = await client.get("/api/profile/me");
+  assert.equal(profile.status, 200);
+  assert.equal(profile.body.macroPlan.hasEnoughProfileData, false);
+
+  const savedProfile = await client.put("/api/profile/me").send({
+    name: "Data Integrity Athlete",
+    profile: { sport: "Cycling", age: 29, weight: 74, height: 178 },
+  });
+  assert.equal(savedProfile.status, 200);
+  assert.equal(savedProfile.body.user.profile.sport, "Cycling");
+  assert.equal(savedProfile.body.macroPlan.hasEnoughProfileData, true);
+  assert.ok(savedProfile.body.macroPlan.bmi);
+
+  const junkMeal = await client.post("/api/nutrition").send({
+    mealName: "asdf",
+    calories: 500,
+    protein: 30,
+    carbs: 40,
+    fats: 15,
+  });
+  assert.equal(junkMeal.status, 400);
+
+  const meal = await client.post("/api/nutrition").send({
+    mealName: "Post-run bowl",
+    calories: 1000,
+    protein: 10,
+    carbs: 10,
+    fats: 10,
+  });
+  assert.equal(meal.status, 201);
+  assert.equal(meal.body.warnings.length, 1);
+
+  const nutritionSummary = await client.get("/api/nutrition/summary");
+  assert.equal(nutritionSummary.status, 200);
+  assert.equal(nutritionSummary.body.today.calories, 1000);
+
+  const dashboard = await client.get("/api/dashboard/athlete");
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.body.dailyStats.calories.today, nutritionSummary.body.today.calories);
+
+  const activeGoal = await client.post("/api/goals").send({
+    title: "Build strength",
+    category: "strength",
+    targetValue: 100,
+    currentValue: 25,
+    unit: "kg",
+  });
+  assert.equal(activeGoal.status, 201);
+
+  const completedGoal = await client.post("/api/goals").send({
+    title: "Completed block",
+    category: "strength",
+    targetValue: 100,
+    currentValue: 100,
+    unit: "kg",
+  });
+  assert.equal(completedGoal.status, 201);
+
+  const goalList = await client.get("/api/goals");
+  assert.equal(goalList.status, 200);
+  const active = goalList.body.goals.find((goal) => goal.id === activeGoal.body.id);
+  const completed = goalList.body.goals.find((goal) => goal.id === completedGoal.body.id);
+  assert.equal(active.isActive, true);
+  assert.equal(completed.isActive, false);
+});

@@ -91,8 +91,46 @@ function parseNumberField({
   target[key] = parsed;
 }
 
+function isJunkMealName(value) {
+  const normalized = parseText(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const compact = normalized.replace(/\s/g, "");
+
+  if (normalized.length < 2 || !/[a-z]{2}/.test(normalized)) {
+    return true;
+  }
+
+  if (/^(test|testing|asdf|qwerty|foo|bar|n ?a|none|null|undefined)( \d+)?$/.test(normalized)) {
+    return true;
+  }
+
+  return /^(.)\1+$/.test(compact);
+}
+
+function getNutritionWarnings(data) {
+  if (
+    data.calories === undefined ||
+    data.protein === undefined ||
+    data.carbs === undefined ||
+    data.fats === undefined
+  ) {
+    return [];
+  }
+
+  const macroCalories = data.protein * 4 + data.carbs * 4 + data.fats * 9;
+  const tolerance = Math.max(80, data.calories * 0.2);
+
+  if (Math.abs(data.calories - macroCalories) <= tolerance) {
+    return [];
+  }
+
+  return [
+    `Calories (${data.calories}) do not closely match the entered macros (about ${Math.round(macroCalories)} kcal). Review the values before relying on this meal in totals.`,
+  ];
+}
+
 function validateNutritionInput(raw = {}, { partial = false } = {}) {
   const errors = [];
+  const warnings = [];
   const data = {};
   const mealName = parseText(raw.mealName);
   const hasMealName = raw.mealName !== undefined;
@@ -102,6 +140,8 @@ function validateNutritionInput(raw = {}, { partial = false } = {}) {
       addError(errors, "mealName", "mealName is required.");
     } else if (mealName.length > 120) {
       addError(errors, "mealName", "mealName must be 120 characters or fewer.");
+    } else if (isJunkMealName(mealName)) {
+      addError(errors, "mealName", "Enter a descriptive meal name, not a test or placeholder value.");
     } else {
       data.mealName = mealName;
     }
@@ -171,9 +211,14 @@ function validateNutritionInput(raw = {}, { partial = false } = {}) {
     }
   }
 
+  if (errors.length === 0) {
+    warnings.push(...getNutritionWarnings(data));
+  }
+
   return {
     isValid: errors.length === 0,
     errors,
+    warnings,
     data,
   };
 }

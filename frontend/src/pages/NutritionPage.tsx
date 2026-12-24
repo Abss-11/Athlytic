@@ -18,6 +18,7 @@ type NutritionEntry = {
   carbs: number;
   fats: number;
   waterLiters: number;
+  loggedAt?: string;
 };
 
 type NutritionFormState = {
@@ -51,6 +52,19 @@ function parseNumber(value: string) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function isSameLocalDay(value: string | undefined, reference = new Date()) {
+  if (!value) {
+    return true;
+  }
+
+  const date = new Date(value);
+  return (
+    date.getFullYear() === reference.getFullYear() &&
+    date.getMonth() === reference.getMonth() &&
+    date.getDate() === reference.getDate()
+  );
+}
+
 export default function NutritionPage() {
   const { pushToast } = useToast();
   const [form, setForm] = useState<NutritionFormState>(initialForm);
@@ -61,6 +75,7 @@ export default function NutritionPage() {
     { label: "Water", consumed: 0, target: 3.5, yesterday: 0, unit: "L" },
   ]);
   const [nutritionLogs, setNutritionLogs] = useState<NutritionEntry[]>([]);
+  const [todayCalories, setTodayCalories] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletedEntry, setDeletedEntry] = useState<NutritionEntry | null>(null);
   const [aiAdvice, setAiAdvice] = useState<string[]>([]);
@@ -75,6 +90,7 @@ export default function NutritionPage() {
 
     setAiAdvice(summary.recommendations?.aiAdvice || []);
     setDietSuggestions(summary.recommendations?.dietSuggestions || []);
+    setTodayCalories(summary.today.calories ?? 0);
     setEntries([
       {
         label: "Protein",
@@ -106,7 +122,7 @@ export default function NutritionPage() {
       },
     ]);
     setNutritionLogs(
-      logs.map((entry: NutritionEntry) => ({
+      logs.filter((entry: NutritionEntry) => isSameLocalDay(entry.loggedAt)).map((entry: NutritionEntry) => ({
         id: entry.id,
         mealName: entry.mealName,
         calories: entry.calories ?? 0,
@@ -114,6 +130,7 @@ export default function NutritionPage() {
         carbs: entry.carbs ?? 0,
         fats: entry.fats ?? 0,
         waterLiters: entry.waterLiters ?? 0,
+        loggedAt: entry.loggedAt,
       }))
     );
   }, []);
@@ -149,12 +166,18 @@ export default function NutritionPage() {
         waterLiters: 0,
       };
 
+      let response;
       if (editingId) {
-        await nutritionApi.update(editingId, payload);
+        response = await nutritionApi.update(editingId, payload);
         pushToast("Nutrition entry updated.", "success");
       } else {
-        await nutritionApi.create(payload);
+        response = await nutritionApi.create(payload);
         pushToast("Nutrition entry saved.", "success");
+      }
+
+      const warnings = Array.isArray(response.data?.warnings) ? response.data.warnings : [];
+      if (warnings.length > 0) {
+        pushToast(warnings.join(" "), "info");
       }
 
       await loadNutritionData();
@@ -229,7 +252,7 @@ export default function NutritionPage() {
         eyebrow="Nutrition overview"
         title="Fuel the work ahead."
         description="Today's intake and macro balance in one view. Log a meal to turn the empty signal into a useful trend."
-        value={`${nutritionLogs.reduce((total, entry) => total + entry.calories, 0)} kcal`}
+        value={`${todayCalories} kcal`}
         valueLabel="consumed today"
         metrics={[
           { label: "Protein", value: `${entries.find((entry) => entry.label === "Protein")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Protein")?.target ?? 0}g` },

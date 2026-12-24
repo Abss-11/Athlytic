@@ -227,7 +227,7 @@ export default function RunningPage() {
     <div className="app-page">
       <PageHeader
         eyebrow="Running tracker"
-        title="Track pace, distance, duration, VO2 Max, and personal records over time."
+        title="Track pace, distance, duration, VO2 max, and personal records over time."
         description="Use weekly running progress graphs to spot consistency gains, efficiency improvements, and race-readiness trends."
         badge={editingId ? "Editing run" : "Edit + delete enabled"}
       />
@@ -322,7 +322,7 @@ export default function RunningPage() {
               </div>
             </div>
             <Input
-              placeholder="VO2 Max"
+              placeholder="VO2 max"
               value={form.vo2Max}
               onChange={(event) => setForm((current) => ({ ...current, vo2Max: event.target.value }))}
             />
@@ -355,7 +355,7 @@ export default function RunningPage() {
                       <p className="text-sm text-app-text-soft">{session.durationMinutes} min session</p>
                       <h4 className="mt-1 text-xl font-semibold text-app-text">{session.distanceKm} km</h4>
                       <p className="mt-1 text-xs text-app-text-soft">
-                        Pace {session.pace} · Speed {calculateSpeed(session.distanceKm, session.durationMinutes)} km/h · VO2 Max {session.vo2Max}
+                        Pace {session.pace} · Speed {calculateSpeed(session.distanceKm, session.durationMinutes)} km/h · VO2 max {session.vo2Max}
                       </p>
                     </div>
                     <div className="flex gap-2">

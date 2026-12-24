@@ -18,7 +18,7 @@ export default function GoalsPage() {
     deadline: "",
   });
   const [items, setItems] = useState<
-    { id: string; title: string; current: string; target: string; progress: number }[]
+    { id: string; title: string; current: string; target: string; progress: number; isActive: boolean }[]
   >([]);
 
   useEffect(() => {
@@ -26,12 +26,13 @@ export default function GoalsPage() {
       try {
         const response = await goalApi.list();
         setItems(
-          response.data.goals.map((goal: { id: string; title: string; currentValue: number; targetValue: number; unit: string }) => ({
+          response.data.goals.map((goal: { id: string; title: string; currentValue: number; targetValue: number; unit: string; isActive?: boolean }) => ({
             id: goal.id,
             title: goal.title,
             current: `${goal.currentValue}${goal.unit}`,
             target: `${goal.targetValue}${goal.unit}`,
-            progress: Math.round((goal.currentValue / goal.targetValue) * 100),
+            progress: Math.min(100, Math.round((goal.currentValue / goal.targetValue) * 100)),
+            isActive: goal.isActive ?? goal.currentValue < goal.targetValue,
           }))
         );
       } catch (error) {
@@ -51,7 +52,6 @@ export default function GoalsPage() {
     }
 
     const payload = {
-      athleteId: "ath-1",
       title: form.title,
       category: "strength",
       targetValue: Number(form.targetValue),
@@ -68,6 +68,7 @@ export default function GoalsPage() {
         current: `0${response.data.unit}`,
         target: `${response.data.targetValue}${response.data.unit}`,
         progress: 0,
+        isActive: true,
       },
       ...current,
     ]);
@@ -75,25 +76,27 @@ export default function GoalsPage() {
     pushToast("Goal created successfully.", "success");
   }
 
+  const activeItems = items.filter((item) => item.isActive);
+
   return (
     <div className="app-page">
       <PageHeader
         eyebrow="Goal tracking"
         title="Build measurable targets around nutrition, strength, body composition, and training volume."
         description="Set goals for protein, calories, gym frequency, running distance, body weight, and strength targets with visual progress indicators."
-        badge="6 active goals"
+        badge={`${activeItems.length} active goals`}
       />
 
       <PageSummaryCard
         eyebrow="Goals overview"
         title="Give the next block a direction."
         description="Your goals turn daily logs into a measurable plan. Create a target with a deadline, then let the scoreboard show the distance left."
-        value={`${items.length}`}
+        value={`${activeItems.length}`}
         valueLabel="active goals"
         tone="plum"
         metrics={[
-          { label: "Average progress", value: items.length > 0 ? `${Math.round(items.reduce((sum, item) => sum + item.progress, 0) / items.length)}%` : "0%", detail: items.length > 0 ? "Across active goals" : "No targets yet" },
-          { label: "Closest target", value: items.length > 0 ? `${Math.max(...items.map((item) => item.progress))}%` : "0%", detail: items.length > 0 ? "Most advanced goal" : "Create a goal to begin" },
+          { label: "Average progress", value: activeItems.length > 0 ? `${Math.round(activeItems.reduce((sum, item) => sum + item.progress, 0) / activeItems.length)}%` : "0%", detail: activeItems.length > 0 ? "Across active goals" : "No active targets" },
+          { label: "Closest target", value: activeItems.length > 0 ? `${Math.max(...activeItems.map((item) => item.progress))}%` : "0%", detail: activeItems.length > 0 ? "Most advanced active goal" : "Create a goal to begin" },
           { label: "Completed", value: `${items.filter((item) => item.progress >= 100).length}`, detail: "Goals at 100%" },
           { label: "Builder", value: "Ready", detail: "Add a measurable target" },
         ]}
@@ -123,12 +126,12 @@ export default function GoalsPage() {
           <p className="field-label">Scoreboard</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Active goals</h3>
           <div className="mt-5 grid gap-5">
-            {items.length === 0 ? (
+            {activeItems.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
-                No goals created yet. Add your first target to begin tracking progress.
+                {items.length === 0 ? "No goals created yet. Add your first target to begin tracking progress." : "No active goals remain. Completed or expired goals stay out of this count."}
               </div>
             ) : (
-              items.map((goal) => (
+              activeItems.map((goal) => (
                 <div key={goal.id} className="surface-tile">
                   <div className="mb-2 flex items-center justify-between">
                     <div>

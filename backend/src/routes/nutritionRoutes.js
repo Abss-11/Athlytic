@@ -93,7 +93,7 @@ router.post("/", async (req, res) => {
     }),
   });
 
-  return res.status(201).json(entry);
+  return res.status(201).json({ ...entry, warnings: validation.warnings });
 });
 
 router.put("/:id", async (req, res) => {
@@ -103,7 +103,7 @@ router.put("/:id", async (req, res) => {
     return res.status(404).json({ message: "Nutrition entry not found." });
   }
 
-  const validation = validateNutritionInput(req.body, { partial: true });
+  const validation = validateNutritionInput({ ...entry, ...req.body }, { partial: false });
   if (!validation.isValid) {
     return res.status(400).json({
       message: "Nutrition input validation failed.",
@@ -122,7 +122,7 @@ router.put("/:id", async (req, res) => {
     payload: validation.data,
   });
 
-  return res.json(updated);
+  return res.json({ ...updated, warnings: validation.warnings });
 });
 
 router.delete("/:id", async (req, res) => {

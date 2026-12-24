@@ -93,6 +93,9 @@ export default function AthleteDashboardPage() {
     return Math.max(0, Math.round((target - current + Number.EPSILON) * 10) / 10);
   }
 
+  const localHour = new Date().getHours();
+  const greeting = localHour < 12 ? "Good morning" : localHour < 18 ? "Good afternoon" : "Good evening";
+
   const loadSleepLogs = useCallback(async () => {
     const response = await sleepApi.list();
     const rows = Array.isArray(response.data) ? response.data : [];
@@ -332,7 +335,7 @@ export default function AthleteDashboardPage() {
   return (
     <div className="app-page">
       <PageHeader
-        eyebrow={`Your Athlytic overview, ${user?.name?.split(" ")[0] ?? "athlete"}`}
+        eyebrow={`${greeting}, ${user?.name?.split(" ")[0] ?? "athlete"}`}
         title="Your health, training, and next move in one place."
         description="One calm read on how you are doing today, what to do next, and whether your performance is moving forward."
         badge={readinessScore === null ? "Readiness: Not enough data" : `Readiness ${readinessScore}/100`}

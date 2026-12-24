@@ -21,7 +21,7 @@ const providers: Provider[] = [
     id: "apple_health",
     name: "Apple Health",
     description: "Sync your steps, running distance, active energy, and sleep analysis seamlessly.",
-    metrics: ["Running", "Sleep", "Heart Rate", "V02 Max"],
+    metrics: ["Running", "Sleep", "Heart Rate", "VO2 max"],
     colorFrom: "from-rose-500",
     colorTo: "to-orange-500",
   },
