@@ -72,8 +72,8 @@ export default function CommunityPage() {
       <PageHeader
         eyebrow="Athlete community"
         title="Celebrate progress, follow athletes, and share the work behind your best performances."
-        description="Profiles, achievements, weekly challenges, badges, and community updates keep motivation high across the platform."
-        badge="Weekly challenge live"
+        description="Share progress updates with the community feed. Challenges, badges, and leaderboards are not live until there are participating users."
+        badge="Challenges unavailable"
       />
 
       <PageSummaryCard
@@ -86,7 +86,7 @@ export default function CommunityPage() {
           { label: "Engagement", value: `${posts.reduce((total, post) => total + post.likes, 0)}`, detail: "Total likes in the feed" },
           { label: "Feed", value: posts.length > 0 ? "Active" : "Quiet", detail: posts.length > 0 ? "Updates are visible" : "No community posts yet" },
           { label: "Your next move", value: "Post", detail: "Share a win or lesson" },
-          { label: "Signal", value: posts.length > 0 ? "Connected" : "Start", detail: "Build the community rhythm" },
+          { label: "Challenges", value: "Unavailable", detail: "No challenge system is live yet" },
         ]}
         action="Focus composer"
         onAction={() => postInputRef.current?.focus()}
@@ -106,7 +106,7 @@ export default function CommunityPage() {
           <div className="mt-5 grid gap-4">
             {posts.length === 0 ? (
               <div className="rounded-3xl bg-app-surface-strong p-5 text-sm text-app-text-soft">
-                No community posts yet. Share your first update to start the feed.
+                No community posts yet. Share your first update to start the feed. Challenges will remain unavailable until the community has participating users.
               </div>
             ) : (
               posts.map((post) => (

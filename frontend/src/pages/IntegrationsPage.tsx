@@ -1,10 +1,5 @@
-import { useState } from "react";
-import axios from "axios";
-import { integrationApi } from "../api/api";
-import { useToast } from "../context/ToastContext";
 import PageHeader from "../components/layout/PageHeader";
 import Card from "../components/ui/Card";
-import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 
 type Provider = {
@@ -52,46 +47,26 @@ const providers: Provider[] = [
 ];
 
 export default function IntegrationsPage() {
-  const { pushToast } = useToast();
-  const [syncingProviderId, setSyncingProviderId] = useState<string | null>(null);
-  const [syncedProviderIds, setSyncedProviderIds] = useState<string[]>([]);
-
-  const handleSync = async (provider: Provider) => {
-    setSyncingProviderId(provider.id);
-    try {
-      await integrationApi.syncProvider(provider.id);
-      setSyncedProviderIds((current) => (current.includes(provider.id) ? current : [...current, provider.id]));
-      pushToast(`${provider.name} sync complete. Imported records now appear in your dashboard.`, "success");
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        pushToast(error.response?.data?.message || `Failed to sync with ${provider.name}`, "error");
-      } else {
-        pushToast(`An unexpected error occurred while syncing with ${provider.name}`, "error");
-      }
-    } finally {
-      setSyncingProviderId(null);
-    }
-  };
-
   return (
     <div>
       <PageHeader
         eyebrow="Integrations & Devices"
-        title="Connect your wearables to Athlytic."
-        description="Sync your activity, sleep, and recovery data from your favorite health ecosystems to automatically populate your dashboard and AI targets."
+        title="Wearable connections are coming soon."
+        description="Apple Health, Garmin, WHOOP, and Oura are planned integrations. No provider authorization or live data import is connected in this release."
+        badge="Coming soon"
       />
 
       <PageSummaryCard
         eyebrow="Integrations overview"
         title="Bring the whole signal together."
-        description="Connect the sources that already know your movement, sleep, and recovery so the dashboard can explain the pattern instead of isolated numbers."
-        value={`${syncedProviderIds.length}/${providers.length}`}
-        valueLabel="providers synced"
+        description="We will enable each provider only after its authorization and data mapping flow is ready."
+        value="0"
+        valueLabel="live integrations"
         metrics={[
-          { label: "Running", value: syncedProviderIds.length > 0 ? "Available" : "Waiting", detail: "Distance and pace signals" },
-          { label: "Workouts", value: syncedProviderIds.length > 0 ? "Available" : "Waiting", detail: "Training load signals" },
-          { label: "Sleep", value: syncedProviderIds.length > 0 ? "Available" : "Waiting", detail: "Recovery context" },
-          { label: "Next action", value: syncingProviderId ? "Syncing" : "Connect", detail: "Start with your richest source" },
+          { label: "Running", value: "Coming soon", detail: "No provider import yet" },
+          { label: "Workouts", value: "Coming soon", detail: "No provider import yet" },
+          { label: "Sleep", value: "Coming soon", detail: "No provider import yet" },
+          { label: "Next action", value: "Manual log", detail: "Use Workouts, Running, or Sleep" },
         ]}
       />
 
@@ -120,22 +95,9 @@ export default function IntegrationsPage() {
               </div>
               
               <div className="mt-8">
-                <Button 
-                  className="w-full" 
-                  variant={syncingProviderId === provider.id ? "secondary" : "primary"}
-                  onClick={() => handleSync(provider)}
-                  disabled={syncingProviderId !== null}
-                >
-                  {syncingProviderId === provider.id ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                      </svg>
-                      Establishing Connection...
-                    </span>
-                  ) : syncedProviderIds.includes(provider.id) ? "Sync again" : "Connect & sync"}
-                </Button>
+                <span className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-app-surface-strong px-5 py-3 text-sm font-semibold text-app-text-soft">
+                  Connect: coming soon
+                </span>
               </div>
             </div>
           </Card>
