@@ -418,7 +418,7 @@ export default function BiomarkersPage() {
           </div>
           <h3 className="text-lg font-medium text-app-text">No lab results found</h3>
           <p className="mt-2 text-app-text-soft max-w-sm mx-auto">
-            Upload your latest bloodwork to allow the AI Coach to cross-reference performance drops with physiological deficiencies like low iron.
+            Upload your latest bloodwork to let the AI Coach compare logged performance patterns with lab context. Athlytic does not diagnose deficiencies or conditions.
           </p>
         </Card>
       ) : (

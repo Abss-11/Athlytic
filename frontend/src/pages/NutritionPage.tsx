@@ -397,6 +397,7 @@ export default function NutritionPage() {
         <Card className="editorial-card editorial-card--surface min-h-[300px]">
           <p className="field-label">Assistant</p>
           <h3 className="mt-2 text-xl font-semibold text-app-text">AI nutrition guidance</h3>
+          <p className="mt-2 text-xs leading-5 text-app-text-soft">Informational performance context only, not medical advice or a diagnosis.</p>
           <div className="mt-5 grid gap-3">
             {aiAdvice.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">

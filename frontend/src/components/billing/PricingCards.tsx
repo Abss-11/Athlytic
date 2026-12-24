@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import Button from "../ui/Button";
+import { buttonClassName } from "../ui/buttonStyles";
 import type { PlanId } from "../../lib/plans";
 import { plans } from "../../lib/plans";
 
@@ -67,10 +68,11 @@ export default function PricingCards({ currentPlanId, onSelectPlan, compact = fa
                   {isCurrentPlan ? "Current plan" : plan.id === "free" ? "Use Free" : "Choose plan"}
                 </Button>
               ) : (
-                <Link to="/signup">
-                  <Button variant={plan.featured ? "secondary" : "ghost"} className="w-full">
-                    {plan.id === "free" ? "Start Free" : "Get Started"}
-                  </Button>
+                <Link
+                  to={`/signup?plan=${encodeURIComponent(plan.id)}`}
+                  className={buttonClassName(plan.featured ? "secondary" : "ghost", "w-full")}
+                >
+                  {plan.id === "free" ? "Start Free" : "Get Started"}
                 </Link>
               )}
             </div>

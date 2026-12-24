@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
 import Badge from "../components/ui/Badge";
-import Button from "../components/ui/Button";
+import { buttonClassName } from "../components/ui/buttonStyles";
 import Card from "../components/ui/Card";
 import PricingCards from "../components/billing/PricingCards";
+import SiteFooter from "../components/layout/SiteFooter";
 import { useTheme } from "../context/ThemeContext";
 
 const proofMetrics = [
@@ -33,19 +34,6 @@ const workflow = [
   "Coach decisions",
 ];
 
-const testimonials = [
-  {
-    quote: "Athlytic gives our staff the clarity of a performance lab without making athletes fight another spreadsheet.",
-    name: "Mina Carter",
-    role: "Head Performance Coach",
-  },
-  {
-    quote: "The biggest win is context. I can see how sleep, nutrition, and run quality affect the next block.",
-    name: "Ty Brooks",
-    role: "Endurance Athlete",
-  },
-];
-
 export default function LandingPage() {
   const { theme, toggleTheme } = useTheme();
 
@@ -71,12 +59,8 @@ export default function LandingPage() {
             >
               {theme === "dark" ? "Light" : "Dark"}
             </button>
-            <Link to="/login">
-              <Button variant="ghost">Log in</Button>
-            </Link>
-            <Link to="/signup">
-              <Button>Start free</Button>
-            </Link>
+            <Link to="/login" className={buttonClassName("ghost")}>Log in</Link>
+            <Link to="/signup?plan=free" className={buttonClassName()}>Start free</Link>
           </div>
         </header>
 
@@ -91,16 +75,8 @@ export default function LandingPage() {
               focused product experience that feels fast enough for daily use.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
-              <Link to="/signup">
-                <Button variant="secondary" className="px-6">
-                  Create workspace
-                </Button>
-              </Link>
-              <Link to="/dashboard">
-                <Button variant="ghost" className="border-white/20 bg-white/10 px-6 text-white ring-white/20 hover:bg-white/15">
-                  View dashboard
-                </Button>
-              </Link>
+              <Link to="/signup?plan=free" className={buttonClassName("secondary", "px-6")}>Create workspace</Link>
+              <Link to="/dashboard" className={buttonClassName("ghost", "border-white/20 bg-white/10 px-6 text-white ring-white/20 hover:bg-white/15")}>View dashboard</Link>
             </div>
 
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
@@ -112,16 +88,17 @@ export default function LandingPage() {
                 </div>
               ))}
             </div>
+            <p className="mt-5 text-xs leading-5 text-white/60">Sample interface values shown for illustration. Your dashboard uses only your logged records.</p>
           </div>
 
           <div className="grid gap-5">
             <Card className="bg-app-surface/82">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-sm font-semibold uppercase text-app-text-soft [letter-spacing:0.12em]">Live cockpit</p>
+                  <p className="text-sm font-semibold uppercase text-app-text-soft [letter-spacing:0.12em]">Sample cockpit</p>
                   <h3 className="mt-3 text-3xl font-bold text-app-text">Today&apos;s performance stack</h3>
                 </div>
-                <span className="rounded-full bg-app-success/14 px-3 py-1 text-xs font-semibold text-app-success">Synced</span>
+                <span className="rounded-full bg-app-surface-strong px-3 py-1 text-xs font-semibold text-app-text-soft">Sample view</span>
               </div>
               <div className="mt-6 grid gap-3">
                 {[
@@ -202,27 +179,17 @@ export default function LandingPage() {
           </Card>
         </section>
 
-        <section className="mt-5 grid gap-5 lg:grid-cols-2">
-          {testimonials.map((testimonial) => (
-            <Card key={testimonial.name}>
-              <p className="text-lg leading-8 text-app-text">{testimonial.quote}</p>
-              <p className="mt-6 font-semibold text-app-text">{testimonial.name}</p>
-              <p className="text-sm text-app-text-soft">{testimonial.role}</p>
-            </Card>
-          ))}
-        </section>
-
-        <footer className="glass-panel mt-5 px-6 py-8">
+        <section className="glass-panel mt-5 px-6 py-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h3 className="text-2xl font-bold text-app-text">Build the training environment athletes return to daily.</h3>
               <p className="mt-2 text-sm text-app-text-soft">Start with the workspace, then let the data compound.</p>
             </div>
-            <Link to="/signup">
-              <Button variant="secondary">Create your account</Button>
-            </Link>
+            <Link to="/signup?plan=free" className={buttonClassName("secondary")}>Create your account</Link>
           </div>
-        </footer>
+          <p className="mt-5 max-w-3xl text-xs leading-5 text-app-text-soft">Athlytic is a performance tracking tool, not medical advice. AI outputs are informational and should not be used to diagnose or treat a condition.</p>
+          <SiteFooter />
+        </section>
       </div>
     </div>
   );

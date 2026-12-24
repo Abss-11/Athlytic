@@ -426,6 +426,7 @@ export default function ProfilePage() {
           <Card className="editorial-card editorial-card--surface">
             <p className="field-label">Personalization output</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">AI guidance + diet suggestions</h3>
+            <p className="mt-2 text-xs leading-5 text-app-text-soft">AI guidance is informational performance context, not medical advice or a diagnosis.</p>
             <div className="mt-5 grid gap-3">
               {(macroPlan?.aiAdvice || []).map((tip) => (
                 <div key={tip} className="rounded-2xl border border-app-border bg-app-surface-strong p-4 text-sm text-app-text">

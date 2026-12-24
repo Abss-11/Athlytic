@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -6,6 +6,7 @@ import { profileApi } from "../api/api";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
+import SiteFooter from "../components/layout/SiteFooter";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { isValidEmail } from "../lib/validation";
@@ -16,15 +17,11 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { pushToast } = useToast();
   const [role, setRole] = useState<UserRole>("athlete");
-  const [email, setEmail] = useState("demo@athlytic.app");
-  const [password, setPassword] = useState("password123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setEmail(role === "coach" ? "coach@athlytic.app" : "demo@athlytic.app");
-    setPassword("password123");
-  }, [role]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,22 +89,28 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="flex items-center justify-center py-6 lg:py-0">
+      <section className="flex flex-col items-center justify-center py-6 lg:py-0">
         <Card className="w-full max-w-md p-8">
           <p className="field-label">Welcome back</p>
           <h2 className="mt-3 text-4xl font-bold text-app-text">Log into Athlytic</h2>
           <p className="mt-3 text-sm leading-7 text-app-text-soft">
-            Choose an athlete or coach workspace. Demo credentials update automatically when you switch roles.
+            Enter the credentials for your athlete or coach workspace. New users can create an account in under a minute.
           </p>
 
           <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
-            <Input type="email" placeholder="Email address" value={email} onChange={(event) => setEmail(event.target.value)} />
-            <Input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            <div>
+              <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-app-text">Email address</label>
+              <Input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-app-text">Password</label>
+              <div className="relative">
+                <Input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} className="pr-20" />
+                <button type="button" onClick={() => setShowPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-app-primary">
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-3 rounded-3xl bg-app-surface-strong/70 p-1.5">
             <button
               type="button"
@@ -132,6 +135,9 @@ export default function LoginPage() {
           <Button className="w-full" disabled={isSubmitting}>
             {isSubmitting ? "Logging in..." : "Log in"}
           </Button>
+          <Link to="/forgot-password" className="text-center text-sm font-semibold text-app-primary hover:underline">
+            Forgot password?
+          </Link>
           </form>
 
           <p className="mt-6 text-sm text-app-text-soft">
@@ -141,6 +147,7 @@ export default function LoginPage() {
             </Link>
           </p>
         </Card>
+        <SiteFooter />
       </section>
     </div>
   );

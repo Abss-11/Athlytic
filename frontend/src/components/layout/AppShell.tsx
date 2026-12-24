@@ -6,6 +6,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { useBillingPlan } from "../../lib/plans";
 import Button from "../ui/Button";
 import QuickLog from "./QuickLog";
+import SiteFooter from "./SiteFooter";
 
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: "⌁" },
@@ -32,6 +33,8 @@ export default function AppShell() {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { plan, isPro } = useBillingPlan();
+  const localHour = new Date().getHours();
+  const greeting = localHour < 12 ? "Good morning" : localHour < 18 ? "Good afternoon" : "Good evening";
 
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -283,7 +286,7 @@ export default function AppShell() {
             <div className="relative z-50 border-b border-app-border/80 bg-app-surface/58 px-5 py-4 backdrop-blur md:px-8">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <p className="text-sm text-app-text-soft">Good morning, {user?.name?.split(" ")[0] ?? "athlete"}</p>
+                  <p className="text-sm text-app-text-soft">{greeting}, {user?.name?.split(" ")[0] ?? "athlete"}</p>
                   <h2 className="text-2xl font-bold text-app-text">You&apos;re ready to make the next session count.</h2>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="metric-chip">Live data</span>
@@ -323,6 +326,7 @@ export default function AppShell() {
             </div>
             <div className="bottom-safe px-5 py-6 md:px-8 lg:pb-8">
               <Outlet />
+              <SiteFooter />
             </div>
           </div>
         </main>

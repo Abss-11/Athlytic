@@ -5,6 +5,7 @@ import axios from "axios";
 import Button from "../components/ui/Button";
 import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
+import SiteFooter from "../components/layout/SiteFooter";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { isValidEmail } from "../lib/validation";
@@ -23,6 +24,8 @@ export default function RegisterPage() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,36 +99,35 @@ export default function RegisterPage() {
         </div>
       </section>
 
-      <section className="flex items-center justify-center">
+      <section className="flex flex-col items-center justify-center">
       <Card className="w-full max-w-xl p-8">
         <p className="field-label">Create account</p>
         <h2 className="mt-3 text-4xl font-bold text-app-text">Join Athlytic</h2>
         <form className="mt-8 grid gap-4" onSubmit={handleSubmit}>
           <div className="grid gap-4 md:grid-cols-2">
-            <Input
-              placeholder="Full name"
-              value={form.name}
-              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-            />
-            <Input
-              type="email"
-              placeholder="Email address"
-              value={form.email}
-              onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-            />
+            <div>
+              <label htmlFor="signup-name" className="mb-2 block text-sm font-semibold text-app-text">Full name</label>
+              <Input id="signup-name" name="name" autoComplete="name" placeholder="Your full name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
+            </div>
+            <div>
+              <label htmlFor="signup-email" className="mb-2 block text-sm font-semibold text-app-text">Email address</label>
+              <Input id="signup-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} />
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            <Input
-              placeholder="Password"
-              type="password"
-              value={form.password}
-              onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
-            />
-            <Input
-              placeholder="Primary sport / team"
-              value={form.sport}
-              onChange={(event) => setForm((current) => ({ ...current, sport: event.target.value }))}
-            />
+            <div>
+              <label htmlFor="signup-password" className="mb-2 block text-sm font-semibold text-app-text">Password</label>
+              <div className="relative">
+                <Input id="signup-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="At least 8 characters" value={form.password} onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} className="pr-20" />
+                <button type="button" onClick={() => setShowPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-app-primary">
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="signup-sport" className="mb-2 block text-sm font-semibold text-app-text">Primary sport or team</label>
+              <Input id="signup-sport" name="sport" placeholder="Optional" value={form.sport} onChange={(event) => setForm((current) => ({ ...current, sport: event.target.value }))} />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3 rounded-3xl bg-app-surface-strong/70 p-1.5">
             <button
@@ -147,8 +149,12 @@ export default function RegisterPage() {
               Coach account
             </button>
           </div>
+          <label className="flex items-start gap-3 text-sm leading-6 text-app-text-soft">
+            <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1 h-4 w-4 accent-app-primary" />
+            <span>I agree to the <Link to="/terms" className="font-semibold text-app-primary hover:underline">Terms</Link> and <Link to="/privacy" className="font-semibold text-app-primary hover:underline">Privacy Policy</Link>.</span>
+          </label>
           {error ? <p className="text-sm text-app-danger">{error}</p> : null}
-          <Button variant="secondary" className="w-full" disabled={isSubmitting}>
+          <Button variant="secondary" className="w-full" disabled={isSubmitting || !acceptedTerms}>
             {isSubmitting ? "Creating account..." : "Create account"}
           </Button>
         </form>
@@ -159,6 +165,7 @@ export default function RegisterPage() {
           </Link>
         </p>
       </Card>
+      <SiteFooter />
       </section>
     </div>
   );
