@@ -76,14 +76,14 @@ test("coach access requires athlete consent and respects every permission toggle
   const publicInvite = await request(app).get(`/api/coach/invites/${inviteCode}`);
   assert.equal(publicInvite.status, 200);
   assert.equal(publicInvite.body.invite.coach.name, coach.user.name);
-  assert.deepEqual(publicInvite.body.requestedPermissions, { performance: true, biomarkers: true, medicalNotes: true });
+  assert.deepEqual(publicInvite.body.requestedPermissions, { performance: true, nutrition: true, biomarkers: true, medicalNotes: true });
 
   const wrongAthleteResponse = await otherAthleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({ decision: "accept" });
   assert.equal(wrongAthleteResponse.status, 403);
 
   const accepted = await athleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({
     decision: "accept",
-    permissions: { performance: true, biomarkers: false, medicalNotes: false },
+    permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
   });
   assert.equal(accepted.status, 200);
 
@@ -94,6 +94,7 @@ test("coach access requires athlete consent and respects every permission toggle
   const linkedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(linkedPerformance.status, 200);
   assert.equal(Object.hasOwn(linkedPerformance.body, "biomarkers"), false);
+  assert.equal(Object.hasOwn(linkedPerformance.body, "nutrition"), false);
   assert.equal(Object.hasOwn(linkedPerformance.body.athlete.profile, "medicalNotes"), false);
   assert.equal(Object.hasOwn(linkedPerformance.body.athlete.profile, "recentIllness"), false);
   const linkedDashboard = await coachClient.get("/api/dashboard/coach");
@@ -103,24 +104,31 @@ test("coach access requires athlete consent and respects every permission toggle
   assert.equal(blockedNotes.status, 403);
 
   const enabled = await athleteClient.patch(`/api/coach/athlete-links/${linkId}/permissions`).send({
-    permissions: { performance: true, biomarkers: true, medicalNotes: true },
+    permissions: { performance: true, nutrition: true, biomarkers: true, medicalNotes: true },
   });
   assert.equal(enabled.status, 200);
 
   const fullPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(fullPerformance.status, 200);
   assert.equal(fullPerformance.body.biomarkers.length, 1);
+  assert.ok(Array.isArray(fullPerformance.body.nutrition));
   assert.equal(fullPerformance.body.athlete.profile.medicalNotes, "private medical context");
+
+  const accessAudit = await athleteClient.get("/api/coach/athlete-access-audit");
+  assert.equal(accessAudit.status, 200);
+  assert.equal(accessAudit.body.logs.length, 2);
+  assert.equal(accessAudit.body.logs[0].coach.name, coach.user.name);
 
   const notesUpdate = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "shared note" });
   assert.equal(notesUpdate.status, 200);
 
   const biomarkerOnly = await athleteClient.patch(`/api/coach/athlete-links/${linkId}/permissions`).send({
-    permissions: { performance: true, biomarkers: false, medicalNotes: true },
+    permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: true },
   });
   assert.equal(biomarkerOnly.status, 200);
   const medicalOnlyPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(Object.hasOwn(medicalOnlyPerformance.body, "biomarkers"), false);
+  assert.equal(Object.hasOwn(medicalOnlyPerformance.body, "nutrition"), false);
   assert.equal(medicalOnlyPerformance.body.athlete.profile.medicalNotes, "shared note");
 
   const athleteRevoked = await athleteClient.post(`/api/coach/athlete-links/${linkId}/revoke`);
@@ -189,13 +197,55 @@ test("readiness, recovery, body battery, and alerts use the same live signal", a
   assert.equal(dashboard.status, 200);
   assert.equal(dashboard.body.readinessScore, dashboard.body.metrics.readinessScore);
   assert.equal(dashboard.body.metrics.recoveryScore, dashboard.body.metrics.readinessScore);
-  assert.equal(dashboard.body.metrics.bodyBatteryScore, dashboard.body.metrics.readinessScore);
+  assert.equal(dashboard.body.metrics.bodyBatteryScore, null);
   assert.doesNotMatch(JSON.stringify(dashboard.body.aiInsights), /bloodwork|lab results/i);
 
   const notifications = await client.get("/api/dashboard/notifications");
   assert.equal(notifications.status, 200);
   const titles = notifications.body.map((notification) => notification.title);
   assert.equal(titles.includes("All Good") && titles.includes("Prioritize recovery"), false);
+  const recoveryNotification = notifications.body.find((notification) => notification.id === "recovery_priority");
+  if (recoveryNotification) {
+    assert.match(recoveryNotification.message, new RegExp(`Readiness is ${dashboard.body.metrics.readinessScore}/100`));
+  }
+});
+
+test("one email remains one account while athlete and coach workspaces are switchable", async () => {
+  const unique = Date.now();
+  const email = `dual-role-${unique}@example.com`;
+  const password = "password123";
+  const athleteRegistration = await request(app).post("/api/auth/register").send({
+    name: "Dual Workspace User",
+    email,
+    password,
+    role: "athlete",
+  });
+  assert.equal(athleteRegistration.status, 201);
+  assert.deepEqual(athleteRegistration.body.user.roles, ["athlete"]);
+
+  const coachRegistration = await request(app).post("/api/auth/register").send({
+    name: "Dual Workspace User",
+    email,
+    password,
+    role: "coach",
+  });
+  assert.equal(coachRegistration.status, 200);
+  assert.equal(coachRegistration.body.user.id, athleteRegistration.body.user.id);
+  assert.deepEqual(coachRegistration.body.user.roles.sort(), ["athlete", "coach"]);
+  assert.equal(coachRegistration.body.user.role, "coach");
+
+  const athleteLogin = await request(app).post("/api/auth/login").send({ email, password, role: "athlete" });
+  const coachLogin = await request(app).post("/api/auth/login").send({ email, password, role: "coach" });
+  assert.equal(athleteLogin.status, 200);
+  assert.equal(coachLogin.status, 200);
+  assert.equal(athleteLogin.body.user.id, coachLogin.body.user.id);
+  assert.equal(athleteLogin.body.user.role, "athlete");
+  assert.equal(coachLogin.body.user.role, "coach");
+
+  const coachClient = asUser(coachLogin.body.token);
+  const coachRoster = await coachClient.get("/api/coach/athletes");
+  assert.equal(coachRoster.status, 200);
+  assert.deepEqual(coachRoster.body.athletes, []);
 });
 
 test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {

@@ -23,6 +23,7 @@ import { useAuth } from "../context/AuthContext";
 
 type Permissions = {
   performance: boolean;
+  nutrition: boolean;
   biomarkers: boolean;
   medicalNotes: boolean;
 };
@@ -88,7 +89,7 @@ type AthletePerformanceData = {
   athlete?: Athlete;
   running: PerformanceRun[];
   workouts: PerformanceWorkout[];
-  nutrition: PerformanceNutrition[];
+  nutrition?: PerformanceNutrition[];
   goals: PerformanceGoal[];
   biomarkers?: Record<string, unknown>[];
 };
@@ -334,11 +335,16 @@ export default function CoachDashboardPage() {
                       <p className="text-xs text-app-text-soft mt-1">{athlete.email}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {athlete.permissions?.performance ? <span className="metric-chip">Performance</span> : null}
+                        {athlete.permissions?.nutrition ? <span className="metric-chip">Nutrition</span> : null}
                         {athlete.permissions?.biomarkers ? <span className="metric-chip">Biomarkers</span> : null}
                         {athlete.permissions?.medicalNotes ? <span className="metric-chip">Medical notes</span> : null}
                       </div>
                     </div>
-                    <Button variant="secondary" type="button" disabled={!athlete.permissions?.performance}>
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      disabled={!athlete.permissions?.performance && !athlete.permissions?.nutrition && !athlete.permissions?.biomarkers && !athlete.permissions?.medicalNotes}
+                    >
                       {expandedAthleteId === athlete.id ? "Close Panel" : "Inspect Logs"}
                     </Button>
                   </div>
@@ -347,7 +353,7 @@ export default function CoachDashboardPage() {
                     <div className="mt-4 border-t border-app-border/60 pt-4 animate-page-in">
                       {/* Tabs Bar */}
                       <div className="flex border-b border-app-border/40 mb-4 overflow-x-auto gap-2">
-                        {(["overview", "performance", "goals"] as const).map((tab) => (
+                        {(["overview", ...(athlete.permissions?.performance || athlete.permissions?.nutrition ? ["performance" as const] : []), ...(athlete.permissions?.performance ? ["goals" as const] : [])] as const).map((tab) => (
                           <button
                             key={tab}
                             type="button"
@@ -433,7 +439,7 @@ export default function CoachDashboardPage() {
                           )}
 
                           {/* Coach Direct Message Feedback */}
-                          <div className="border-t border-app-border/40 pt-4">
+                          {athlete.permissions?.performance ? <div className="border-t border-app-border/40 pt-4">
                             <label className="text-xs font-semibold uppercase text-app-text-soft">Direct Feedback (Pushes to Athlete Dashboard)</label>
                             <textarea
                               className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
@@ -445,7 +451,9 @@ export default function CoachDashboardPage() {
                             <div className="mt-2 flex justify-end">
                               <Button type="button" onClick={() => handleSaveFeedback(athlete.id)}>Send Feedback Alert</Button>
                             </div>
-                          </div>
+                          </div> : (
+                            <div className="border-t border-app-border/40 pt-4 text-xs text-app-text-soft">Feedback and goals stay hidden until the athlete grants performance access.</div>
+                          )}
                         </div>
                       )}
 
@@ -507,11 +515,13 @@ export default function CoachDashboardPage() {
                                 {/* Nutrition & Sleep */}
                                 <div>
                                   <p className="text-xs font-semibold uppercase text-app-text-soft mb-2">Recent Nutrition</p>
-                                  {performanceData.nutrition.length === 0 ? (
+                                {!athlete.permissions?.nutrition ? (
+                                  <p className="text-xs text-app-text-soft italic">Nutrition is hidden until the athlete grants nutrition access.</p>
+                                ) : (performanceData.nutrition || []).length === 0 ? (
                                     <p className="text-xs text-app-text-soft italic">No meals logged.</p>
                                   ) : (
                                     <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                                      {performanceData.nutrition.slice(-3).map((n) => (
+                                    {(performanceData.nutrition || []).slice(-3).map((n) => (
                                         <div key={n._id || n.id} className="bg-slate-950/20 p-2 rounded-xl border border-app-border/20 text-xs">
                                           <div className="flex justify-between font-semibold">
                                             <span>{n.mealName}</span>

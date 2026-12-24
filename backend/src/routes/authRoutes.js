@@ -4,9 +4,10 @@ const generateToken = require("../utils/generateToken");
 const { sampleUsers } = require("../data/sampleData");
 const User = require("../models/User");
 const { isDatabaseConnected } = require("../config/db");
+const { getUserRoles, SUPPORTED_ROLES } = require("../utils/userRoles");
 
 const router = express.Router();
-const supportedRoles = new Set(["athlete", "coach"]);
+const supportedRoles = new Set(SUPPORTED_ROLES);
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
@@ -18,6 +19,17 @@ function escapeRegExp(value) {
 
 function emailMatcher(normalizedEmail) {
   return new RegExp(`^${escapeRegExp(normalizedEmail)}$`, "i");
+}
+
+function toPublicUser(user, activeRole = user.role) {
+  return {
+    id: user._id ? String(user._id) : user.id,
+    name: user.name,
+    email: user.email,
+    role: activeRole,
+    roles: getUserRoles(user),
+    profile: user.profile,
+  };
 }
 
 router.post("/register", async (req, res) => {
@@ -47,14 +59,33 @@ router.post("/register", async (req, res) => {
   const existingUser = existingDatabaseUser || existingFallbackUser;
 
   if (existingUser) {
-    const existingRole = existingUser.role || "athlete";
-    if (existingRole !== normalizedRole) {
-      return res
-        .status(409)
-        .json({ message: `This email is already registered as ${existingRole}. Switch role at login or use another email.` });
+    const passwordMatches = await bcrypt.compare(password, existingUser.passwordHash);
+    if (!passwordMatches) {
+      return res.status(409).json({ message: "This email already has an account. Use the original password to add or use another role." });
     }
 
-    return res.status(409).json({ message: "An account already exists for this email and role." });
+    const existingRoles = getUserRoles(existingUser);
+    if (existingRoles.includes(normalizedRole)) {
+      return res.status(409).json({ message: "This email already has this role. Choose the role at login instead." });
+    }
+
+    const nextRoles = [...existingRoles, normalizedRole];
+    let updatedUser = existingUser;
+    if (isDatabaseConnected()) {
+      updatedUser = await User.findByIdAndUpdate(
+        existingUser._id,
+        { $set: { roles: nextRoles } },
+        { new: true, runValidators: true },
+      ).lean();
+    } else {
+      existingUser.roles = nextRoles;
+    }
+
+    return res.status(200).json({
+      message: `${normalizedRole === "coach" ? "Coach" : "Athlete"} workspace added to your existing account.`,
+      token: generateToken(updatedUser, normalizedRole),
+      user: toPublicUser(updatedUser, normalizedRole),
+    });
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -64,6 +95,7 @@ router.post("/register", async (req, res) => {
     email: normalizedEmail,
     passwordHash,
     role: normalizedRole,
+    roles: [normalizedRole],
     loginCount: 0,
     profile: {
       sport,
@@ -79,6 +111,7 @@ router.post("/register", async (req, res) => {
         email: normalizedEmail,
         passwordHash,
         role: normalizedRole,
+        roles: [normalizedRole],
         profile: {
           sport,
         },
@@ -97,11 +130,7 @@ router.post("/register", async (req, res) => {
   res.status(201).json({
     token: generateToken(savedUser),
     user: {
-      id: savedUser._id ? String(savedUser._id) : savedUser.id,
-      name: savedUser.name,
-      email: savedUser.email,
-      role: savedUser.role,
-      profile: savedUser.profile,
+      ...toPublicUser(savedUser, normalizedRole),
     },
   });
 });
@@ -133,10 +162,10 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
-  if (user.role !== normalizedRole) {
-    return res
-      .status(401)
-      .json({ message: `This email is registered as ${user.role}. Switch role to ${user.role} and try again.` });
+  if (!getUserRoles(user).includes(normalizedRole)) {
+    return res.status(403).json({
+      message: `This account is not enabled for the ${normalizedRole} workspace. Register once with the same email and password to add it.`,
+    });
   }
 
   const passwordMatches = await bcrypt.compare(password, user.passwordHash);
@@ -165,13 +194,12 @@ router.post("/login", async (req, res) => {
   }
 
   return res.json({
-    token: generateToken(user),
+    token: generateToken(user, normalizedRole),
     user: {
       id: user._id ? String(user._id) : user.id,
       name: user.name,
       email: user.email,
-      role: user.role,
-      profile: user.profile,
+      ...toPublicUser(user, normalizedRole),
     },
   });
 });

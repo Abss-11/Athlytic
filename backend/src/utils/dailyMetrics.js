@@ -295,7 +295,9 @@ function buildUnifiedState({
     recoveryScore: readinessScore,
     sleepScore,
     trainingLoad,
-    bodyBatteryScore: readinessScore,
+    // Body Battery and HRV require a connected wearable; logged sleep/training is not a substitute.
+    bodyBatteryScore: null,
+    hasWearableData: false,
     sleepHours,
     workoutDuration,
     runningDistanceKm,

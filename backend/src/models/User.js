@@ -27,6 +27,8 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ["athlete", "coach"], required: true },
+    // Keep one account per email while allowing the account to enter both workspaces.
+    roles: [{ type: String, enum: ["athlete", "coach"] }],
     profile: profileSchema,
     lastLoginAt: Date,
     loginCount: { type: Number, default: 0, min: 0 },

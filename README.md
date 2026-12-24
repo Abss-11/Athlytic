@@ -24,16 +24,18 @@ Athlytic is a modern performance tracking platform for athletes and coaches. It 
 
 ## Coach Consent And Privacy
 
-Coach access is consent-based. A coach enters an existing athlete email and chooses separate permissions for performance data, biomarkers, and medical notes. Athlytic creates a seven-day invite link; the athlete opens it, reviews the exact request, and accepts or declines. No athlete appears in the coach roster before acceptance.
+Coach access is consent-based. A coach enters an existing athlete email and chooses separate permissions for performance, nutrition, biomarkers, and medical notes. Athlytic creates a seven-day invite link; the athlete opens it, reviews the exact request, and accepts or declines. No athlete appears in the coach roster before acceptance.
 
-Athletes can turn biomarker and medical-note visibility off or revoke a coach from Profile at any time. Revocation is checked on every coach request, so it takes effect immediately. Biomarker and medical-note views are audit logged with the coach, athlete, action, and timestamp. Existing coach/athlete records are not migrated into access links and therefore do not grant access automatically.
+Athletes can toggle each permission or revoke a coach from Profile at any time. Biomarker and medical-note access is off by default. Revocation is checked on every coach request, so it takes effect immediately. Biomarker and medical-note views are audit logged with the coach, athlete, action, and timestamp. Existing coach/athlete records are not migrated into access links and therefore do not grant access automatically.
+
+An email address maps to one account. If the same person needs both workspaces, they use the same password to add the second role, then choose Athlete or Coach at login. No duplicate account is created.
 
 ### Manual Two-Account Test
 
 1. Create or log in to a coach account and an athlete account with different emails.
 2. In Coach Portal, enter the athlete email, choose the requested permissions, and copy the invite link.
 3. Open the link as the athlete, reduce any optional permissions, and accept it. The athlete should then appear in the coach roster.
-4. Confirm the coach can only see the accepted data. Turn Biomarkers or Medical notes off in the athlete Profile and confirm those fields disappear immediately.
+4. Confirm the coach can only see the accepted data. Turn Nutrition, Biomarkers, or Medical notes off in the athlete Profile and confirm those fields disappear immediately.
 5. Revoke access from either side and confirm the coach receives `403` for performance reads and writes.
 
 ## Project Structure
@@ -172,6 +174,7 @@ If you open `http://localhost:5001`, that is neither the current backend port no
 - `GET /api/coach/athlete-links`
 - `PATCH /api/coach/athlete-links/:id/permissions`
 - `POST /api/coach/athlete-links/:id/revoke`
+- `GET /api/coach/athlete-access-audit`
 - `GET/POST /api/nutrition`
 - `GET/POST /api/workouts`
 - `GET/POST /api/running`

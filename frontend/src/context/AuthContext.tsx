@@ -7,6 +7,7 @@ interface AuthUser {
   id?: string;
   name: string;
   role: UserRole;
+  roles?: UserRole[];
   email: string;
   profile?: {
     sport?: string;

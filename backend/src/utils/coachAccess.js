@@ -6,9 +6,10 @@ const User = require("../models/User");
 const { sampleUsers } = require("../data/sampleData");
 const { isDatabaseConnected } = require("../config/db");
 const { normalizeDocument } = require("./persistence");
+const { hasUserRole } = require("./userRoles");
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, biomarkers: false, medicalNotes: false });
+const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, nutrition: true, biomarkers: false, medicalNotes: false });
 const fallbackLinks = [];
 const fallbackAuditLogs = [];
 
@@ -19,6 +20,7 @@ function getId(value) {
 function normalizePermissions(value = {}, fallback = DEFAULT_PERMISSIONS) {
   return {
     performance: typeof value.performance === "boolean" ? value.performance : Boolean(fallback.performance),
+    nutrition: typeof value.nutrition === "boolean" ? value.nutrition : Boolean(fallback.nutrition),
     biomarkers: typeof value.biomarkers === "boolean" ? value.biomarkers : Boolean(fallback.biomarkers),
     medicalNotes: typeof value.medicalNotes === "boolean" ? value.medicalNotes : Boolean(fallback.medicalNotes),
   };
@@ -51,10 +53,11 @@ async function findAthleteByEmail(email) {
   if (!normalizedEmail) return null;
 
   if (isDatabaseConnected()) {
-    return normalizeDocument(await User.findOne({ email: normalizedEmail, role: "athlete" }));
+    const user = normalizeDocument(await User.findOne({ email: normalizedEmail }));
+    return hasUserRole(user, "athlete") ? user : null;
   }
 
-  return sampleUsers.find((entry) => entry.role === "athlete" && entry.email.toLowerCase() === normalizedEmail) || null;
+  return sampleUsers.find((entry) => hasUserRole(entry, "athlete") && entry.email.toLowerCase() === normalizedEmail) || null;
 }
 
 async function findLink(filter) {
@@ -147,6 +150,36 @@ async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId
   fallbackAuditLogs.push({ id: `audit-${fallbackAuditLogs.length + 1}`, ...payload, createdAt: new Date().toISOString() });
 }
 
+async function listCoachAccessAuditLogs(athleteId) {
+  if (isDatabaseConnected()) {
+    const logs = await CoachAccessAuditLog.find({ athleteId }).sort({ createdAt: -1 }).lean();
+    return Promise.all(
+      logs.map(async (log) => {
+        const coach = await findUserById(log.coachId);
+        return {
+          id: getId(log),
+          action: log.action,
+          createdAt: log.createdAt,
+          coach: coach ? { id: getId(coach), name: coach.name, email: coach.email } : undefined,
+        };
+      }),
+    );
+  }
+
+  return fallbackAuditLogs
+    .filter((entry) => String(entry.athleteId) === String(athleteId))
+    .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
+    .map((entry) => {
+      const coach = sampleUsers.find((user) => String(user.id) === String(entry.coachId));
+      return {
+        id: entry.id,
+        action: entry.action,
+        createdAt: entry.createdAt,
+        coach: coach ? { id: coach.id, name: coach.name, email: coach.email } : undefined,
+      };
+    });
+}
+
 function sanitizeProfile(profile = {}, permissions = {}) {
   const sanitized = { ...profile };
   if (!permissions.medicalNotes) {
@@ -163,7 +196,8 @@ function toPublicUser(user, permissions = {}) {
     id: getId(user),
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: hasUserRole(user, "athlete") ? "athlete" : user.role,
+    roles: Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role],
     profile: sanitizeProfile(user.profile || {}, permissions),
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,
@@ -175,8 +209,8 @@ function serializeLink(link, athlete, coach) {
   return {
     id: getId(link),
     status: link.status,
-    permissions: normalizePermissions(link.permissions, { performance: false, biomarkers: false, medicalNotes: false }),
-    requestedPermissions: normalizePermissions(link.requestedPermissions || link.permissions, { performance: false, biomarkers: false, medicalNotes: false }),
+    permissions: normalizePermissions(link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }),
+    requestedPermissions: normalizePermissions(link.requestedPermissions || link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }),
     inviteExpiresAt: link.inviteExpiresAt,
     createdAt: link.createdAt,
     updatedAt: link.updatedAt,
@@ -202,6 +236,7 @@ module.exports = {
   listLinks,
   normalizePermissions,
   recordCoachAccess,
+  listCoachAccessAuditLogs,
   sanitizeProfile,
   serializeLink,
   toPublicUser,

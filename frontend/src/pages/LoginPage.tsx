@@ -94,7 +94,7 @@ export default function LoginPage() {
           <p className="field-label">Welcome back</p>
           <h2 className="mt-3 text-4xl font-bold text-app-text">Log into Athlytic</h2>
           <p className="mt-3 text-sm leading-7 text-app-text-soft">
-            Enter the credentials for your athlete or coach workspace. New users can create an account in under a minute.
+            Enter your one Athlytic account credentials, then choose the athlete or coach workspace you want to open.
           </p>
 
           <form className="mt-8 space-y-4" onSubmit={handleSubmit}>

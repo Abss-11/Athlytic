@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const permissionsSchema = new mongoose.Schema(
   {
     performance: { type: Boolean, default: true },
+    nutrition: { type: Boolean, default: true },
     biomarkers: { type: Boolean, default: false },
     medicalNotes: { type: Boolean, default: false },
   },

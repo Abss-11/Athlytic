@@ -93,6 +93,7 @@ export const coachApi = {
   respondToInvite: (code: string, payload: { decision: "accept" | "decline"; permissions?: Record<string, boolean> }) =>
     api.post(`/coach/invites/${encodeURIComponent(code)}/respond`, payload),
   getAthleteLinks: () => api.get("/coach/athlete-links"),
+  getAthleteAccessAudit: () => api.get("/coach/athlete-access-audit"),
   updateAthleteLinkPermissions: (linkId: string, permissions: Record<string, boolean>) =>
     api.patch(`/coach/athlete-links/${linkId}/permissions`, { permissions }),
   revokeAthleteLink: (linkId: string) => api.post(`/coach/athlete-links/${linkId}/revoke`),

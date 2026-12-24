@@ -6,6 +6,7 @@ import Card from "../ui/Card";
 
 type Permissions = {
   performance: boolean;
+  nutrition: boolean;
   biomarkers: boolean;
   medicalNotes: boolean;
 };
@@ -18,16 +19,28 @@ type LinkItem = {
   coach?: { name: string; email: string };
 };
 
+type AuditLog = {
+  id: string;
+  action: "view_biomarkers" | "view_medical_notes";
+  createdAt: string;
+  coach?: { name: string; email: string };
+};
+
 export default function CoachAccessSettings() {
   const { pushToast } = useToast();
   const [links, setLinks] = useState<LinkItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     async function loadLinks() {
       try {
-        const response = await coachApi.getAthleteLinks();
-        setLinks((response.data.links || []) as LinkItem[]);
+        const [linksResponse, auditResponse] = await Promise.all([
+          coachApi.getAthleteLinks(),
+          coachApi.getAthleteAccessAudit(),
+        ]);
+        setLinks((linksResponse.data.links || []) as LinkItem[]);
+        setAuditLogs((auditResponse.data.logs || []) as AuditLog[]);
       } catch {
         pushToast("Could not load coach access settings.", "error");
       } finally {
@@ -38,7 +51,7 @@ export default function CoachAccessSettings() {
     void loadLinks();
   }, [pushToast]);
 
-  async function updatePermissions(link: LinkItem, key: "biomarkers" | "medicalNotes") {
+  async function updatePermissions(link: LinkItem, key: keyof Permissions) {
     const nextPermissions = { ...link.permissions, [key]: !link.permissions[key] };
     try {
       const response = await coachApi.updateAthleteLinkPermissions(link.id, nextPermissions);
@@ -65,7 +78,7 @@ export default function CoachAccessSettings() {
       <p className="field-label">Privacy controls</p>
       <h3 className="mt-2 text-2xl font-semibold text-app-text">Coach access</h3>
       <p className="mt-1 max-w-2xl text-sm leading-6 text-app-text-soft">
-        You decide what each coach can see. Biomarkers and medical notes are separate controls and can be changed without creating a new invite.
+        You decide what each coach can see. Performance, nutrition, biomarkers, and medical notes are separate controls. Biomarkers and medical notes are off by default.
       </p>
       {isLoading ? (
         <p className="mt-5 text-sm text-app-text-soft">Loading coach access...</p>
@@ -89,6 +102,26 @@ export default function CoachAccessSettings() {
               ) : (
                 <>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-sm text-app-text">
+                      <span>Performance</span>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-app-primary"
+                        checked={link.permissions.performance}
+                        disabled={!link.requestedPermissions.performance}
+                        onChange={() => void updatePermissions(link, "performance")}
+                      />
+                    </label>
+                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-sm text-app-text">
+                      <span>Nutrition</span>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-app-primary"
+                        checked={link.permissions.nutrition}
+                        disabled={!link.requestedPermissions.nutrition}
+                        onChange={() => void updatePermissions(link, "nutrition")}
+                      />
+                    </label>
                     <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-sm text-app-text">
                       <span>Biomarkers</span>
                       <input
@@ -119,6 +152,22 @@ export default function CoachAccessSettings() {
           ))}
         </div>
       )}
+      <div className="mt-6 border-t border-app-border/50 pt-5">
+        <p className="field-label">Sensitive access history</p>
+        <p className="mt-1 text-sm leading-6 text-app-text-soft">Athlytic records when a coach opens your biomarkers or medical notes.</p>
+        {auditLogs.length === 0 ? (
+          <p className="mt-3 rounded-2xl border border-dashed border-app-border p-4 text-sm text-app-text-soft">No sensitive-data views recorded.</p>
+        ) : (
+          <div className="mt-3 grid gap-2">
+            {auditLogs.slice(0, 12).map((log) => (
+              <div key={log.id} className="surface-tile flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-app-text">{log.coach?.name || "A coach"} viewed {log.action === "view_biomarkers" ? "biomarkers" : "medical notes"}</span>
+                <time className="text-xs text-app-text-soft" dateTime={log.createdAt}>{new Date(log.createdAt).toLocaleString()}</time>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

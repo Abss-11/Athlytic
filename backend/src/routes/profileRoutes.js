@@ -72,12 +72,13 @@ function buildProfileUpdates(rawProfile = {}) {
   return updates;
 }
 
-function toPublicUser(user) {
+function toPublicUser(user, activeRole = user.role) {
   return {
     id: user._id ? String(user._id) : user.id,
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: activeRole,
+    roles: Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role],
     profile: user.profile || {},
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,
@@ -93,7 +94,7 @@ router.get("/me", async (req, res) => {
   }
 
   return res.json({
-    user: toPublicUser(currentUser),
+    user: toPublicUser(currentUser, req.user.role),
     macroPlan: buildMacroPlan(currentUser.profile || {}),
   });
 });
@@ -119,7 +120,7 @@ router.put("/me", async (req, res) => {
     }
 
     return res.json({
-      user: toPublicUser(currentUser),
+      user: toPublicUser(currentUser, req.user.role),
       macroPlan: buildMacroPlan(currentUser.profile || {}),
     });
   }
@@ -130,7 +131,7 @@ router.put("/me", async (req, res) => {
   }
 
   return res.json({
-    user: toPublicUser(updatedUser),
+    user: toPublicUser(updatedUser, req.user.role),
     macroPlan: buildMacroPlan(updatedUser.profile || {}),
   });
 });

@@ -24,7 +24,7 @@ export default function CoachPilotPage() {
       <PageSummaryCard
         eyebrow="Pilot flow"
         title="Invite, accept, coach."
-        description="The pilot keeps performance, biomarkers, and medical notes as separate permissions. Athletes can revoke access at any time."
+        description="The pilot keeps performance, nutrition, biomarkers, and medical notes as separate permissions. Athletes can revoke access at any time."
         value="3"
         valueLabel="steps"
         tone="blue"

@@ -20,6 +20,7 @@ const {
   getActiveLink,
   getLinkForId,
   isExpired,
+  listCoachAccessAuditLogs,
   listLinks,
   normalizePermissions,
   recordCoachAccess,
@@ -27,6 +28,7 @@ const {
   toPublicUser,
   updateLink,
 } = require("../utils/coachAccess");
+const { hasUserRole } = require("../utils/userRoles");
 
 const router = express.Router();
 
@@ -57,7 +59,7 @@ async function getCoachLinkOrDeny(req, res, athleteId, permission) {
 
 async function getAthleteOrNotFound(id) {
   const athlete = await findUserById(id);
-  return athlete?.role === "athlete" ? athlete : null;
+  return hasUserRole(athlete, "athlete") ? athlete : null;
 }
 
 async function getCoachLinksWithAthletes(coachId, statuses = ["active"]) {
@@ -65,7 +67,7 @@ async function getCoachLinksWithAthletes(coachId, statuses = ["active"]) {
   const rows = await Promise.all(
     links.map(async (link) => ({ link, athlete: await getAthleteOrNotFound(link.athleteId) })),
   );
-  return rows.filter((row) => row.athlete);
+  return rows.filter((row) => hasUserRole(row.athlete, "athlete"));
 }
 
 async function getAthleteLinksWithCoaches(athleteId) {
@@ -73,12 +75,13 @@ async function getAthleteLinksWithCoaches(athleteId) {
   const rows = await Promise.all(
     links.map(async (link) => ({ link, coach: await findUserById(link.coachId) })),
   );
-  return rows.filter((row) => row.coach?.role === "coach");
+  return rows.filter((row) => hasUserRole(row.coach, "coach"));
 }
 
 function capPermissions(requestedPermissions, selectedPermissions) {
   return {
     performance: Boolean(requestedPermissions.performance && selectedPermissions.performance),
+    nutrition: Boolean(requestedPermissions.nutrition && selectedPermissions.nutrition),
     biomarkers: Boolean(requestedPermissions.biomarkers && selectedPermissions.biomarkers),
     medicalNotes: Boolean(requestedPermissions.medicalNotes && selectedPermissions.medicalNotes),
   };
@@ -97,7 +100,7 @@ router.get("/invites/:code", async (req, res) => {
 
   const coach = await findUserById(link.coachId);
   const athlete = await findUserById(link.athleteId);
-  if (!coach || coach.role !== "coach" || !athlete || athlete.role !== "athlete") {
+  if (!coach || !hasUserRole(coach, "coach") || !athlete || !hasUserRole(athlete, "athlete")) {
     return res.status(404).json({ message: "This invite is no longer available." });
   }
 
@@ -125,7 +128,7 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
   if (decision === "decline") {
     const updated = await updateLink(link.id, {
       status: "revoked",
-      permissions: { performance: false, biomarkers: false, medicalNotes: false },
+      permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
       ...clearInviteFields(),
     });
     return res.json({ message: "Coach invite declined.", link: serializeLink(updated) });
@@ -168,10 +171,15 @@ router.post("/athlete-links/:id/revoke", protect, requireRole("athlete"), async 
 
   const updated = await updateLink(link.id, {
     status: "revoked",
-    permissions: { performance: false, biomarkers: false, medicalNotes: false },
+    permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
     ...clearInviteFields(),
   });
   return res.json({ message: "Coach access revoked immediately.", link: serializeLink(updated) });
+});
+
+router.get("/athlete-access-audit", protect, requireRole("athlete"), async (req, res) => {
+  const logs = await listCoachAccessAuditLogs(req.user.sub);
+  return res.json({ logs });
 });
 
 router.use(protect, requireRole("coach"));
@@ -222,7 +230,7 @@ router.post("/links/:id/revoke", async (req, res) => {
 
   const updated = await updateLink(link.id, {
     status: "revoked",
-    permissions: { performance: false, biomarkers: false, medicalNotes: false },
+    permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
     ...clearInviteFields(),
   });
   return res.json({ message: "Athlete access revoked immediately.", link: serializeLink(updated) });
@@ -284,7 +292,7 @@ router.put("/athletes/:id/feedback", async (req, res) => {
 });
 
 router.get("/athletes/:id/performance", async (req, res) => {
-  const access = await getCoachLinkOrDeny(req, res, req.params.id, "performance");
+  const access = await getCoachLinkOrDeny(req, res, req.params.id);
   if (!access) return;
 
   const targetUser = await getAthleteOrNotFound(req.params.id);
@@ -298,20 +306,28 @@ router.get("/athletes/:id/performance", async (req, res) => {
   let biomarkersList = [];
 
   if (isDatabaseConnected()) {
-    workoutsList = await Workout.find({ athleteId: req.params.id });
-    runningList = await RunningData.find({ athleteId: req.params.id });
-    sleepList = await SleepLog.find({ athleteId: req.params.id });
-    nutritionList = await NutritionLog.find({ athleteId: req.params.id });
-    goalsList = await Goal.find({ athleteId: req.params.id });
+    if (access.permissions.performance) {
+      workoutsList = await Workout.find({ athleteId: req.params.id });
+      runningList = await RunningData.find({ athleteId: req.params.id });
+      sleepList = await SleepLog.find({ athleteId: req.params.id });
+      goalsList = await Goal.find({ athleteId: req.params.id });
+    }
+    if (access.permissions.nutrition) {
+      nutritionList = await NutritionLog.find({ athleteId: req.params.id });
+    }
     if (access.permissions.biomarkers) {
       biomarkersList = await BiomarkerLog.find({ athleteId: req.params.id });
     }
   } else {
-    workoutsList = workouts.filter((entry) => entry.athleteId === req.params.id);
-    runningList = runningSessions.filter((entry) => entry.athleteId === req.params.id);
-    sleepList = sleepLogs.filter((entry) => entry.athleteId === req.params.id);
-    nutritionList = nutritionLogs.filter((entry) => entry.athleteId === req.params.id);
-    goalsList = goals.filter((entry) => entry.athleteId === req.params.id);
+    if (access.permissions.performance) {
+      workoutsList = workouts.filter((entry) => entry.athleteId === req.params.id);
+      runningList = runningSessions.filter((entry) => entry.athleteId === req.params.id);
+      sleepList = sleepLogs.filter((entry) => entry.athleteId === req.params.id);
+      goalsList = goals.filter((entry) => entry.athleteId === req.params.id);
+    }
+    if (access.permissions.nutrition) {
+      nutritionList = nutritionLogs.filter((entry) => entry.athleteId === req.params.id);
+    }
     if (access.permissions.biomarkers) {
       biomarkersList = fallbackBiomarkers.filter((entry) => entry.athleteId === req.params.id);
     }
@@ -341,9 +357,11 @@ router.get("/athletes/:id/performance", async (req, res) => {
     workouts: workoutsList.map(normalizeDocument),
     running: runningList.map(normalizeDocument),
     sleep: sleepList.map(normalizeDocument),
-    nutrition: nutritionList.map(normalizeDocument),
     goals: goalsList.map(normalizeDocument),
   };
+  if (access.permissions.nutrition) {
+    response.nutrition = nutritionList.map(normalizeDocument);
+  }
   if (access.permissions.biomarkers) {
     response.biomarkers = biomarkersList.map(normalizeDocument);
   }

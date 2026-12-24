@@ -8,6 +8,7 @@ import { useToast } from "../context/ToastContext";
 
 type Permissions = {
   performance: boolean;
+  nutrition: boolean;
   biomarkers: boolean;
   medicalNotes: boolean;
 };
@@ -19,7 +20,8 @@ type Invite = {
 };
 
 const permissionLabels: { key: keyof Permissions; label: string; description: string }[] = [
-  { key: "performance", label: "Performance data", description: "Workouts, running, sleep, nutrition, and goals" },
+  { key: "performance", label: "Performance data", description: "Workouts, running, sleep, and training goals" },
+  { key: "nutrition", label: "Nutrition data", description: "Meals, calories, macros, and hydration logs" },
   { key: "biomarkers", label: "Biomarkers", description: "Lab results and biomarker history" },
   { key: "medicalNotes", label: "Medical notes", description: "Illness, injury, allergies, and medical notes" },
 ];
@@ -31,7 +33,7 @@ export default function CoachConsentPage() {
   const { pushToast } = useToast();
   const code = searchParams.get("code") || "";
   const [invite, setInvite] = useState<Invite | null>(null);
-  const [permissions, setPermissions] = useState<Permissions>({ performance: false, biomarkers: false, medicalNotes: false });
+  const [permissions, setPermissions] = useState<Permissions>({ performance: false, nutrition: false, biomarkers: false, medicalNotes: false });
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -118,7 +120,7 @@ export default function CoachConsentPage() {
               ))}
             </div>
             <p className="mt-5 text-xs leading-5 text-app-text-soft">
-              You can change biomarker and medical-note visibility later from Profile, or revoke this coach completely at any time.
+              You can change any visibility setting later from Profile, or revoke this coach completely at any time.
             </p>
             {user ? (
               <div className="mt-7 flex flex-wrap gap-3">

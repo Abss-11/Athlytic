@@ -11,6 +11,7 @@ const { listRecords } = require("../utils/persistence");
 const { getCurrentUser } = require("../utils/currentUser");
 const { buildMacroPlan } = require("../utils/macroPlanner");
 const { listLinks, findUserById, normalizePermissions, recordCoachAccess } = require("../utils/coachAccess");
+const { hasUserRole } = require("../utils/userRoles");
 const {
   filterRecordsForDay,
   sumNutrition,
@@ -265,6 +266,8 @@ router.get("/athlete", protect, async (req, res) => {
 
 router.get("/notifications", protect, async (req, res) => {
   const athleteId = req.user?.sub;
+  const currentUser = await getCurrentUser(req);
+  const targets = buildMacroPlan(currentUser?.profile || {}).dailyTargets;
   const liveSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs });
   const liveWorkouts = await listRecords({ model: Workout, fallback: workouts });
   const liveRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions });
@@ -284,6 +287,12 @@ router.get("/notifications", protect, async (req, res) => {
   const todayRunningSessions = filterRecordsForDay(scopedRunningSessions, 0);
   const yesterdayRunningSessions = filterRecordsForDay(scopedRunningSessions, -1);
   const todayNutritionLogs = filterRecordsForDay(scopedNutritionLogs, 0);
+  const recentWorkouts = [];
+  const recentSleepLogs = [];
+  for (let offset = -2; offset <= 0; offset += 1) {
+    recentWorkouts.push(...filterRecordsForDay(scopedWorkouts, offset));
+    recentSleepLogs.push(...filterRecordsForDay(scopedSleepLogs, offset));
+  }
   
   const todaySleepHours = round(sumSleepHours(todaySleepLogs));
   const yesterdaySleepHours = round(sumSleepHours(yesterdaySleepLogs));
@@ -294,9 +303,10 @@ router.get("/notifications", protect, async (req, res) => {
     todayWorkouts,
     todayRunningSessions,
     todaySleepLogs,
-    recentWorkouts: todayWorkouts,
-    recentSleepLogs: todaySleepLogs,
+    recentWorkouts,
+    recentSleepLogs,
     goals: scopedGoals,
+    targets,
   });
 
   const notifications = [];
@@ -362,11 +372,11 @@ router.get("/notifications", protect, async (req, res) => {
 
 router.get("/coach", protect, requireRole("coach"), async (req, res) => {
   const links = (await listLinks({ coachId: req.user.sub })).filter(
-    (link) => link.status === "active" && normalizePermissions(link.permissions, { performance: false }).performance,
+    (link) => link.status === "active",
   );
   const linkedAthletes = (await Promise.all(
     links.map(async (link) => ({ link, athlete: await findUserById(link.athleteId) })),
-  )).filter((entry) => entry.athlete?.role === "athlete");
+  )).filter((entry) => hasUserRole(entry.athlete, "athlete"));
   const athletesList = linkedAthletes.map((entry) => entry.athlete);
   let workoutsList = [];
   let runningList = [];
@@ -397,9 +407,10 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
   // Calculate readiness score for each athlete
   for (const { athlete, link } of linkedAthletes) {
     const athleteId = athlete._id ? String(athlete._id) : athlete.id;
-    const athleteWorkouts = workoutsList.filter((w) => w.athleteId === athleteId);
-    const athleteSleep = sleepList.filter((s) => s.athleteId === athleteId);
-    const athleteGoals = goalsList.filter((g) => g.athleteId === athleteId);
+    const performanceAccess = normalizePermissions(link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }).performance;
+    const athleteWorkouts = performanceAccess ? workoutsList.filter((w) => w.athleteId === athleteId) : [];
+    const athleteSleep = performanceAccess ? sleepList.filter((s) => s.athleteId === athleteId) : [];
+    const athleteGoals = performanceAccess ? goalsList.filter((g) => g.athleteId === athleteId) : [];
 
     // Sleep target (default 8)
     const sleepTarget = 8;
@@ -412,12 +423,14 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
     const recentWorkouts = athleteWorkouts.filter(w => new Date(w.createdAt || w.loggedAt || today) >= threeDaysAgo);
     const recentSleepLogs = athleteSleep.filter(s => new Date(s.createdAt || s.loggedAt || today) >= threeDaysAgo);
 
-    const readinessScore = calculateReadinessScore({
-      recentSleepLogs,
-      recentWorkouts,
-      sleepTarget,
-      windowDays: 3,
-    });
+    const readinessScore = performanceAccess && recentSleepLogs.length > 0 && recentWorkouts.length > 0
+      ? calculateReadinessScore({
+        recentSleepLogs,
+        recentWorkouts,
+        sleepTarget,
+        windowDays: 3,
+      })
+      : null;
 
     const medicalAccess = normalizePermissions(link.permissions).medicalNotes;
     if (medicalAccess) {
@@ -433,7 +446,7 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
     const hasIllness = medicalAccess && Boolean(athlete.profile?.recentIllness && athlete.profile.recentIllness.trim() !== "");
 
     let isFlagged = false;
-    if (readinessScore < 70) {
+    if (readinessScore !== null && readinessScore < 70) {
       isFlagged = true;
       notes.push(`⚠️ ${athlete.name} has low readiness (${Math.round(readinessScore)}/100). Consider scheduling a recovery day.`);
     }

@@ -91,7 +91,7 @@ export default function RegisterPage() {
           <p className="field-label">Start your workspace</p>
           <h1 className="mt-4 text-6xl font-bold leading-[1.02] text-app-text">Set up the system behind your next training block.</h1>
           <p className="mt-5 text-base leading-8 text-app-text-soft">
-            Create an athlete or coach account, then complete onboarding to activate personalized targets and dashboards.
+            Create one account and choose a workspace. The same email and password can be enabled for both athlete and coach workspaces.
           </p>
           <div className="mt-8 grid gap-3">
             {["Profile and macro personalization", "Daily performance dashboard", "Coach-ready athlete notes"].map((item) => (
@@ -158,6 +158,7 @@ export default function RegisterPage() {
               Coach account
             </button>
           </div>
+          <p className="-mt-1 text-xs leading-5 text-app-text-soft">Already registered with this email? Use the same password to add the other workspace instead of creating a duplicate account.</p>
           <label className="flex items-start gap-3 text-sm leading-6 text-app-text-soft">
             <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1 h-4 w-4 accent-app-primary" />
             <span>I agree to the <Link to="/terms" className="font-semibold text-app-primary hover:underline">Terms</Link> and <Link to="/privacy" className="font-semibold text-app-primary hover:underline">Privacy Policy</Link>.</span>

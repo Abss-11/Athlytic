@@ -145,18 +145,8 @@ export function RecoverySignalCards({
             </div>
             <p className="max-w-[150px] text-right text-sm leading-6 text-white/68">{sleep === null ? "Not enough sleep data" : `${sleep}% sleep consistency`} · {trainingLoad === null ? "no load data" : `${trainingLoad}% load`}</p>
           </div>
-          <svg className="mt-5 h-24 w-full" viewBox="0 0 640 120" preserveAspectRatio="none" aria-label="HRV trend chart" role="img">
-            <defs>
-              <linearGradient id="pulse-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="#ff9f9a" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#ff9f9a" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M0 94 C45 78 65 52 110 70 S175 100 220 48 S280 76 330 50 S390 84 430 62 S480 28 530 54 S590 72 640 28 L640 120 L0 120 Z" fill="url(#pulse-fill)" />
-            <path d="M0 94 C45 78 65 52 110 70 S175 100 220 48 S280 76 330 50 S390 84 430 62 S480 28 530 54 S590 72 640 28" fill="none" stroke="#ffd3c8" strokeWidth="4" strokeLinecap="round" />
-          </svg>
-          <div className="mt-2 flex justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
-            <span>11P</span><span>7A</span>
+          <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-white/62">
+            HRV is hidden until a compatible wearable provides real readings. Athlytic will not create a synthetic trend from logged sleep or training.
           </div>
         </Card>
 
@@ -175,7 +165,7 @@ export function RecoverySignalCards({
         </Card>
       </div>
 
-      <Card className="editorial-card min-h-[245px] border-white/10 bg-transparent">
+      {bodyBattery !== null ? <Card className="editorial-card min-h-[245px] border-white/10 bg-transparent">
           <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="field-label">Body battery</p>
@@ -195,7 +185,7 @@ export function RecoverySignalCards({
             <p className="mt-2 text-sm text-white/62">{trainingLoad === null ? "No load data" : "training load"}</p>
           </div>
         </div>
-      </Card>
+      </Card> : null}
     </div>
   );
 }

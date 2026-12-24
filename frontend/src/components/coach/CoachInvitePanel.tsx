@@ -7,6 +7,7 @@ import Input from "../ui/Input";
 
 type Permissions = {
   performance: boolean;
+  nutrition: boolean;
   biomarkers: boolean;
   medicalNotes: boolean;
 };
@@ -21,7 +22,8 @@ type LinkItem = {
 };
 
 const permissionLabels: { key: keyof Permissions; label: string; description: string }[] = [
-  { key: "performance", label: "Performance", description: "Workouts, running, sleep, nutrition, and goals" },
+  { key: "performance", label: "Performance", description: "Workouts, running, sleep, and training goals" },
+  { key: "nutrition", label: "Nutrition", description: "Meals, calories, macros, and hydration logs" },
   { key: "biomarkers", label: "Biomarkers", description: "Lab results and biomarker history" },
   { key: "medicalNotes", label: "Medical notes", description: "Illness, injury, allergies, and medical notes" },
 ];
@@ -29,7 +31,7 @@ const permissionLabels: { key: keyof Permissions; label: string; description: st
 export default function CoachInvitePanel() {
   const { pushToast } = useToast();
   const [athleteEmail, setAthleteEmail] = useState("");
-  const [permissions, setPermissions] = useState<Permissions>({ performance: true, biomarkers: false, medicalNotes: false });
+  const [permissions, setPermissions] = useState<Permissions>({ performance: true, nutrition: true, biomarkers: false, medicalNotes: false });
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -116,7 +118,7 @@ export default function CoachInvitePanel() {
         </Button>
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {permissionLabels.map((permission) => (
           <label key={permission.key} className="surface-tile flex cursor-pointer gap-3">
             <input
