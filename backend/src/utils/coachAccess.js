@@ -17,6 +17,10 @@ function getId(value) {
   return value?._id ? String(value._id) : String(value?.id || value || "");
 }
 
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
 function normalizePermissions(value = {}, fallback = DEFAULT_PERMISSIONS) {
   return {
     performance: typeof value.performance === "boolean" ? value.performance : Boolean(fallback.performance),
@@ -49,7 +53,7 @@ async function findUserById(id) {
 }
 
 async function findAthleteByEmail(email) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail) return null;
 
   if (isDatabaseConnected()) {
@@ -101,18 +105,26 @@ async function updateLink(id, updates) {
   return fallbackLinks[index];
 }
 
-async function createOrRefreshInvite({ coachId, athleteId, permissions }) {
+async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permissions }) {
+  const normalizedInvitedEmail = normalizeEmail(invitedEmail);
+  if (!normalizedInvitedEmail) {
+    throw new Error("An invite email is required.");
+  }
+
   const requestedPermissions = normalizePermissions(permissions);
   const payload = {
     coachId,
-    athleteId,
+    ...(athleteId ? { athleteId } : {}),
+    invitedEmail: normalizedInvitedEmail,
     status: "pending",
     inviteCode: crypto.randomBytes(24).toString("base64url"),
     inviteExpiresAt: new Date(Date.now() + INVITE_TTL_MS),
     permissions: requestedPermissions,
     requestedPermissions,
   };
-  const existing = await findLink({ coachId, athleteId });
+  const existing = athleteId
+    ? await findLink({ coachId, athleteId })
+    : await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
 
   if (existing) {
     return updateLink(existing.id, payload);
@@ -125,6 +137,43 @@ async function createOrRefreshInvite({ coachId, athleteId, permissions }) {
   const created = toFallbackLink(payload, fallbackLinks.length);
   fallbackLinks.push(created);
   return created;
+}
+
+async function claimPendingInvitesForAthlete(athlete) {
+  if (!athlete || !hasUserRole(athlete, "athlete")) return [];
+
+  const athleteId = getId(athlete);
+  const invitedEmail = normalizeEmail(athlete.email);
+  if (!athleteId || !invitedEmail) return [];
+
+  if (isDatabaseConnected()) {
+    const pendingLinks = await CoachAthleteLink.find({
+      invitedEmail,
+      status: "pending",
+      $or: [{ athleteId: { $exists: false } }, { athleteId: null }],
+    }).lean();
+
+    return Promise.all(
+      pendingLinks.map((link) =>
+        CoachAthleteLink.findByIdAndUpdate(link._id, { $set: { athleteId } }, { new: true, runValidators: true }).lean()
+          .then(normalizeDocument),
+      ),
+    );
+  }
+
+  const claimed = [];
+  fallbackLinks.forEach((link) => {
+    if (
+      link.status === "pending" &&
+      !link.athleteId &&
+      normalizeEmail(link.invitedEmail) === invitedEmail
+    ) {
+      link.athleteId = athleteId;
+      link.updatedAt = new Date().toISOString();
+      claimed.push(link);
+    }
+  });
+  return claimed;
 }
 
 async function getActiveLink(coachId, athleteId) {
@@ -212,6 +261,7 @@ function serializeLink(link, athlete, coach) {
     permissions: normalizePermissions(link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }),
     requestedPermissions: normalizePermissions(link.requestedPermissions || link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }),
     inviteExpiresAt: link.inviteExpiresAt,
+    invitedEmail: link.invitedEmail,
     createdAt: link.createdAt,
     updatedAt: link.updatedAt,
     athlete: athlete ? { id: getId(athlete), name: athlete.name, email: athlete.email } : undefined,
@@ -227,6 +277,7 @@ module.exports = {
   DEFAULT_PERMISSIONS,
   INVITE_TTL_MS,
   createOrRefreshInvite,
+  claimPendingInvitesForAthlete,
   findAthleteByEmail,
   findLink,
   findUserById,

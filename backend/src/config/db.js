@@ -2,6 +2,19 @@ const mongoose = require("mongoose");
 const { config, assertProductionConfig } = require("./env");
 
 let connectionPromise = null;
+let coachLinkIndexesPromise = null;
+
+async function syncCoachLinkIndexes() {
+  if (!isDatabaseConnected()) return;
+  if (!coachLinkIndexesPromise) {
+    const CoachAthleteLink = require("../models/CoachAthleteLink");
+    coachLinkIndexesPromise = CoachAthleteLink.syncIndexes().catch((error) => {
+      coachLinkIndexesPromise = null;
+      throw error;
+    });
+  }
+  await coachLinkIndexesPromise;
+}
 
 async function connectDatabase() {
   assertProductionConfig();
@@ -27,8 +40,9 @@ async function connectDatabase() {
       minPoolSize: 0,
       serverApi: { version: "1" },
     })
-    .then(() => {
+    .then(async () => {
       console.log("Connected to MongoDB");
+      await syncCoachLinkIndexes();
       return true;
     })
     .catch((error) => {

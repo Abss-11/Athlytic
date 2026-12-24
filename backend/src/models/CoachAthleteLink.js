@@ -13,7 +13,9 @@ const permissionsSchema = new mongoose.Schema(
 const coachAthleteLinkSchema = new mongoose.Schema(
   {
     coachId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    athleteId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // Pending invites may exist before the recipient creates an athlete workspace.
+    athleteId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    invitedEmail: { type: String, required: true, lowercase: true, trim: true },
     status: { type: String, enum: ["pending", "active", "revoked"], required: true, default: "pending" },
     inviteCode: { type: String, unique: true, sparse: true },
     inviteExpiresAt: { type: Date },
@@ -23,7 +25,14 @@ const coachAthleteLinkSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-coachAthleteLinkSchema.index({ coachId: 1, athleteId: 1 }, { unique: true });
+coachAthleteLinkSchema.index(
+  { coachId: 1, athleteId: 1 },
+  {
+    name: "coach_athlete_active_unique",
+    unique: true,
+    partialFilterExpression: { athleteId: { $exists: true } },
+  },
+);
 coachAthleteLinkSchema.index(
   { inviteExpiresAt: 1 },
   { expireAfterSeconds: 0, partialFilterExpression: { status: "pending" } },

@@ -5,6 +5,7 @@ const { sampleUsers } = require("../data/sampleData");
 const User = require("../models/User");
 const { isDatabaseConnected } = require("../config/db");
 const { getUserRoles, SUPPORTED_ROLES } = require("../utils/userRoles");
+const { claimPendingInvitesForAthlete } = require("../utils/coachAccess");
 
 const router = express.Router();
 const supportedRoles = new Set(SUPPORTED_ROLES);
@@ -81,6 +82,10 @@ router.post("/register", async (req, res) => {
       existingUser.roles = nextRoles;
     }
 
+    if (normalizedRole === "athlete") {
+      await claimPendingInvitesForAthlete(updatedUser);
+    }
+
     return res.status(200).json({
       message: `${normalizedRole === "coach" ? "Coach" : "Athlete"} workspace added to your existing account.`,
       token: generateToken(updatedUser, normalizedRole),
@@ -118,6 +123,10 @@ router.post("/register", async (req, res) => {
       });
     } else {
       sampleUsers.push(newUser);
+    }
+
+    if (normalizedRole === "athlete") {
+      await claimPendingInvitesForAthlete(savedUser);
     }
   } catch (error) {
     if (error?.code === 11000) {

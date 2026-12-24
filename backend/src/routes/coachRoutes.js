@@ -67,7 +67,9 @@ async function getCoachLinksWithAthletes(coachId, statuses = ["active"]) {
   const rows = await Promise.all(
     links.map(async (link) => ({ link, athlete: await getAthleteOrNotFound(link.athleteId) })),
   );
-  return rows.filter((row) => hasUserRole(row.athlete, "athlete"));
+  return rows.filter((row) =>
+    hasUserRole(row.athlete, "athlete") || (row.link.status === "pending" && Boolean(row.link.invitedEmail)),
+  );
 }
 
 async function getAthleteLinksWithCoaches(athleteId) {
@@ -100,12 +102,12 @@ router.get("/invites/:code", async (req, res) => {
 
   const coach = await findUserById(link.coachId);
   const athlete = await findUserById(link.athleteId);
-  if (!coach || !hasUserRole(coach, "coach") || !athlete || !hasUserRole(athlete, "athlete")) {
+  if (!coach || !hasUserRole(coach, "coach")) {
     return res.status(404).json({ message: "This invite is no longer available." });
   }
 
   return res.json({
-    invite: serializeLink(link, null, coach),
+    invite: serializeLink(link, athlete && hasUserRole(athlete, "athlete") ? athlete : null, coach),
     requestedPermissions: normalizePermissions(link.requestedPermissions || link.permissions),
   });
 });
@@ -116,7 +118,14 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
     return res.status(404).json({ message: "This invite is invalid or has expired." });
   }
 
-  if (String(link.athleteId) !== String(req.user.sub)) {
+  const currentAthlete = await findUserById(req.user.sub);
+  const invitedEmail = String(link.invitedEmail || "").trim().toLowerCase();
+  const currentEmail = String(currentAthlete?.email || req.user.email || "").trim().toLowerCase();
+  const belongsToCurrentAthlete = link.athleteId
+    ? String(link.athleteId) === String(req.user.sub)
+    : invitedEmail && invitedEmail === currentEmail;
+
+  if (!belongsToCurrentAthlete) {
     return res.status(403).json({ message: "This invite belongs to another athlete account." });
   }
 
@@ -137,6 +146,7 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
   const requestedPermissions = normalizePermissions(link.requestedPermissions || link.permissions);
   const selectedPermissions = normalizePermissions(req.body?.permissions || requestedPermissions, requestedPermissions);
   const updated = await updateLink(link.id, {
+    ...(link.athleteId ? {} : { athleteId: req.user.sub }),
     status: "active",
     permissions: capPermissions(requestedPermissions, selectedPermissions),
     ...clearInviteFields(),
@@ -189,15 +199,16 @@ router.post("/invites", async (req, res) => {
   if (!athleteEmail) {
     return res.status(400).json({ message: "Athlete email is required." });
   }
+  if (!/^\S+@\S+\.\S+$/.test(athleteEmail)) {
+    return res.status(400).json({ message: "Enter a valid athlete email address." });
+  }
 
   const athlete = await findAthleteByEmail(athleteEmail);
-  if (!athlete) {
-    return res.status(404).json({ message: "No athlete account was found for that email." });
-  }
 
   const link = await createOrRefreshInvite({
     coachId: req.user.sub,
-    athleteId: athlete._id ? String(athlete._id) : athlete.id,
+    athleteId: athlete?._id ? String(athlete._id) : athlete?.id,
+    invitedEmail: athleteEmail,
     permissions: req.body?.permissions,
   });
   const coach = await findUserById(req.user.sub);

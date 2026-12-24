@@ -248,6 +248,65 @@ test("one email remains one account while athlete and coach workspaces are switc
   assert.deepEqual(coachRoster.body.athletes, []);
 });
 
+test("a coach can invite a new email and the registered athlete can accept performance-only access", async () => {
+  const unique = Date.now();
+  const coach = await register("Personal Gmail Coach", `coach.personal.${unique}@gmail.com`, "coach");
+  const coachClient = asUser(coach.token);
+  const invitedEmail = `athlete.college.${unique}@college.example.edu`;
+
+  const createdInvite = await coachClient.post("/api/coach/invites").send({
+    athleteEmail: invitedEmail,
+    permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
+  });
+  assert.equal(createdInvite.status, 201);
+  assert.equal(createdInvite.body.invite.invitedEmail, invitedEmail);
+  assert.equal(Object.hasOwn(createdInvite.body.invite, "athlete"), false);
+  assert.equal(createdInvite.body.invite.requestedPermissions.performance, true);
+  assert.equal(createdInvite.body.invite.requestedPermissions.nutrition, false);
+
+  const inviteCode = createdInvite.body.invite.inviteCode;
+  const publicInvite = await request(app).get(`/api/coach/invites/${inviteCode}`);
+  assert.equal(publicInvite.status, 200);
+  assert.equal(publicInvite.body.invite.coach.email, coach.user.email);
+  assert.equal(publicInvite.body.invite.invitedEmail, invitedEmail);
+
+  const pendingLinks = await coachClient.get("/api/coach/links");
+  assert.equal(pendingLinks.status, 200);
+  assert.equal(pendingLinks.body.links[0].invitedEmail, invitedEmail);
+  assert.equal(pendingLinks.body.links[0].status, "pending");
+
+  const athlete = await register("College Athlete", invitedEmail, "athlete");
+  const athleteClient = asUser(athlete.token);
+  const accepted = await athleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({
+    decision: "accept",
+    permissions: { performance: true, nutrition: true, biomarkers: true, medicalNotes: true },
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.body.link.status, "active");
+  assert.equal(accepted.body.link.permissions.performance, true);
+  assert.equal(accepted.body.link.permissions.nutrition, false);
+  assert.equal(accepted.body.link.permissions.biomarkers, false);
+  assert.equal(accepted.body.link.permissions.medicalNotes, false);
+
+  const roster = await coachClient.get("/api/coach/athletes");
+  assert.equal(roster.status, 200);
+  assert.equal(roster.body.athletes.length, 1);
+  assert.equal(roster.body.athletes[0].email, invitedEmail);
+  assert.deepEqual(roster.body.athletes[0].permissions, {
+    performance: true,
+    nutrition: false,
+    biomarkers: false,
+    medicalNotes: false,
+  });
+
+  const performance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(performance.status, 200);
+  assert.ok(Array.isArray(performance.body.workouts));
+  assert.equal(Object.hasOwn(performance.body, "nutrition"), false);
+  assert.equal(Object.hasOwn(performance.body, "biomarkers"), false);
+  assert.equal(Object.hasOwn(performance.body.athlete.profile, "medicalNotes"), false);
+});
+
 test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {
   const unique = Date.now();
   const athlete = await register("Data Integrity Athlete", `data-${unique}@example.com`, "athlete");

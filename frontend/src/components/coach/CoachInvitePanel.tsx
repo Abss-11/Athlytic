@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import axios from "axios";
 import { coachApi } from "../../api/api";
 import { useToast } from "../../context/ToastContext";
 import Button from "../ui/Button";
@@ -18,6 +19,7 @@ type LinkItem = {
   permissions: Permissions;
   requestedPermissions?: Permissions;
   athlete?: { name: string; email: string };
+  invitedEmail?: string;
   inviteUrl?: string;
 };
 
@@ -27,6 +29,10 @@ const permissionLabels: { key: keyof Permissions; label: string; description: st
   { key: "biomarkers", label: "Biomarkers", description: "Lab results and biomarker history" },
   { key: "medicalNotes", label: "Medical notes", description: "Illness, injury, allergies, and medical notes" },
 ];
+
+function getApiError(error: unknown, fallback: string) {
+  return axios.isAxiosError(error) ? error.response?.data?.message || fallback : fallback;
+}
 
 export default function CoachInvitePanel() {
   const { pushToast } = useToast();
@@ -40,8 +46,8 @@ export default function CoachInvitePanel() {
     try {
       const response = await coachApi.getLinks();
       setLinks((response.data.links || []) as LinkItem[]);
-    } catch {
-      pushToast("Could not load coach consent links.", "error");
+    } catch (error) {
+      pushToast(getApiError(error, "Could not load coach consent links."), "error");
     } finally {
       setIsLoading(false);
     }
@@ -67,8 +73,8 @@ export default function CoachInvitePanel() {
       setAthleteEmail("");
       pushToast(inviteUrl ? "Invite created and copied to your clipboard." : "Invite created.", "success");
       await loadLinks();
-    } catch {
-      pushToast("Could not create the coach invite.", "error");
+    } catch (error) {
+      pushToast(getApiError(error, "Could not create the coach invite."), "error");
     } finally {
       setIsCreating(false);
     }
@@ -88,8 +94,8 @@ export default function CoachInvitePanel() {
       await coachApi.revokeLink(id);
       pushToast("Coach access revoked.", "success");
       await loadLinks();
-    } catch {
-      pushToast("Could not revoke this link.", "error");
+    } catch (error) {
+      pushToast(getApiError(error, "Could not revoke this link."), "error");
     }
   }
 
@@ -148,8 +154,11 @@ export default function CoachInvitePanel() {
             {links.map((link) => (
               <div key={link.id} className="surface-tile flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="font-semibold text-app-text">{link.athlete?.name || "Athlete"}</p>
-                  <p className="text-xs text-app-text-soft">{link.athlete?.email}</p>
+                  <p className="font-semibold text-app-text">{link.athlete?.name || (link.status === "pending" ? "Invite recipient" : "Athlete")}</p>
+                  <p className="text-xs text-app-text-soft">{link.athlete?.email || link.invitedEmail}</p>
+                  {link.status === "pending" && !link.athlete ? (
+                    <p className="mt-1 text-xs leading-5 text-app-text-soft">They can register with this email, then accept the invite.</p>
+                  ) : null}
                   <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-app-text-soft">{link.status}</p>
                   <p className="mt-2 text-xs leading-5 text-app-text-soft">
                     Consent: {permissionLabels.map((permission) => `${permission.label} ${link.permissions?.[permission.key] ? "on" : "off"}`).join(" · ")}

@@ -16,6 +16,7 @@ type Permissions = {
 type Invite = {
   coach?: { name: string; email: string };
   athlete?: { name: string; email: string };
+  invitedEmail?: string;
   requestedPermissions: Permissions;
 };
 
@@ -69,6 +70,8 @@ export default function CoachConsentPage() {
     navigate(path);
   }
 
+  const canRespond = user?.role === "athlete";
+
   async function respond(decision: "accept" | "decline") {
     if (!user) {
       continueToLogin("/login");
@@ -99,6 +102,9 @@ export default function CoachConsentPage() {
             <p className="mt-5 text-base leading-7 text-app-text-soft">
               <span className="font-semibold text-app-text">{invite.coach?.name || "Your coach"}</span> is requesting access to your Athlytic account. Nothing is shared until you accept.
             </p>
+            {invite.invitedEmail ? (
+              <p className="mt-2 text-sm text-app-text-soft">Invite sent to <span className="font-semibold text-app-text">{invite.invitedEmail}</span>. Use that email when you log in or register.</p>
+            ) : null}
             <div className="mt-6 grid gap-3">
               {permissionLabels.map((permission) => (
                 <label key={permission.key} className="surface-tile flex cursor-pointer gap-3">
@@ -122,7 +128,7 @@ export default function CoachConsentPage() {
             <p className="mt-5 text-xs leading-5 text-app-text-soft">
               You can change any visibility setting later from Profile, or revoke this coach completely at any time.
             </p>
-            {user ? (
+            {canRespond ? (
               <div className="mt-7 flex flex-wrap gap-3">
                 <Button type="button" variant="secondary" onClick={() => void respond("accept")} disabled={isSubmitting}>
                   {isSubmitting ? "Saving..." : "Accept selected access"}
@@ -133,7 +139,7 @@ export default function CoachConsentPage() {
               </div>
             ) : (
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Button type="button" variant="secondary" onClick={() => continueToLogin("/login")}>Log in to respond</Button>
+                <Button type="button" variant="secondary" onClick={() => continueToLogin("/login")}>{user ? "Switch to athlete workspace" : "Log in to respond"}</Button>
                 <button type="button" className="text-sm font-semibold text-app-primary" onClick={() => continueToLogin("/signup")}>
                   Create an athlete account
                 </button>
