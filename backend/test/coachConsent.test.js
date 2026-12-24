@@ -161,6 +161,35 @@ test("fresh athlete receives consistent not-enough-data state", async () => {
   assert.doesNotMatch(JSON.stringify(notifications.body), /All Good|Prioritize recovery/);
 });
 
+test("readiness, recovery, body battery, and alerts use the same live signal", async () => {
+  const unique = Date.now();
+  const athlete = await register("Signal Athlete", `signal-${unique}@example.com`, "athlete");
+  const client = asUser(athlete.token);
+
+  const workout = await client.post("/api/workouts").send({
+    focus: "Easy run",
+    sets: 1,
+    reps: 1,
+    durationMinutes: 45,
+    intensity: "Low",
+  });
+  assert.equal(workout.status, 201);
+  const sleep = await client.post("/api/sleep").send({ hours: 8, note: "Regression fixture" });
+  assert.equal(sleep.status, 201);
+
+  const dashboard = await client.get("/api/dashboard/athlete");
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.body.readinessScore, dashboard.body.metrics.readinessScore);
+  assert.equal(dashboard.body.metrics.recoveryScore, dashboard.body.metrics.readinessScore);
+  assert.equal(dashboard.body.metrics.bodyBatteryScore, dashboard.body.metrics.readinessScore);
+  assert.doesNotMatch(JSON.stringify(dashboard.body.aiInsights), /bloodwork|lab results/i);
+
+  const notifications = await client.get("/api/dashboard/notifications");
+  assert.equal(notifications.status, 200);
+  const titles = notifications.body.map((notification) => notification.title);
+  assert.equal(titles.includes("All Good") && titles.includes("Prioritize recovery"), false);
+});
+
 test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {
   const unique = Date.now();
   const athlete = await register("Data Integrity Athlete", `data-${unique}@example.com`, "athlete");
