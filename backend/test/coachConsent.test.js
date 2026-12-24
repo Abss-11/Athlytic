@@ -49,6 +49,14 @@ test("coach access requires athlete consent and respects every permission toggle
   const unlinkedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(unlinkedPerformance.status, 403);
 
+  const unlinkedGoalWrite = await coachClient.post(`/api/coach/athletes/${athlete.user.id}/goals`).send({
+    title: "Private goal",
+    category: "strength",
+    targetValue: 10,
+    unit: "kg",
+  });
+  assert.equal(unlinkedGoalWrite.status, 403);
+
   const unlinkedNotes = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "private" });
   assert.equal(unlinkedNotes.status, 403);
 
