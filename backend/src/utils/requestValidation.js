@@ -871,6 +871,7 @@ function validateBiomarkerInput(raw = {}) {
         const sourceSnippet = parseText(rawFinding.sourceSnippet);
         const reason = parseText(rawFinding.reason);
         const confidence = parseText(rawFinding.confidence);
+        const confidencePercent = rawFinding.confidencePercent === undefined ? null : parseNumber(rawFinding.confidencePercent);
         const plausibility = parseText(rawFinding.plausibility);
         const reviewRequired = parseBoolean(rawFinding.reviewRequired);
 
@@ -887,6 +888,10 @@ function validateBiomarkerInput(raw = {}) {
         else finding.sourceSnippet = sourceSnippet;
         if (!allowedConfidence.has(confidence)) addError(errors, `markerFindings.${key}.confidence`, "confidence must be high, medium, or low.");
         else finding.confidence = confidence;
+        if (rawFinding.confidencePercent !== undefined) {
+          if (confidencePercent === null || confidencePercent < 0 || confidencePercent > 100) addError(errors, `markerFindings.${key}.confidencePercent`, "confidencePercent must be a number from 0 to 100.");
+          else finding.confidencePercent = confidencePercent;
+        }
         if (!allowedPlausibility.has(plausibility)) addError(errors, `markerFindings.${key}.plausibility`, "plausibility is invalid.");
         else finding.plausibility = plausibility;
         if (reviewRequired === null) addError(errors, `markerFindings.${key}.reviewRequired`, "reviewRequired must be true or false.");

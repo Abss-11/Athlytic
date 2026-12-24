@@ -12,15 +12,17 @@ const NutritionPage = lazy(() => import("./pages/NutritionPage"));
 const WorkoutPage = lazy(() => import("./pages/WorkoutPage"));
 const RunningPage = lazy(() => import("./pages/RunningPage"));
 const GoalsPage = lazy(() => import("./pages/GoalsPage"));
-const CommunityPage = lazy(() => import("./pages/CommunityPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const IntegrationsPage = lazy(() => import("./pages/IntegrationsPage"));
 const BiomarkersPage = lazy(() => import("./pages/BiomarkersPage"));
 const CoachConsentPage = lazy(() => import("./pages/CoachConsentPage"));
+const CoachPilotPage = lazy(() => import("./pages/CoachPilotPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
 const TrustPage = lazy(() => import("./pages/TrustPage"));
+const HelpPage = lazy(() => import("./pages/HelpPage"));
+const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
 
 function DocumentTitle({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
@@ -48,17 +50,19 @@ export default function App() {
         <Route path="/terms" element={<DocumentTitle title="Terms | Athlytic"><TrustPage kind="terms" /></DocumentTitle>} />
         <Route path="/refunds" element={<DocumentTitle title="Refunds | Athlytic"><TrustPage kind="refunds" /></DocumentTitle>} />
         <Route path="/support" element={<DocumentTitle title="Support | Athlytic"><TrustPage kind="support" /></DocumentTitle>} />
+        <Route path="/help" element={<DocumentTitle title="Help and FAQ | Athlytic"><HelpPage /></DocumentTitle>} />
+        <Route path="/changelog" element={<DocumentTitle title="Changelog | Athlytic"><ChangelogPage /></DocumentTitle>} />
         <Route path="/coach-consent" element={<DocumentTitle title="Coach consent | Athlytic"><CoachConsentPage /></DocumentTitle>} />
 
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DocumentTitle title="Dashboard | Athlytic"><AthleteDashboardPage /></DocumentTitle>} />
           <Route path="/onboarding" element={<DocumentTitle title="Onboarding | Athlytic"><OnboardingPage /></DocumentTitle>} />
           <Route path="/coach" element={<DocumentTitle title="Coach portal | Athlytic"><CoachDashboardPage /></DocumentTitle>} />
+          <Route path="/coach/pilot" element={<DocumentTitle title="Coach Invite Pilot | Athlytic"><CoachPilotPage /></DocumentTitle>} />
           <Route path="/nutrition" element={<DocumentTitle title="Nutrition | Athlytic"><NutritionPage /></DocumentTitle>} />
           <Route path="/workouts" element={<DocumentTitle title="Workouts | Athlytic"><WorkoutPage /></DocumentTitle>} />
           <Route path="/running" element={<DocumentTitle title="Running | Athlytic"><RunningPage /></DocumentTitle>} />
           <Route path="/goals" element={<DocumentTitle title="Goals | Athlytic"><GoalsPage /></DocumentTitle>} />
-          <Route path="/community" element={<DocumentTitle title="Community | Athlytic"><CommunityPage /></DocumentTitle>} />
           <Route path="/profile" element={<DocumentTitle title="Profile | Athlytic"><ProfilePage /></DocumentTitle>} />
           <Route path="/reports" element={<DocumentTitle title="Reports | Athlytic"><ReportsPage /></DocumentTitle>} />
           <Route path="/integrations" element={<DocumentTitle title="Integrations | Athlytic"><IntegrationsPage /></DocumentTitle>} />

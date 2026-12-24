@@ -72,8 +72,8 @@ export default function CommunityPage() {
       <PageHeader
         eyebrow="Athlete community"
         title="Celebrate progress, follow athletes, and share the work behind your best performances."
-        description="Share progress updates with the community feed. Challenges, badges, and leaderboards are not live until there are participating users."
-        badge="Challenges unavailable"
+        description="The community pilot is not open yet. Your private training, nutrition, sleep, and goal logs remain available from the dashboard."
+        badge="Pilot closed"
       />
 
       <PageSummaryCard
@@ -86,7 +86,7 @@ export default function CommunityPage() {
           { label: "Engagement", value: `${posts.reduce((total, post) => total + post.likes, 0)}`, detail: "Total likes in the feed" },
           { label: "Feed", value: posts.length > 0 ? "Active" : "Quiet", detail: posts.length > 0 ? "Updates are visible" : "No community posts yet" },
           { label: "Your next move", value: "Post", detail: "Share a win or lesson" },
-          { label: "Challenges", value: "Unavailable", detail: "No challenge system is live yet" },
+          { label: "Access", value: "Pilot closed", detail: "Community access will open after a real user cohort is ready" },
         ]}
         action="Focus composer"
         onAction={() => postInputRef.current?.focus()}
@@ -106,7 +106,7 @@ export default function CommunityPage() {
           <div className="mt-5 grid gap-4">
             {posts.length === 0 ? (
               <div className="rounded-3xl bg-app-surface-strong p-5 text-sm text-app-text-soft">
-                No community posts yet. Share your first update to start the feed. Challenges will remain unavailable until the community has participating users.
+                Community sharing is paused while the pilot cohort is being prepared.
               </div>
             ) : (
               posts.map((post) => (

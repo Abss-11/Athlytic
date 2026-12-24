@@ -14,7 +14,6 @@ const navItems = [
   { label: "Nutrition", path: "/nutrition", icon: "◒" },
   { label: "Running", path: "/running", icon: "↗" },
   { label: "Goals", path: "/goals", icon: "◎" },
-  { label: "Community", path: "/community", icon: "✦" },
   { label: "Reports", path: "/reports", icon: "▤" },
   { label: "Integrations", path: "/integrations", icon: "◇" },
   { label: "Biomarkers", path: "/biomarkers", icon: "◌" },
@@ -226,19 +225,34 @@ export default function AppShell() {
               </NavLink>
             ))}
             {user?.role === "coach" ? (
-              <NavLink
-                to="/coach"
-                className={({ isActive }) =>
-                  `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
-                    isActive
-                      ? "bg-gradient-to-r from-app-accent to-app-accent-strong text-slate-950 shadow-soft"
-                      : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
-                  }`
-                }
-              >
-                <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">◈</span>
-                Coach Portal
-              </NavLink>
+              <>
+                <NavLink
+                  to="/coach"
+                  className={({ isActive }) =>
+                    `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
+                      isActive
+                        ? "bg-gradient-to-r from-app-accent to-app-accent-strong text-slate-950 shadow-soft"
+                        : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
+                    }`
+                  }
+                >
+                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">◈</span>
+                  Coach Portal
+                </NavLink>
+                <NavLink
+                  to="/coach/pilot"
+                  className={({ isActive }) =>
+                    `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
+                      isActive
+                        ? "bg-app-accent/16 text-app-text ring-1 ring-inset ring-app-accent/40"
+                        : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
+                    }`
+                  }
+                >
+                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">+</span>
+                  Invite Pilot
+                </NavLink>
+              </>
             ) : null}
           </nav>
 
@@ -281,7 +295,7 @@ export default function AppShell() {
           </div>
         </aside>
 
-        <main className="flex-1">
+        <main className="min-w-0 flex-1">
           <div className="glass-panel flex min-h-[calc(100vh-2rem)] flex-col overflow-hidden">
             <div className="relative z-50 border-b border-app-border/80 bg-app-surface/58 px-5 py-4 backdrop-blur md:px-8">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -320,7 +334,7 @@ export default function AppShell() {
                       </div>
                     )}
                   </div>
-                  <Button>Sync metrics</Button>
+                  <Button variant="ghost" onClick={() => navigate("/integrations")}>View integrations</Button>
                 </div>
               </div>
             </div>

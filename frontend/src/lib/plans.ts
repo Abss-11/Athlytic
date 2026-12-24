@@ -21,7 +21,7 @@ export const plans: Plan[] = [
     cadence: "forever",
     tagline: "Start tracking",
     description: "Core logging for athletes building a consistent training habit.",
-    features: ["Workout, running, nutrition, and goals logs", "Basic dashboard", "Starter progress charts", "Community access"],
+    features: ["Workout, running, nutrition, and goals logs", "Basic dashboard", "Starter progress charts", "Manual data entry"],
     limitations: ["Free history limit: not enforced in this preview", "No PDF exports", "No advanced reports"],
   },
   {

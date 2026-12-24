@@ -23,7 +23,7 @@ type OnboardingForm = {
   allergies: string;
   recentIllness: string;
   recentInjuries: string;
-  firstAction: "workout" | "nutrition" | "integrations";
+  firstAction: "workout" | "nutrition" | "sleep";
 };
 
 const selectClassName =
@@ -150,7 +150,7 @@ export default function OnboardingPage() {
       replaceUser(response.data.user);
       setMacroPlan(response.data.macroPlan as MacroPlan);
       pushToast("Onboarding complete. Personalized plan is now active.", "success");
-      navigate(form.firstAction === "nutrition" ? "/nutrition" : form.firstAction === "integrations" ? "/integrations" : "/workouts");
+      navigate(form.firstAction === "nutrition" ? "/nutrition" : form.firstAction === "sleep" ? "/dashboard" : "/workouts");
     } catch (error) {
       if (axios.isAxiosError(error)) {
         pushToast(error.response?.data?.message || "Could not save onboarding data.", "error");
@@ -185,7 +185,7 @@ export default function OnboardingPage() {
             <p className="field-label">Athlete onboarding</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight text-app-text">Set up your performance profile</h1>
             <p className="mt-3 text-sm leading-7 text-app-text-soft">
-              Three short steps turn an empty dashboard into a useful first week.
+              Three short steps turn an empty dashboard into a useful first week, then send you straight to a first log.
             </p>
             <div className="mt-6 grid gap-3">
               {["Goal + sport", "Body metrics", "First action"].map((label, index) => (
@@ -321,12 +321,13 @@ export default function OnboardingPage() {
                   onChange={(event) => setForm((current) => ({ ...current, recentInjuries: event.target.value }))}
                 />
                 <div className="md:col-span-2">
-                  <p className="mb-3 text-sm font-semibold text-app-text">Choose your first action</p>
+                  <p className="mb-1 text-sm font-semibold text-app-text">Choose your first action</p>
+                  <p className="mb-3 text-xs leading-5 text-app-text-soft">Save your profile and you will land directly in the selected log flow. The first entry should take less than a minute.</p>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {[
                       { value: "workout", label: "Log a workout", detail: "Start your training history" },
                       { value: "nutrition", label: "Log a meal", detail: "Start your fueling history" },
-                      { value: "integrations", label: "View integrations", detail: "Device connections are coming soon" },
+                      { value: "sleep", label: "Log sleep", detail: "Add hours in under a minute" },
                     ].map((action) => (
                       <button
                         key={action.value}

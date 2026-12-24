@@ -31,6 +31,7 @@ test("golden CBC fixture extracts values, metadata, and evidence", async () => {
   assert.equal(parsed.markerFindings.hemoglobin.plausibility, "within_range");
   assert.match(parsed.markerFindings.hemoglobin.sourceSnippet, /Haemoglobin 9\.7/i);
   assert.equal(parsed.markerFindings.hemoglobin.unit, "g/dL");
+  assert.equal(parsed.markerFindings.hemoglobin.confidencePercent, 95);
 });
 
 test("image OCR retains the raw value and flags it instead of repairing it", async () => {
@@ -61,6 +62,7 @@ test("biomarker evidence is persisted and malformed evidence is rejected", async
     observedUnit: "g/dL",
     sourceSnippet: "Haemoglobin 9.7 g/dL 13.0 - 17.0",
     confidence: "high",
+    confidencePercent: 95,
     plausibility: "within_range",
     reviewRequired: false,
     reason: "Value and unit matched the report text and parser sanity range.",

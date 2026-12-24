@@ -61,6 +61,10 @@ interface BiomarkerLog {
   markerFindings?: Record<string, BiomarkerFinding>;
 }
 
+function confidencePercent(finding: BiomarkerFinding) {
+  return finding.confidencePercent ?? (finding.confidence === "high" ? 95 : finding.confidence === "medium" ? 70 : 35);
+}
+
 type BiomarkerForm = Record<BiomarkerKey, string> & {
   date: string;
   collectionTime: string;
@@ -330,7 +334,7 @@ export default function BiomarkersPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-app-text">{field?.label || key}</span>
                           <span className={finding.reviewRequired ? "font-bold text-amber-700" : "font-bold text-emerald-700"}>
-                            {finding.confidence} confidence · {finding.plausibility.replace("_", " ")}
+                            {confidencePercent(finding)}% confidence · {finding.plausibility.replace("_", " ")}
                           </span>
                         </div>
                         <p className="mt-1 text-app-text-soft">Detected: {finding.value} {finding.unit}{finding.observedUnit && finding.observedUnit !== finding.unit ? ` · report unit: ${finding.observedUnit}` : ""}</p>
@@ -485,7 +489,7 @@ export default function BiomarkersPage() {
                     const field = BIOMARKER_FIELDS.find((candidate) => candidate.key === key);
                     return (
                       <div key={`evidence-${key}`} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-app-text-soft">
-                        <p className="font-bold text-amber-800">Review imported {field?.label || key} · {finding.confidence} confidence</p>
+                        <p className="font-bold text-amber-800">Review imported {field?.label || key} · {confidencePercent(finding)}% confidence</p>
                         <p className="mt-1">{finding.reason}</p>
                         <p className="mt-1">Evidence: {finding.sourceSnippet}</p>
                       </div>

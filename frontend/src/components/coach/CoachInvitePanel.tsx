@@ -15,6 +15,7 @@ type LinkItem = {
   id: string;
   status: "pending" | "active" | "revoked";
   permissions: Permissions;
+  requestedPermissions?: Permissions;
   athlete?: { name: string; email: string };
   inviteUrl?: string;
 };
@@ -148,6 +149,14 @@ export default function CoachInvitePanel() {
                   <p className="font-semibold text-app-text">{link.athlete?.name || "Athlete"}</p>
                   <p className="text-xs text-app-text-soft">{link.athlete?.email}</p>
                   <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-app-text-soft">{link.status}</p>
+                  <p className="mt-2 text-xs leading-5 text-app-text-soft">
+                    Consent: {permissionLabels.map((permission) => `${permission.label} ${link.permissions?.[permission.key] ? "on" : "off"}`).join(" · ")}
+                  </p>
+                  {link.status === "pending" && link.requestedPermissions ? (
+                    <p className="mt-1 text-xs leading-5 text-app-text-soft">
+                      Requested: {permissionLabels.filter((permission) => link.requestedPermissions?.[permission.key]).map((permission) => permission.label).join(", ") || "No permissions"}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {link.inviteUrl ? (

@@ -16,7 +16,6 @@ export default function QuickLog({
     { label: "Meal", icon: "M", path: "/nutrition" },
     { label: "Sleep", icon: "S", path: "/dashboard" },
     { label: "Goal", icon: "G", path: "/goals" },
-    { label: "Note", icon: "N", path: "/community" },
   ];
 
   return (

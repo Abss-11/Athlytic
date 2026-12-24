@@ -400,7 +400,7 @@ export default function AthleteDashboardPage() {
               {[
                 ["1", "Goal + sport", "Choose what you are training for."],
                 ["2", "Body metrics", "Explain your personalized targets."],
-                ["3", "First action", "Log a workout, meal, or view integrations."],
+                ["3", "First action", "Log a workout, meal, or sleep entry."],
               ].map(([number, title, detail]) => (
                 <div key={number} className="surface-tile">
                   <div className="flex items-start gap-3">
@@ -549,7 +549,10 @@ export default function AthleteDashboardPage() {
         </div>
 
         <div className="grid gap-6">
-          <TrainingHeatmap values={(workoutChartData.datasets?.[0]?.data || []).map((value) => Number(value))} />
+          <TrainingHeatmap
+            labels={workoutChartData.labels?.map((label) => String(label))}
+            values={(workoutChartData.datasets?.[0]?.data || []).map((value) => Number(value))}
+          />
 
           <Card>
             <h3 className="text-lg font-semibold text-app-text">Today plan</h3>

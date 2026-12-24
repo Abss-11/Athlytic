@@ -5,6 +5,8 @@ const links = [
   { label: "Terms", path: "/terms" },
   { label: "Refunds", path: "/refunds" },
   { label: "Support", path: "/support" },
+  { label: "Help / FAQ", path: "/help" },
+  { label: "Changelog", path: "/changelog" },
 ];
 
 export default function SiteFooter() {

@@ -46,6 +46,7 @@ export type BiomarkerFinding = {
   observedUnit?: string;
   sourceSnippet: string;
   confidence: BiomarkerConfidence;
+  confidencePercent: number;
   plausibility: BiomarkerPlausibility;
   reviewRequired: boolean;
   reason: string;
@@ -270,6 +271,7 @@ function extractMetrics(text: string, imageOcr = false): {
       : imageOcr || !observedUnit
         ? "medium"
         : "high";
+    const confidencePercent = confidence === "high" ? 95 : confidence === "medium" ? 70 : 35;
     const reasons: string[] = [];
     if (imageOcr) reasons.push("Image OCR requires manual review.");
     if (!observedUnit) reasons.push("No report unit was detected.");
@@ -283,6 +285,7 @@ function extractMetrics(text: string, imageOcr = false): {
       ...(observedUnit ? { observedUnit } : {}),
       sourceSnippet,
       confidence,
+      confidencePercent,
       plausibility,
       reviewRequired: confidence !== "high",
       reason: reasons.join(" "),

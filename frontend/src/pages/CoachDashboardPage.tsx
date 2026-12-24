@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   ResponsiveContainer,
@@ -98,6 +98,7 @@ function isGoalCategory(value: string): value is GoalCategory {
 }
 
 export default function CoachDashboardPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { pushToast } = useToast();
   const [summary, setSummary] = useState({
@@ -294,6 +295,12 @@ export default function CoachDashboardPage() {
         action="Review queue"
         onAction={() => document.querySelector("h3")?.scrollIntoView({ behavior: "smooth", block: "center" })}
       />
+
+      <div className="mb-6 flex justify-end">
+        <Button type="button" variant="secondary" onClick={() => navigate("/coach/pilot")}>
+          Open invite pilot
+        </Button>
+      </div>
 
       <CoachInvitePanel />
 

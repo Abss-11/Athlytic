@@ -347,9 +347,11 @@ export function TrainingTimeline({
   );
 }
 
-export function TrainingHeatmap({ values = [] }: { values?: number[] }) {
+export function TrainingHeatmap({ values = [], labels = [] }: { values?: number[]; labels?: string[] }) {
   const [selectedDay, setSelectedDay] = useState(0);
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, index) => {
+  const fallbackLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const days = fallbackLabels.map((fallbackLabel, index) => {
+    const label = labels[index] || fallbackLabel;
     const value = Number(values[index] || 0);
     const level = value === 0 ? "No log" : value < 30 ? "Light" : value < 70 ? "Moderate" : "Hard";
     const className = value === 0 ? "bg-app-muted" : value < 30 ? "bg-app-success/35" : value < 70 ? "bg-app-success/70" : "bg-app-accent";

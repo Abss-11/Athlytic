@@ -138,5 +138,5 @@ export const dashboardHighlights = [
   "Training streak: 13 days",
   "Water intake: 3.3L",
   "Sleep debt: 0.4 hrs",
-  "Weekly challenge: 84% complete",
+  "Training update: consistency is building",
 ];

@@ -15,32 +15,32 @@ const providers: Provider[] = [
   {
     id: "apple_health",
     name: "Apple Health",
-    description: "Sync your steps, running distance, active energy, and sleep analysis seamlessly.",
-    metrics: ["Running", "Sleep", "Heart Rate", "VO2 max"],
+    description: "Apple Health is not available as a browser or web connection in this release. Use manual logs until a supported authorization flow is ready.",
+    metrics: ["Web connection unavailable", "Manual logs supported"],
     colorFrom: "from-rose-500",
     colorTo: "to-orange-500",
   },
   {
     id: "garmin",
     name: "Garmin Connect",
-    description: "Pull in your advanced cycling dynamics, running power, and body battery metrics.",
-    metrics: ["Workouts", "Running", "Stress Level", "Steps"],
+    description: "Garmin authorization and data mapping are not live yet. Nothing is connected or imported from this page.",
+    metrics: ["OAuth coming soon", "No import yet"],
     colorFrom: "from-blue-500",
     colorTo: "to-cyan-400",
   },
   {
     id: "whoop",
     name: "WHOOP",
-    description: "Import your daily recovery scores, strain, and detailed sleep stages.",
-    metrics: ["Recovery", "Strain", "Sleep Quality"],
+    description: "WHOOP authorization and data mapping are not live yet. Nothing is connected or imported from this page.",
+    metrics: ["OAuth coming soon", "No import yet"],
     colorFrom: "from-slate-800",
     colorTo: "to-slate-900 border border-slate-700",
   },
   {
     id: "oura",
     name: "Oura Ring",
-    description: "Synchronize readiness scores, temperature trends, and deep sleep metrics.",
-    metrics: ["Readiness", "Sleep Stages", "Activity Goal"],
+    description: "Oura authorization and data mapping are not live yet. Nothing is connected or imported from this page.",
+    metrics: ["OAuth coming soon", "No import yet"],
     colorFrom: "from-emerald-500",
     colorTo: "to-teal-500",
   },
@@ -52,20 +52,20 @@ export default function IntegrationsPage() {
       <PageHeader
         eyebrow="Integrations & Devices"
         title="Wearable connections are coming soon."
-        description="Apple Health, Garmin, WHOOP, and Oura are planned integrations. No provider authorization or live data import is connected in this release."
+        description="No wearable OAuth connection is enabled in this release. We will only show a Connect action after authorization, data mapping, and import are working end to end."
         badge="Coming soon"
       />
 
       <PageSummaryCard
         eyebrow="Integrations overview"
         title="Bring the whole signal together."
-        description="We will enable each provider only after its authorization and data mapping flow is ready."
+        description="Every provider is currently read-only and clearly marked as coming soon; manual workout, running, sleep, and nutrition logs remain the source of truth."
         value="0"
         valueLabel="live integrations"
         metrics={[
-          { label: "Running", value: "Coming soon", detail: "No provider import yet" },
-          { label: "Workouts", value: "Coming soon", detail: "No provider import yet" },
-          { label: "Sleep", value: "Coming soon", detail: "No provider import yet" },
+          { label: "OAuth", value: "Coming soon", detail: "No provider authorization yet" },
+          { label: "Imports", value: "0 live", detail: "No provider data is imported" },
+          { label: "Apple Health", value: "Web unavailable", detail: "Manual logs only" },
           { label: "Next action", value: "Manual log", detail: "Use Workouts, Running, or Sleep" },
         ]}
       />
