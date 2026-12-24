@@ -44,8 +44,8 @@ export default function AthleteDashboardPage() {
     { label: "Protein intake", value: "0g / 170g", delta: "No meals logged yet", tone: "neutral" },
     { label: "Calories", value: "0 kcal", delta: "0% of target", tone: "neutral" },
     { label: "Sleep quality", value: "0 hrs", delta: "No sleep data yet", tone: "neutral" },
-    { label: "Performance score", value: "0 / 100", delta: "Start tracking to build your score", tone: "neutral" },
-    { label: "Readiness score", value: "0 / 100", delta: "Start tracking to view recovery", tone: "neutral" },
+    { label: "Performance score", value: "Not enough data", delta: "Log real activity to build your score", tone: "neutral" },
+    { label: "Readiness score", value: "Not enough data", delta: "Log sleep and training to view recovery", tone: "neutral" },
   ]);
   const [insights, setInsights] = useState<string[]>([]);
   const [goalItems, setGoalItems] = useState<
@@ -58,9 +58,12 @@ export default function AthleteDashboardPage() {
   const [nutritionChartData, setNutritionChartData] = useState<BarChartState>({ labels: [], datasets: [] });
   const [runningChartData, setRunningChartData] = useState<LineChartState>({ labels: [], datasets: [] });
   const [strengthChartData, setStrengthChartData] = useState<BarChartState>({ labels: [], datasets: [] });
-  const [performanceScore, setPerformanceScore] = useState(0);
-  const [readinessScore, setReadinessScore] = useState(0);
-  const [trainingLoad, setTrainingLoad] = useState(0);
+  const [readinessScore, setReadinessScore] = useState<number | null>(null);
+  const [bodyBatteryScore, setBodyBatteryScore] = useState<number | null>(null);
+  const [sleepConsistencyScore, setSleepConsistencyScore] = useState<number | null>(null);
+  const [trainingLoad, setTrainingLoad] = useState<number | null>(null);
+  const [hasAnyActivity, setHasAnyActivity] = useState(false);
+  const [aiDisclaimer, setAiDisclaimer] = useState("Athlytic provides performance context, not medical diagnosis. Review biomarkers and health concerns with a qualified clinician.");
   const [todayWorkoutCount, setTodayWorkoutCount] = useState(0);
   const [runningDistanceToday, setRunningDistanceToday] = useState(0);
   const [sleepHoursInput, setSleepHoursInput] = useState("");
@@ -108,8 +111,12 @@ export default function AthleteDashboardPage() {
       const response = await dashboardApi.getAthleteDashboard();
       const data = response.data;
       const nutritionLogs = Array.isArray(data.nutritionLogs) ? data.nutritionLogs : [];
-      const score = typeof data.performanceScore === "number" ? data.performanceScore : 0;
-      const readiness = typeof data.readinessScore === "number" ? data.readinessScore : 0;
+      const metrics = data.metrics || {};
+      const score = typeof metrics.performanceScore === "number" ? metrics.performanceScore : null;
+      const readiness = typeof metrics.readinessScore === "number" ? metrics.readinessScore : null;
+      const bodyBattery = typeof metrics.bodyBatteryScore === "number" ? metrics.bodyBatteryScore : null;
+      const sleepScore = typeof metrics.sleepScore === "number" ? metrics.sleepScore : null;
+      const unifiedTrainingLoad = typeof metrics.trainingLoad === "number" ? metrics.trainingLoad : null;
       const dailyStats = data.dailyStats || {};
       const charts = data.charts || {};
       const proteinToday = dailyStats.protein?.today || 0;
@@ -121,16 +128,19 @@ export default function AthleteDashboardPage() {
       const sleepToday = dailyStats.sleep?.today || 0;
       const sleepYesterday = dailyStats.sleep?.yesterday || 0;
       const sleepTarget = dailyStats.sleep?.target || 8;
-      const loggedTrainingLoad = dailyStats.trainingLoad?.today || 0;
+      const loggedTrainingLoad = unifiedTrainingLoad ?? (typeof dailyStats.trainingLoad?.today === "number" ? dailyStats.trainingLoad.today : null);
       const caloriesTarget = dailyStats.calories?.target || 2500;
       const carbsTarget = dailyStats.carbs?.target || 250;
       const fatsTarget = dailyStats.fats?.target || 75;
       const waterTarget = dailyStats.water?.target || 3.5;
       const hasEnoughProfileData = Boolean(data.macroPlan?.hasEnoughProfileData);
 
-      setPerformanceScore(score);
       setReadinessScore(readiness);
       setTrainingLoad(loggedTrainingLoad);
+      setBodyBatteryScore(bodyBattery);
+      setSleepConsistencyScore(sleepScore);
+      setHasAnyActivity(Boolean(metrics.coverage?.hasAny));
+      setAiDisclaimer(data.aiDisclaimer || "Athlytic provides performance context, not medical diagnosis. Review biomarkers and health concerns with a qualified clinician.");
       setTodayWorkoutCount(dailyStats.workouts?.today || 0);
       setRunningDistanceToday(dailyStats.runningDistance?.today || 0);
       setSleepDayInfo({ today: sleepToday, yesterday: sleepYesterday, target: sleepTarget });
@@ -168,15 +178,15 @@ export default function AthleteDashboardPage() {
         },
         {
           label: "Performance score",
-          value: `${score} / 100`,
-          delta: data.deltas?.performanceScore || "No change vs yesterday",
-          tone: score > 0 ? "positive" : "neutral",
+          value: score === null ? "Not enough data" : `${score} / 100`,
+          delta: data.deltas?.performanceScore || "Log real activity to build your score",
+          tone: score !== null ? "positive" : "neutral",
         },
         {
           label: "Readiness score",
-          value: `${readiness} / 100`,
-          delta: readiness > 0 ? (readiness >= 80 ? "Sufficiently recovered" : readiness < 70 ? "Consider resting" : "Tracking load") : "No data",
-          tone: readiness > 0 ? (readiness >= 80 ? "positive" : "neutral") : "neutral",
+          value: readiness === null ? "Not enough data" : `${readiness} / 100`,
+          delta: readiness === null ? "Log sleep and training to view recovery" : readiness >= 80 ? "Sufficiently recovered" : readiness < 70 ? "Review recovery before intensity" : "Tracking load",
+          tone: readiness !== null ? (readiness >= 80 ? "positive" : "neutral") : "neutral",
         },
       ]);
 
@@ -322,10 +332,10 @@ export default function AthleteDashboardPage() {
   return (
     <div className="app-page">
       <PageHeader
-        eyebrow={`Good morning, ${user?.name?.split(" ")[0] ?? "athlete"}`}
+        eyebrow={`Your Athlytic overview, ${user?.name?.split(" ")[0] ?? "athlete"}`}
         title="Your health, training, and next move in one place."
         description="One calm read on how you are doing today, what to do next, and whether your performance is moving forward."
-        badge={`Readiness ${readinessScore || performanceScore}/100`}
+        badge={readinessScore === null ? "Readiness: Not enough data" : `Readiness ${readinessScore}/100`}
       />
 
       {needsOnboarding ? (
@@ -376,11 +386,11 @@ export default function AthleteDashboardPage() {
             eyebrow="Daily overview"
             title="Everything that matters today."
             description="One read across nutrition, training, running, recovery, and goals. Empty signals stay empty until you log real activity."
-            value={`${readinessScore || performanceScore}`}
-            valueLabel="readiness score / 100"
+            value={readinessScore === null ? "Not enough data" : `${readinessScore}`}
+            valueLabel={readinessScore === null ? "log sleep + training" : "readiness score / 100"}
             metrics={[
               { label: "Nutrition", value: stats[1]?.value ?? "0 kcal", detail: `${nutritionItems.length} meal${nutritionItems.length === 1 ? "" : "s"} logged` },
-              { label: "Workouts", value: `${todayWorkoutCount}`, detail: `${trainingLoad}% estimated load` },
+              { label: "Workouts", value: `${todayWorkoutCount}`, detail: trainingLoad === null ? "Not enough data for load" : `${trainingLoad}% estimated load` },
               { label: "Running", value: `${runningDistanceToday} km`, detail: runningDistanceToday > 0 ? "Distance logged today" : "No run logged today" },
               { label: "Goals", value: `${goalItems.length}`, detail: goalItems.length > 0 ? `${Math.round(goalItems.reduce((sum, goal) => sum + goal.progress, 0) / goalItems.length)}% average completion` : "No goals created yet" },
             ]}
@@ -389,25 +399,27 @@ export default function AthleteDashboardPage() {
           />
 
           <ReadinessCard
-            score={readinessScore || performanceScore}
+            score={readinessScore}
             recovery={readinessScore}
-            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 0}
+            sleep={sleepConsistencyScore}
             trainingLoad={trainingLoad}
           />
 
           <RecoverySignalCards
-            readiness={readinessScore || performanceScore}
-            sleep={sleepDayInfo.today > 0 ? Math.min(100, Math.round((sleepDayInfo.today / sleepDayInfo.target) * 100)) : 0}
+            readiness={readinessScore}
+            sleep={sleepConsistencyScore}
             trainingLoad={trainingLoad}
+            bodyBattery={bodyBatteryScore}
           />
 
           <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
             <AIInsightCard
               insight={
                 insights[0] ||
-                "Your latest profile suggests a balanced training day. Keep the main session around RPE 7-8, finish with mobility, and close the nutrition gap after training."
+                "Not enough data — log a meal, workout, run, sleep entry, or goal to activate grounded guidance."
               }
-              hasActivity={nutritionItems.length > 0 || todayWorkoutCount > 0 || sleepDayInfo.today > 0}
+              hasActivity={hasAnyActivity}
+              disclaimer={aiDisclaimer}
               onOpen={(path) => navigate(path)}
             />
             <TrainingTimeline
@@ -672,6 +684,7 @@ export default function AthleteDashboardPage() {
                 ))
               )}
             </div>
+            <p className="mt-4 text-xs leading-5 text-app-text-soft">{aiDisclaimer}</p>
             {isLoading ? <p className="mt-4 text-sm text-app-text-soft">Syncing live dashboard data...</p> : null}
           </Card>
         </div>

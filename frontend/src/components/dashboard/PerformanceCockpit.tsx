@@ -35,14 +35,14 @@ export function ReadinessCard({
   sleep,
   trainingLoad,
 }: {
-  score: number;
-  recovery: number;
-  sleep: number;
-  trainingLoad: number;
+  score: number | null;
+  recovery: number | null;
+  sleep: number | null;
+  trainingLoad: number | null;
 }) {
-  const animatedScore = useAnimatedNumber(score);
-  const clampedScore = Math.min(100, Math.max(0, score));
-  const status = clampedScore === 0 ? "Start tracking today" : clampedScore >= 80 ? "Ready for intensity" : clampedScore >= 60 ? "Monitor load" : "Prioritize recovery";
+  const animatedScore = useAnimatedNumber(score ?? 0);
+  const clampedScore = score === null ? 0 : Math.min(100, Math.max(0, score));
+  const status = score === null ? "Not enough data" : clampedScore >= 80 ? "Ready for intensity" : clampedScore >= 60 ? "Monitor load" : "Review recovery";
   const circumference = 2 * Math.PI * 76;
   const dashOffset = circumference - (clampedScore / 100) * circumference;
 
@@ -77,8 +77,8 @@ export function ReadinessCard({
           </svg>
           <div className="absolute inset-0 grid place-items-center text-center">
             <div>
-              <p className="display-heading text-6xl text-white">{animatedScore}</p>
-              <p className="text-sm font-semibold text-white/58">/ 100</p>
+              <p className="display-heading text-5xl text-white">{score === null ? "—" : animatedScore}</p>
+              <p className="text-sm font-semibold text-white/58">{score === null ? "log sleep + training" : "/ 100"}</p>
             </div>
           </div>
         </div>
@@ -88,20 +88,20 @@ export function ReadinessCard({
         {[
           { label: "Recovery", value: recovery, suffix: "%" },
           { label: "Sleep", value: sleep, suffix: "%" },
-          { label: "Recovery signal", value: clampedScore, suffix: "%" },
+          { label: "Recovery signal", value: score, suffix: "%" },
           {
             label: "Fatigue",
             value: trainingLoad,
             suffix: "%",
-            text: trainingLoad === 0 ? "No load" : trainingLoad < 45 ? "Low" : trainingLoad < 75 ? "Moderate" : "High",
+            text: trainingLoad === null ? "Not enough data" : trainingLoad < 45 ? "Low" : trainingLoad < 75 ? "Moderate" : "High",
           },
           { label: "Training Load", value: trainingLoad, suffix: "%" },
         ].map((item) => (
           <div key={item.label} className="editorial-metric">
             <p className="field-label">{item.label}</p>
-            <p className="mt-2 text-xl font-bold text-white">{item.text ?? `${item.value}${item.suffix}`}</p>
+            <p className="mt-2 text-xl font-bold text-white">{item.text ?? (item.value === null ? "Not enough data" : `${item.value}${item.suffix}`)}</p>
             <div className="mt-3">
-              <ProgressBar value={item.text ? 82 : item.value} />
+              <ProgressBar value={typeof item.value === "number" ? item.value : 0} />
             </div>
           </div>
         ))}
@@ -114,23 +114,16 @@ export function RecoverySignalCards({
   readiness,
   sleep,
   trainingLoad,
+  bodyBattery,
 }: {
-  readiness: number;
-  sleep: number;
-  trainingLoad: number;
+  readiness: number | null;
+  sleep: number | null;
+  trainingLoad: number | null;
+  bodyBattery: number | null;
 }) {
-  const [batteryView, setBatteryView] = useState<"Day" | "Week" | "Month">("Day");
-  const stress = Math.max(0, Math.min(100, Math.round(trainingLoad)));
-  const battery = readiness === 0 && sleep === 0 ? 0 : Math.max(0, Math.min(100, Math.round(readiness * 0.72 + sleep * 0.22)));
-  const batteryData = {
-    Day: { charged: battery, drained: Math.round(trainingLoad * 0.68), sleepLabel: `${sleep}h sleep + recovery`, bars: [0.88, 0.76, 0.68, 0.6, 0.72, 0.5, 0.44, 0.38] },
-    Week: { charged: Math.round(battery * 0.9), drained: Math.round(trainingLoad * 0.82), sleepLabel: "7-day recovery trend", bars: [0.78, 0.64, 0.72, 0.48, 0.58, 0.42, 0.68, 0.76] },
-    Month: { charged: Math.round(battery * 0.84), drained: Math.round(trainingLoad * 0.88), sleepLabel: "30-day recovery trend", bars: [0.52, 0.68, 0.46, 0.58, 0.4, 0.62, 0.48, 0.72] },
-  }[batteryView];
-  const stressBars = [0.45, 0.6, 0.52, 0.72, 0.64, 0.82, 1].map((multiplier) => Math.round(stress * multiplier));
-  const batteryBars = battery === 0 ? batteryData.bars.map(() => 0) : batteryData.bars;
-  const stressStatus = stress === 0 ? "No data" : stress < 50 ? "Low" : "Watch";
-  const signalStatus = readiness === 0 ? "No signal" : readiness >= 80 ? "Ready" : readiness >= 60 ? "Balanced" : "Recover";
+  const stress = trainingLoad;
+  const stressStatus = stress === null ? "Not enough data" : stress < 50 ? "Low" : "Watch";
+  const signalStatus = readiness === null ? "Not enough data" : readiness >= 80 ? "Ready" : readiness >= 60 ? "Balanced" : "Review";
 
   return (
     <div className="grid gap-6">
@@ -147,10 +140,10 @@ export function RecoverySignalCards({
           </div>
           <div className="mt-7 flex items-end justify-between gap-6">
             <div>
-              <p className="display-heading text-6xl text-white">{readiness}</p>
-              <p className="text-sm font-semibold text-white/62">readiness / 100</p>
+            <p className="display-heading text-6xl text-white">{readiness === null ? "—" : readiness}</p>
+            <p className="text-sm font-semibold text-white/62">{readiness === null ? "log sleep + training" : "readiness / 100"}</p>
             </div>
-            <p className="max-w-[150px] text-right text-sm leading-6 text-white/68">{sleep}% sleep consistency · {trainingLoad}% load</p>
+            <p className="max-w-[150px] text-right text-sm leading-6 text-white/68">{sleep === null ? "Not enough sleep data" : `${sleep}% sleep consistency`} · {trainingLoad === null ? "no load data" : `${trainingLoad}% load`}</p>
           </div>
           <svg className="mt-5 h-24 w-full" viewBox="0 0 640 120" preserveAspectRatio="none" aria-label="HRV trend chart" role="img">
             <defs>
@@ -175,53 +168,31 @@ export function RecoverySignalCards({
             </div>
             <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/75">{stressStatus}</span>
           </div>
-          <p className="display-heading mt-8 text-6xl text-white">{stress || "-"}</p>
-          <p className="text-sm font-semibold text-white/62">stress score</p>
-          <div className="mt-7 flex h-20 items-end gap-1.5">
-            {stressBars.map((height, index) => (
-              <span key={`${height}-${index}`} className="flex-1 rounded-t-lg bg-gradient-to-t from-cyan-200/20 to-cyan-200/75" style={{ height: `${height}%` }} />
-            ))}
-          </div>
+          <p className="display-heading mt-8 text-6xl text-white">{stress === null ? "—" : stress}</p>
+          <p className="text-sm font-semibold text-white/62">{stress === null ? "load signal unavailable" : "load score"}</p>
+          <div className="mt-7"><ProgressBar value={stress ?? 0} /></div>
           <p className="mt-4 text-sm leading-6 text-white/62">Calculated from today&apos;s logged workout duration and running distance.</p>
         </Card>
       </div>
 
       <Card className="editorial-card min-h-[245px] border-white/10 bg-transparent">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="field-label">Body battery</p>
-            <p className="mt-1 text-sm text-white/62">Charged by sleep and rest, drained by training and stress</p>
-          </div>
-          <div className="flex rounded-full border border-white/15 bg-white/10 p-1 text-xs font-semibold text-white/70" role="tablist" aria-label="Body battery time range">
-            {(["Day", "Week", "Month"] as const).map((view) => (
-              <button
-                key={view}
-                type="button"
-                role="tab"
-                aria-selected={batteryView === view}
-                onClick={() => setBatteryView(view)}
-                className={`rounded-full px-3 py-1.5 transition ${batteryView === view ? "bg-white text-slate-900" : "hover:bg-white/10"}`}
-              >
-                {view}
-              </button>
-            ))}
+            <p className="mt-1 text-sm text-white/62">The same canonical readiness signal used across the dashboard</p>
           </div>
         </div>
         <div className="mt-7 grid gap-6 md:grid-cols-[0.7fr_1fr_0.7fr] md:items-end">
           <div>
             <p className="field-label">Charged</p>
-            <p className="display-heading mt-2 text-5xl text-white">+{batteryData.charged}</p>
-            <p className="mt-2 text-sm text-white/62">{batteryData.sleepLabel}</p>
+            <p className="display-heading mt-2 text-5xl text-white">{bodyBattery === null ? "—" : `+${bodyBattery}`}</p>
+            <p className="mt-2 text-sm text-white/62">{bodyBattery === null ? "Log sleep and training first" : "readiness / 100"}</p>
           </div>
-          <div className="flex h-16 items-end gap-1.5">
-            {batteryBars.map((height, index) => (
-              <span key={`${height}-${index}`} className={`flex-1 rounded-t-md ${index < 6 ? "bg-orange-100/90" : "bg-rose-300/75"}`} style={{ height: `${height}%` }} />
-            ))}
-          </div>
+          <div><ProgressBar value={bodyBattery ?? 0} /></div>
           <div className="text-right">
             <p className="field-label">Drained</p>
-            <p className="display-heading mt-2 text-5xl text-white">-{batteryData.drained}</p>
-            <p className="mt-2 text-sm text-white/62">training + daily stress</p>
+            <p className="display-heading mt-2 text-5xl text-white">{trainingLoad === null ? "—" : `-${trainingLoad}`}</p>
+            <p className="mt-2 text-sm text-white/62">{trainingLoad === null ? "No load data" : "training load"}</p>
           </div>
         </div>
       </Card>
@@ -274,7 +245,7 @@ export function PremiumMetricCard({
   );
 }
 
-export function AIInsightCard({ insight, hasActivity, onOpen }: { insight: string; hasActivity: boolean; onOpen: (path: string) => void }) {
+export function AIInsightCard({ insight, hasActivity, onOpen, disclaimer }: { insight: string; hasActivity: boolean; onOpen: (path: string) => void; disclaimer?: string }) {
   const heading = hasActivity ? "Your next performance action is clear." : "Build your first performance signal.";
   const recommendation = hasActivity ? "Keep the next session controlled and review the trend after it is logged." : "Log one meal, workout, run, or sleep entry to activate recommendations.";
   const recovery = hasActivity ? "Use sleep and hydration to protect tomorrow's readiness." : "Add sleep hours so recovery advice is based on your real day.";
@@ -289,6 +260,7 @@ export function AIInsightCard({ insight, hasActivity, onOpen }: { insight: strin
           <p className="field-label">AI Coach</p>
           <h3 className="display-heading mt-2 text-4xl text-white">{heading}</h3>
           <p className="mt-3 text-sm leading-7 text-white/68">{insight}</p>
+          <p className="mt-3 text-xs leading-5 text-white/48">{disclaimer ?? "Athlytic provides performance context, not medical diagnosis."}</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="editorial-metric">
               <p className="field-label">Recommended</p>

@@ -206,6 +206,102 @@ function calculateReadinessScore({ recentSleepLogs = [], recentWorkouts = [], sl
   return clampScore(sleepScore - loadPenalty);
 }
 
+function calculateTrainingLoad({ workouts = [], runningSessions = [] }) {
+  const intensityMap = { low: 0.5, moderate: 1, high: 1.5 };
+  const workoutLoad = workouts.reduce((total, workout) => {
+    const factor = intensityMap[workout.intensity?.toLowerCase()] || 1;
+    return total + (Number(workout.durationMinutes) || 0) * factor;
+  }, 0);
+  const runningLoad = runningSessions.reduce((total, run) => total + (Number(run.distanceKm) || 0) * 4, 0);
+
+  return Math.min(100, Math.round((workoutLoad / 90) * 60 + (runningLoad / 40) * 40));
+}
+
+function getSignalCoverage({ workouts = [], nutritionLogs = [], runningSessions = [], sleepLogs = [], goals = [] }) {
+  const signals = {
+    workouts: workouts.length > 0,
+    meals: nutritionLogs.length > 0,
+    runs: runningSessions.length > 0,
+    sleep: sleepLogs.length > 0,
+    goals: goals.length > 0,
+  };
+  const signalCount = Object.values(signals).filter(Boolean).length;
+
+  return {
+    signals,
+    signalCount,
+    hasAny: signalCount > 0,
+    hasMinimum: signalCount >= 2,
+    missing: Object.entries(signals)
+      .filter(([, hasRecords]) => !hasRecords)
+      .map(([key]) => key),
+  };
+}
+
+function buildUnifiedState({
+  todayNutrition = [],
+  todayWorkouts = [],
+  todayRunningSessions = [],
+  todaySleepLogs = [],
+  recentWorkouts = [],
+  recentSleepLogs = [],
+  goals = [],
+  targets = {},
+}) {
+  const coverage = getSignalCoverage({
+    workouts: todayWorkouts,
+    nutritionLogs: todayNutrition,
+    runningSessions: todayRunningSessions,
+    sleepLogs: todaySleepLogs,
+    goals,
+  });
+  const nutrition = sumNutrition(todayNutrition);
+  const sleepHours = round(sumSleepHours(todaySleepLogs));
+  const runningDistanceKm = round(sumRunningDistance(todayRunningSessions));
+  const workoutDuration = round(sumWorkoutDuration(todayWorkouts));
+  const sleepScore = todaySleepLogs.length > 0
+    ? clampScore((sleepHours / (targets.sleepHours || 8)) * 100)
+    : null;
+  const trainingLoad = todayWorkouts.length > 0 || todayRunningSessions.length > 0
+    ? calculateTrainingLoad({ workouts: todayWorkouts, runningSessions: todayRunningSessions })
+    : null;
+  const readinessScore = recentWorkouts.length > 0 && recentSleepLogs.length > 0
+    ? calculateReadinessScore({
+      recentSleepLogs,
+      recentWorkouts,
+      sleepTarget: targets.sleepHours,
+      windowDays: 3,
+    })
+    : null;
+  const performanceScore = coverage.hasAny
+    ? calculatePerformanceScore({
+      protein: nutrition.protein,
+      calories: nutrition.calories,
+      workoutCount: todayWorkouts.length,
+      runningDistanceKm,
+      sleepHours,
+      targets,
+    })
+    : null;
+
+  return {
+    status: coverage.hasAny ? "tracking" : "not_enough_data",
+    message: coverage.hasAny
+      ? null
+      : "Not enough data — log a meal, workout, run, sleep entry, or goal to activate this signal.",
+    coverage,
+    performanceScore,
+    readinessScore,
+    recoveryScore: readinessScore,
+    sleepScore,
+    trainingLoad,
+    bodyBatteryScore: readinessScore,
+    sleepHours,
+    workoutDuration,
+    runningDistanceKm,
+  };
+}
+
 function buildLastNDaySeries(records, numberOfDays, getValue, baseDate = new Date()) {
   const labels = [];
   const values = [];
@@ -244,6 +340,9 @@ module.exports = {
   sumSleepHours,
   calculatePerformanceScore,
   calculateReadinessScore,
+  calculateTrainingLoad,
+  getSignalCoverage,
+  buildUnifiedState,
   buildLastNDaySeries,
   buildYesterdayDeltaText,
   round,

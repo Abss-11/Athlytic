@@ -139,3 +139,24 @@ test("coach access requires athlete consent and respects every permission toggle
   const revokedLink = revokedLinks.body.links.find((link) => link.id === secondLinkId);
   assert.equal(Object.hasOwn(revokedLink, "athlete"), false);
 });
+
+test("fresh athlete receives consistent not-enough-data state", async () => {
+  const unique = Date.now();
+  const athlete = await register("Fresh Athlete", `fresh-${unique}@example.com`, "athlete");
+  const client = asUser(athlete.token);
+
+  const dashboard = await client.get("/api/dashboard/athlete");
+  assert.equal(dashboard.status, 200);
+  assert.equal(dashboard.body.metrics.status, "not_enough_data");
+  assert.equal(dashboard.body.metrics.readinessScore, null);
+  assert.equal(dashboard.body.metrics.recoveryScore, null);
+  assert.equal(dashboard.body.metrics.bodyBatteryScore, null);
+  assert.equal(dashboard.body.metrics.trainingLoad, null);
+  assert.match(dashboard.body.aiInsights[0], /Not enough data/);
+  assert.match(dashboard.body.aiDisclaimer, /medical diagnosis/i);
+
+  const notifications = await client.get("/api/dashboard/notifications");
+  assert.equal(notifications.status, 200);
+  assert.equal(notifications.body[0].id, "not_enough_data");
+  assert.doesNotMatch(JSON.stringify(notifications.body), /All Good|Prioritize recovery/);
+});

@@ -1,5 +1,5 @@
 const express = require("express");
-const { dashboardSummary, goals, nutritionLogs, runningSessions, sleepLogs, workouts } = require("../data/sampleData");
+const { goals, nutritionLogs, runningSessions, sleepLogs, workouts } = require("../data/sampleData");
 const { protect, requireRole } = require("../middleware/auth");
 const Goal = require("../models/Goal");
 const NutritionLog = require("../models/NutritionLog");
@@ -18,8 +18,8 @@ const {
   sumSleepHours,
   sumWorkoutDuration,
   sumWeightLifted,
-  calculatePerformanceScore,
   calculateReadinessScore,
+  buildUnifiedState,
   buildLastNDaySeries,
   buildYesterdayDeltaText,
   round,
@@ -63,66 +63,6 @@ router.get("/athlete", protect, async (req, res) => {
   const yesterdayDistanceKm = round(sumRunningDistance(yesterdayRunningSessions));
   const todaySleepHours = round(sumSleepHours(todaySleepLogs));
   const yesterdaySleepHours = round(sumSleepHours(yesterdaySleepLogs));
-  const todayWorkoutDuration = round(sumWorkoutDuration(todayWorkouts));
-  const yesterdayWorkoutDuration = round(sumWorkoutDuration(yesterdayWorkouts));
-  const todayScore = calculatePerformanceScore({
-    protein: todayNutrition.protein,
-    calories: todayNutrition.calories,
-    workoutCount: todayWorkouts.length,
-    runningDistanceKm: todayDistanceKm,
-    sleepHours: todaySleepHours,
-    targets: {
-      protein: targets.protein,
-      calories: targets.calories,
-      runningDistanceKm: targets.runningDistanceKm,
-      sleepHours: targets.sleepHours,
-    },
-  });
-  const yesterdayScore = calculatePerformanceScore({
-    protein: yesterdayNutrition.protein,
-    calories: yesterdayNutrition.calories,
-    workoutCount: yesterdayWorkouts.length,
-    runningDistanceKm: yesterdayDistanceKm,
-    sleepHours: yesterdaySleepHours,
-    targets: {
-      protein: targets.protein,
-      calories: targets.calories,
-      runningDistanceKm: targets.runningDistanceKm,
-      sleepHours: targets.sleepHours,
-    },
-  });
-  const todayTrainingLoad = Math.min(100, Math.round((todayWorkoutDuration / 90) * 60 + (todayDistanceKm / 10) * 40));
-  const yesterdayTrainingLoad = Math.min(100, Math.round((yesterdayWorkoutDuration / 90) * 60 + (yesterdayDistanceKm / 10) * 40));
-  const workoutSeries = buildLastNDaySeries(scopedWorkouts, 7, sumWorkoutDuration);
-  const proteinSeries = buildLastNDaySeries(scopedNutritionLogs, 7, (records) => sumNutrition(records).protein);
-  const carbsSeries = buildLastNDaySeries(scopedNutritionLogs, 7, (records) => sumNutrition(records).carbs);
-  const runningSeries = buildLastNDaySeries(scopedRunningSessions, 7, sumRunningDistance);
-  const strengthSeries = buildLastNDaySeries(scopedWorkouts, 7, sumWeightLifted);
-
-  const aiInsights = [];
-  if (currentUser?.profile?.coachFeedback) {
-    aiInsights.push(`💬 Coach Note: "${currentUser.profile.coachFeedback}"`);
-  }
-  if (todayNutrition.calories === 0 && todayWorkouts.length === 0 && todayDistanceKm === 0) {
-    aiInsights.push("No activity logged for today yet. Start with one meal, workout, or run to begin tracking.");
-  }
-  if (todayNutrition.protein < targets.protein) {
-    aiInsights.push(
-      `Protein is ${Math.max(0, round(targets.protein - todayNutrition.protein))}g below today's target.`
-    );
-  }
-  if (todayDistanceKm > yesterdayDistanceKm) {
-    aiInsights.push(`Running distance improved by ${round(todayDistanceKm - yesterdayDistanceKm)} km vs yesterday.`);
-  }
-  if (todayWorkouts.length > yesterdayWorkouts.length) {
-    aiInsights.push("Workout consistency is up compared with yesterday.");
-  }
-  if (todaySleepHours > 0 && todaySleepHours < 7) {
-    aiInsights.push("Sleep is below 7 hours today. Recovery may be impacted.");
-  }
-  for (const recommendation of macroPlan.aiAdvice.slice(0, 2)) {
-    aiInsights.push(recommendation);
-  }
   const recentWorkouts = [];
   const recentSleepLogs = [];
   for (let offset = -2; offset <= 0; offset++) {
@@ -130,36 +70,79 @@ router.get("/athlete", protect, async (req, res) => {
     recentSleepLogs.push(...filterRecordsForDay(scopedSleepLogs, offset));
   }
 
-  const readinessScore = calculateReadinessScore({
-    recentSleepLogs,
+  const unifiedState = buildUnifiedState({
+    todayNutrition: todayNutritionLogs,
+    todayWorkouts,
+    todayRunningSessions: todayRunningSessions,
+    todaySleepLogs,
     recentWorkouts,
-    sleepTarget: targets.sleepHours,
-    windowDays: 3,
+    recentSleepLogs,
+    goals: scopedGoals,
+    targets,
   });
+  const yesterdayState = buildUnifiedState({
+    todayNutrition: yesterdayNutritionLogs,
+    todayWorkouts: yesterdayWorkouts,
+    todayRunningSessions: yesterdayRunningSessions,
+    todaySleepLogs: yesterdaySleepLogs,
+    recentWorkouts: yesterdayWorkouts,
+    recentSleepLogs: yesterdaySleepLogs,
+    goals: scopedGoals,
+    targets,
+  });
+  const todayScore = unifiedState.performanceScore;
+  const yesterdayScore = yesterdayState.performanceScore;
+  const todayTrainingLoad = unifiedState.trainingLoad;
+  const yesterdayTrainingLoad = yesterdayState.trainingLoad;
+  const workoutSeries = buildLastNDaySeries(scopedWorkouts, 7, sumWorkoutDuration);
+  const proteinSeries = buildLastNDaySeries(scopedNutritionLogs, 7, (records) => sumNutrition(records).protein);
+  const carbsSeries = buildLastNDaySeries(scopedNutritionLogs, 7, (records) => sumNutrition(records).carbs);
+  const runningSeries = buildLastNDaySeries(scopedRunningSessions, 7, sumRunningDistance);
+  const strengthSeries = buildLastNDaySeries(scopedWorkouts, 7, sumWeightLifted);
 
-  if (readinessScore < 70) {
-    if (scopedBiomarkers.length > 0) {
-      const latestBiomarker = scopedBiomarkers[0];
-      const markerCount = Object.keys(latestBiomarker).filter((key) => [
-        "hemoglobin",
-        "ferritin",
-        "vitaminD",
-        "tsh",
-        "cortisol",
-        "testosterone",
-      ].includes(key) && latestBiomarker[key] !== undefined && latestBiomarker[key] !== null).length;
-      if (markerCount > 0) {
-        aiInsights.push("Your latest bloodwork is available as context. Review the lab's reference ranges with a qualified clinician alongside your recovery and training data.");
+  const aiInsights = [];
+  if (!unifiedState.coverage.hasAny) {
+    aiInsights.push(unifiedState.message);
+  } else {
+    if (currentUser?.profile?.coachFeedback) {
+      aiInsights.push(`💬 Coach Note: "${currentUser.profile.coachFeedback}"`);
+    }
+    if (todayNutrition.calories === 0 && todayWorkouts.length === 0 && todayDistanceKm === 0) {
+      aiInsights.push("No activity logged for today yet. Start with one meal, workout, or run to begin tracking.");
+    }
+    if (todayNutritionLogs.length > 0 && todayNutrition.protein < targets.protein) {
+      aiInsights.push(
+        `Protein is ${Math.max(0, round(targets.protein - todayNutrition.protein))}g below today's target.`
+      );
+    }
+    if (todayRunningSessions.length > 0 && yesterdayRunningSessions.length > 0 && todayDistanceKm > yesterdayDistanceKm) {
+      aiInsights.push(`Running distance improved by ${round(todayDistanceKm - yesterdayDistanceKm)} km vs yesterday.`);
+    }
+    if (todayWorkouts.length > 0 && yesterdayWorkouts.length > 0 && todayWorkouts.length > yesterdayWorkouts.length) {
+      aiInsights.push("Workout consistency is up compared with yesterday.");
+    }
+    if (todaySleepLogs.length > 0 && todaySleepHours < 7) {
+      aiInsights.push("Sleep is below 7 hours today. Recovery may be impacted.");
+    }
+    if (unifiedState.coverage.hasMinimum) {
+      for (const recommendation of macroPlan.aiAdvice.slice(0, 2)) {
+        aiInsights.push(recommendation);
       }
     }
-
-    aiInsights.push(`Readiness is low (${Math.round(readinessScore)}/100). You're trending toward overtraining based on recent intense workouts and sleep history. Consider a rest day.`);
+    if (scopedBiomarkers.length > 0 && unifiedState.coverage.hasMinimum) {
+      aiInsights.push("Your latest bloodwork is available as context. Review the lab's reference ranges with a qualified clinician; Athlytic does not diagnose conditions.");
+    }
+    if (unifiedState.readinessScore !== null && unifiedState.readinessScore < 70) {
+      aiInsights.push(`Readiness is low (${unifiedState.readinessScore}/100) from logged sleep and training load. Review recovery before your next hard session.`);
+    }
   }
 
   res.json({
-    readinessScore: Math.round(readinessScore),
+    readinessScore: unifiedState.readinessScore,
     performanceScore: todayScore,
-    performanceDelta: todayScore - yesterdayScore,
+    performanceDelta: todayScore === null || yesterdayScore === null ? null : todayScore - yesterdayScore,
+    metrics: unifiedState,
+    aiDisclaimer: "Athlytic provides performance context, not medical diagnosis. Review biomarkers and health concerns with a qualified clinician.",
     sleepHours: todaySleepHours,
     dailyStats: {
       protein: {
@@ -214,7 +197,7 @@ router.get("/athlete", protect, async (req, res) => {
       protein: buildYesterdayDeltaText(todayNutrition.protein, yesterdayNutrition.protein, "g"),
       calories: buildYesterdayDeltaText(todayNutrition.calories, yesterdayNutrition.calories, " kcal"),
       sleep: buildYesterdayDeltaText(todaySleepHours, yesterdaySleepHours, "h"),
-      performanceScore: buildYesterdayDeltaText(todayScore, yesterdayScore),
+      performanceScore: todayScore === null ? "Not enough data" : buildYesterdayDeltaText(todayScore, yesterdayScore || 0),
     },
     charts: {
       weeklyWorkoutProgress: {
@@ -285,10 +268,14 @@ router.get("/notifications", protect, async (req, res) => {
   const liveSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs });
   const liveWorkouts = await listRecords({ model: Workout, fallback: workouts });
   const liveRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions });
+  const liveNutritionLogs = await listRecords({ model: NutritionLog, fallback: nutritionLogs });
+  const liveGoals = await listRecords({ model: Goal, fallback: goals });
   
   const scopedSleepLogs = filterByAthlete(liveSleepLogs, athleteId);
   const scopedWorkouts = filterByAthlete(liveWorkouts, athleteId);
   const scopedRunningSessions = filterByAthlete(liveRunningSessions, athleteId);
+  const scopedNutritionLogs = filterByAthlete(liveNutritionLogs, athleteId);
+  const scopedGoals = filterByAthlete(liveGoals, athleteId);
   
   const todaySleepLogs = filterRecordsForDay(scopedSleepLogs, 0);
   const yesterdaySleepLogs = filterRecordsForDay(scopedSleepLogs, -1);
@@ -296,13 +283,34 @@ router.get("/notifications", protect, async (req, res) => {
   const yesterdayWorkouts = filterRecordsForDay(scopedWorkouts, -1);
   const todayRunningSessions = filterRecordsForDay(scopedRunningSessions, 0);
   const yesterdayRunningSessions = filterRecordsForDay(scopedRunningSessions, -1);
+  const todayNutritionLogs = filterRecordsForDay(scopedNutritionLogs, 0);
   
   const todaySleepHours = round(sumSleepHours(todaySleepLogs));
   const yesterdaySleepHours = round(sumSleepHours(yesterdaySleepLogs));
   const todayDistanceKm = round(sumRunningDistance(todayRunningSessions));
   const yesterdayDistanceKm = round(sumRunningDistance(yesterdayRunningSessions));
+  const notificationState = buildUnifiedState({
+    todayNutrition: todayNutritionLogs,
+    todayWorkouts,
+    todayRunningSessions,
+    todaySleepLogs,
+    recentWorkouts: todayWorkouts,
+    recentSleepLogs: todaySleepLogs,
+    goals: scopedGoals,
+  });
 
   const notifications = [];
+
+  if (!notificationState.coverage.hasAny) {
+    return res.json([
+      {
+        id: "not_enough_data",
+        title: "Not enough data",
+        message: notificationState.message,
+        type: "info",
+      },
+    ]);
+  }
 
   if (todaySleepHours < yesterdaySleepHours) {
     notifications.push({
@@ -328,6 +336,15 @@ router.get("/notifications", protect, async (req, res) => {
       title: "Running Volume Down",
       message: `Running distance dropped by ${round(yesterdayDistanceKm - todayDistanceKm)} km vs yesterday.`,
       type: "warning"
+    });
+  }
+
+  if (notifications.length === 0 && notificationState.readinessScore !== null && notificationState.readinessScore < 70) {
+    notifications.push({
+      id: "recovery_priority",
+      title: "Prioritize recovery",
+      message: `Readiness is ${notificationState.readinessScore}/100 from your logged sleep and training load.`,
+      type: "warning",
     });
   }
 
