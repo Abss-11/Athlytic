@@ -411,12 +411,16 @@ test("pending invite code corruption rotates atomically before it is displayed",
     inviteCodeCiphertext: codeBFields.inviteCodeCiphertext,
   });
 
+  const reused = await client.post("/api/coach/invites").send({ athleteEmail: athlete.user.email });
+  assert.equal(reused.status, 201);
+  const repairedCodeFromCreate = reused.body.invite.inviteCode;
+  assert.notEqual(repairedCodeFromCreate, oldCode);
   const repairedLinks = await client.get("/api/coach/links");
   const repaired = repairedLinks.body.pending.find((link) => link.id === mismatched.body.id);
   assert.ok(repaired?.inviteUrl);
   const repairedCode = new URL(repaired.inviteUrl).searchParams.get("code");
   assert.ok(repairedCode);
-  assert.notEqual(repairedCode, oldCode);
+  assert.equal(repairedCode, repairedCodeFromCreate);
   assert.equal((await request(app).get(`/api/coach/invites/${oldCode}`)).status, 404);
   assert.equal((await request(app).get(`/api/coach/invites/${repairedCode}`)).status, 200);
 
