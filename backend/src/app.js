@@ -57,7 +57,15 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: "Too many authentication attempts. Please try again later." },
 });
+const inviteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many invite requests. Please try again later." },
+});
 app.use("/api/auth", authLimiter);
+app.use(["/api/coach/invites", "/api/coach/links"], inviteLimiter);
 
 app.get("/api", (_req, res) => {
   res.json({

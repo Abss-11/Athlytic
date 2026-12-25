@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const permissionsSchema = new mongoose.Schema(
   {
     performance: { type: Boolean, default: true },
-    nutrition: { type: Boolean, default: true },
+    nutrition: { type: Boolean, default: false },
     biomarkers: { type: Boolean, default: false },
     medicalNotes: { type: Boolean, default: false },
   },
@@ -30,7 +30,7 @@ coachAthleteLinkSchema.index(
   {
     name: "coach_athlete_active_unique",
     unique: true,
-    partialFilterExpression: { athleteId: { $exists: true } },
+    partialFilterExpression: { athleteId: { $exists: true }, status: "active" },
   },
 );
 coachAthleteLinkSchema.index(

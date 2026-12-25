@@ -67,6 +67,10 @@ export default function CoachConsentPage() {
 
   function continueToLogin(path: "/login" | "/signup") {
     window.localStorage.setItem("athlytic-pending-coach-invite", code);
+    if (path === "/signup" && invite?.invitedEmail) {
+      navigate(`/signup?invite=${encodeURIComponent(code)}&email=${encodeURIComponent(invite.invitedEmail)}`);
+      return;
+    }
     navigate(path);
   }
 
@@ -141,7 +145,7 @@ export default function CoachConsentPage() {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Button type="button" variant="secondary" onClick={() => continueToLogin("/login")}>{user ? "Switch to athlete workspace" : "Log in to respond"}</Button>
                 <button type="button" className="text-sm font-semibold text-app-primary" onClick={() => continueToLogin("/signup")}>
-                  Create an athlete account
+                  Register with invited email
                 </button>
               </div>
             )}

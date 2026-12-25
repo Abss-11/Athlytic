@@ -9,7 +9,7 @@ const { normalizeDocument } = require("./persistence");
 const { hasUserRole } = require("./userRoles");
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, nutrition: true, biomarkers: false, medicalNotes: false });
+const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, nutrition: false, biomarkers: false, medicalNotes: false });
 const fallbackLinks = [];
 const fallbackAuditLogs = [];
 
@@ -31,7 +31,12 @@ function normalizePermissions(value = {}, fallback = DEFAULT_PERMISSIONS) {
 }
 
 function matchesFilter(record, filter) {
-  return Object.entries(filter).every(([key, expected]) => String(record[key]) === String(expected));
+  return Object.entries(filter).every(([key, expected]) => {
+    if (expected && typeof expected === "object" && Array.isArray(expected.$in)) {
+      return expected.$in.map(String).includes(String(record[key]));
+    }
+    return String(record[key]) === String(expected);
+  });
 }
 
 function toFallbackLink(payload, index) {
@@ -122,9 +127,8 @@ async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permiss
     permissions: requestedPermissions,
     requestedPermissions,
   };
-  const existing = athleteId
-    ? await findLink({ coachId, athleteId })
-    : await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
+  const existing = (athleteId ? await findLink({ coachId, athleteId, status: { $in: ["pending", "revoked", "active"] } }) : null)
+    || await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
 
   if (existing) {
     return updateLink(existing.id, payload);
@@ -189,8 +193,18 @@ async function getLinkForId(id) {
   return fallbackLinks.find((entry) => String(entry.id) === String(id)) || null;
 }
 
-async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId }) {
-  const payload = { coachId, athleteId, linkId, action, requestId };
+async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId, actorId, actorRole, invitedEmail, details }) {
+  const payload = {
+    coachId,
+    ...(athleteId ? { athleteId } : {}),
+    ...(actorId ? { actorId } : {}),
+    ...(actorRole ? { actorRole } : {}),
+    ...(invitedEmail ? { invitedEmail: normalizeEmail(invitedEmail) } : {}),
+    linkId,
+    action,
+    requestId,
+    ...(details ? { details } : {}),
+  };
   if (isDatabaseConnected()) {
     await CoachAccessAuditLog.create(payload);
     return;
@@ -208,6 +222,7 @@ async function listCoachAccessAuditLogs(athleteId) {
         return {
           id: getId(log),
           action: log.action,
+          details: log.details,
           createdAt: log.createdAt,
           coach: coach ? { id: getId(coach), name: coach.name, email: coach.email } : undefined,
         };
@@ -223,6 +238,7 @@ async function listCoachAccessAuditLogs(athleteId) {
       return {
         id: entry.id,
         action: entry.action,
+        details: entry.details,
         createdAt: entry.createdAt,
         coach: coach ? { id: coach.id, name: coach.name, email: coach.email } : undefined,
       };

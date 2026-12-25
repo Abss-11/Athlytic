@@ -18,9 +18,11 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const { pushToast } = useToast();
   const [role, setRole] = useState<UserRole>("athlete");
+  const inviteCode = searchParams.get("invite") || "";
+  const invitedEmail = searchParams.get("email") || "";
   const [form, setForm] = useState({
     name: "",
-    email: "",
+    email: invitedEmail,
     password: "",
     sport: "",
   });
@@ -63,7 +65,7 @@ export default function RegisterPage() {
         sport: form.sport,
       });
       pushToast("Account created successfully.", "success");
-      const pendingInvite = window.localStorage.getItem("athlytic-pending-coach-invite");
+      const pendingInvite = window.localStorage.getItem("athlytic-pending-coach-invite") || inviteCode;
       if (pendingInvite && role === "athlete") {
         window.localStorage.removeItem("athlytic-pending-coach-invite");
         navigate(`/coach-consent?code=${encodeURIComponent(pendingInvite)}`);
@@ -107,6 +109,11 @@ export default function RegisterPage() {
       <Card className="w-full max-w-xl p-8">
         <p className="field-label">Create account</p>
         <h2 className="mt-3 text-4xl font-bold text-app-text">Join Athlytic</h2>
+        {inviteCode ? (
+          <p className="mt-3 rounded-2xl border border-app-primary/20 bg-app-primary/8 p-3 text-sm leading-6 text-app-text-soft">
+            This registration is connected to a coach invite. The invited email is prefilled; create the athlete workspace, then review and accept the requested permissions.
+          </p>
+        ) : null}
         {selectedPlan ? (
           <p className="mt-3 rounded-2xl border border-app-primary/20 bg-app-primary/8 p-3 text-sm text-app-text-soft">
             Selected plan: <span className="font-semibold text-app-text">{selectedPlan.name}</span>. Paid plans are coming soon; your account will start on Free and no charge will be made.
@@ -120,7 +127,7 @@ export default function RegisterPage() {
             </div>
             <div>
               <label htmlFor="signup-email" className="mb-2 block text-sm font-semibold text-app-text">Email address</label>
-              <Input id="signup-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} />
+              <Input id="signup-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" readOnly={Boolean(inviteCode)} value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} />
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -138,7 +145,9 @@ export default function RegisterPage() {
               <Input id="signup-sport" name="sport" placeholder="Optional" value={form.sport} onChange={(event) => setForm((current) => ({ ...current, sport: event.target.value }))} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 rounded-3xl bg-app-surface-strong/70 p-1.5">
+          {inviteCode ? (
+            <p className="rounded-3xl bg-app-surface-strong/70 px-4 py-3 text-sm font-semibold text-app-text">Athlete workspace required for this invite</p>
+          ) : <div className="grid grid-cols-2 gap-3 rounded-3xl bg-app-surface-strong/70 p-1.5">
             <button
               type="button"
               onClick={() => setRole("athlete")}
@@ -157,7 +166,7 @@ export default function RegisterPage() {
             >
               Coach account
             </button>
-          </div>
+          </div>}
           <p className="-mt-1 text-xs leading-5 text-app-text-soft">Already registered with this email? Use the same password to add the other workspace instead of creating a duplicate account.</p>
           <label className="flex items-start gap-3 text-sm leading-6 text-app-text-soft">
             <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1 h-4 w-4 accent-app-primary" />

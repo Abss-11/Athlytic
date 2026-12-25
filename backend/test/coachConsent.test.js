@@ -63,7 +63,7 @@ test("coach access requires athlete consent and respects every permission toggle
 
   const inviteResponse = await coachClient.post("/api/coach/invites").send({
     athleteEmail: athlete.user.email,
-    permissions: { performance: true, biomarkers: true, medicalNotes: true },
+    permissions: { performance: true, nutrition: true, biomarkers: true, medicalNotes: true },
   });
   assert.equal(inviteResponse.status, 201);
   assert.equal(inviteResponse.body.emailDelivery.status, "sent");
@@ -120,7 +120,9 @@ test("coach access requires athlete consent and respects every permission toggle
 
   const accessAudit = await athleteClient.get("/api/coach/athlete-access-audit");
   assert.equal(accessAudit.status, 200);
-  assert.equal(accessAudit.body.logs.length, 2);
+  assert.ok(accessAudit.body.logs.length >= 2);
+  assert.ok(accessAudit.body.logs.some((log) => log.action === "view_biomarkers"));
+  assert.ok(accessAudit.body.logs.some((log) => log.action === "view_medical_notes"));
   assert.equal(accessAudit.body.logs[0].coach.name, coach.user.name);
 
   const notesUpdate = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "shared note" });
@@ -350,6 +352,23 @@ test("saved pending invites can be resent and delivery failure never hides persi
   assert.equal(links.status, 200);
   assert.equal(links.body.links.some((link) => link.invitedEmail === failureEmail && link.status === "pending"), true);
   process.env.INVITE_EMAIL_TEST_MODE = "1";
+});
+
+test("invites default to performance-only consent", async () => {
+  const unique = Date.now();
+  const coach = await register("Default Scope Coach", `default-scope-coach-${unique}@example.com`, "coach");
+  const response = await asUser(coach.token).post("/api/coach/invites").send({
+    athleteEmail: `default-scope-athlete-${unique}@example.com`,
+  });
+
+  assert.equal(response.status, 201);
+  assert.deepEqual(response.body.invite.requestedPermissions, {
+    performance: true,
+    nutrition: false,
+    biomarkers: false,
+    medicalNotes: false,
+  });
+  assert.deepEqual(response.body.invite.permissions, response.body.invite.requestedPermissions);
 });
 
 test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {

@@ -132,6 +132,15 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
       permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
       ...clearInviteFields(),
     });
+    await recordCoachAccess({
+      coachId: link.coachId,
+      athleteId: req.user.sub,
+      linkId: link.id,
+      action: "invite_declined",
+      actorId: req.user.sub,
+      actorRole: "athlete",
+      requestId: req.requestId,
+    });
     return res.json({ message: "Coach invite declined.", link: serializeLink(updated) });
   }
 
@@ -142,6 +151,17 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
     status: "active",
     permissions: capPermissions(requestedPermissions, selectedPermissions),
     ...clearInviteFields(),
+  });
+
+  await recordCoachAccess({
+    coachId: link.coachId,
+    athleteId: req.user.sub,
+    linkId: link.id,
+    action: "invite_accepted",
+    actorId: req.user.sub,
+    actorRole: "athlete",
+    requestId: req.requestId,
+    details: { permissions: updated.permissions },
   });
 
   return res.json({ message: "Coach access accepted.", link: serializeLink(updated) });
@@ -162,6 +182,17 @@ router.patch("/athlete-links/:id/permissions", protect, requireRole("athlete"), 
   const selectedPermissions = normalizePermissions(req.body?.permissions || {}, link.permissions);
   const updated = await updateLink(link.id, { permissions: capPermissions(requestedPermissions, selectedPermissions) });
 
+  await recordCoachAccess({
+    coachId: link.coachId,
+    athleteId: req.user.sub,
+    linkId: link.id,
+    action: "scope_changed",
+    actorId: req.user.sub,
+    actorRole: "athlete",
+    requestId: req.requestId,
+    details: { permissions: updated.permissions },
+  });
+
   return res.json({ message: "Coach visibility settings updated.", link: serializeLink(updated) });
 });
 
@@ -175,6 +206,15 @@ router.post("/athlete-links/:id/revoke", protect, requireRole("athlete"), async 
     status: "revoked",
     permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
     ...clearInviteFields(),
+  });
+  await recordCoachAccess({
+    coachId: link.coachId,
+    athleteId: req.user.sub,
+    linkId: link.id,
+    action: "link_revoked_by_athlete",
+    actorId: req.user.sub,
+    actorRole: "athlete",
+    requestId: req.requestId,
   });
   return res.json({ message: "Coach access revoked immediately.", link: serializeLink(updated) });
 });
@@ -196,9 +236,9 @@ router.post("/invites", async (req, res) => {
   }
 
   const athlete = await findAthleteByEmail(athleteEmail);
-  const existingLink = athlete
-    ? await findLink({ coachId: req.user.sub, athleteId: athlete?._id ? String(athlete._id) : athlete?.id })
-    : await findLink({ coachId: req.user.sub, invitedEmail: athleteEmail, status: "pending" });
+  const athleteId = athlete?._id ? String(athlete._id) : athlete?.id;
+  const existingLink = (athleteId ? await findLink({ coachId: req.user.sub, athleteId, status: { $in: ["pending", "active"] } }) : null)
+    || await findLink({ coachId: req.user.sub, invitedEmail: athleteEmail, status: "pending" });
   if (existingLink?.status === "active") {
     return res.status(409).json({ message: "This athlete is already linked. Revoke the active link before sending a new invite." });
   }
@@ -221,6 +261,18 @@ router.post("/invites", async (req, res) => {
     inviteUrl: invite.inviteUrl,
     expiresAt: link.inviteExpiresAt,
     permissions: link.requestedPermissions || link.permissions,
+  });
+
+  await recordCoachAccess({
+    coachId: req.user.sub,
+    athleteId,
+    invitedEmail: athleteEmail,
+    linkId: link.id,
+    action: "invite_created",
+    actorId: req.user.sub,
+    actorRole: "coach",
+    requestId: req.requestId,
+    details: { emailDelivery: emailDelivery.status, permissions: link.requestedPermissions || link.permissions },
   });
 
   return res.status(emailDelivery.status === "sent" ? 201 : 202).json({ invite, emailDelivery });
@@ -253,6 +305,17 @@ router.post("/links/:id/resend", async (req, res) => {
     expiresAt: link.inviteExpiresAt,
     permissions: link.requestedPermissions || link.permissions,
   });
+  await recordCoachAccess({
+    coachId: req.user.sub,
+    athleteId: link.athleteId,
+    invitedEmail: to,
+    linkId: link.id,
+    action: "invite_resent",
+    actorId: req.user.sub,
+    actorRole: "coach",
+    requestId: req.requestId,
+    details: { emailDelivery: emailDelivery.status },
+  });
   return res.status(emailDelivery.status === "sent" ? 200 : 202).json({ invite, emailDelivery });
 });
 
@@ -277,6 +340,16 @@ router.post("/links/:id/revoke", async (req, res) => {
     status: "revoked",
     permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
     ...clearInviteFields(),
+  });
+  await recordCoachAccess({
+    coachId: req.user.sub,
+    athleteId: link.athleteId,
+    invitedEmail: link.invitedEmail,
+    linkId: link.id,
+    action: "link_revoked_by_coach",
+    actorId: req.user.sub,
+    actorRole: "coach",
+    requestId: req.requestId,
   });
   return res.json({ message: "Athlete access revoked immediately.", link: serializeLink(updated) });
 });
