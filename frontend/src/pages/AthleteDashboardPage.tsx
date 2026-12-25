@@ -25,6 +25,7 @@ import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 import type { ChartData } from "chart.js";
 import type { StatCardData } from "../types";
+import { getIndiaGreeting } from "../lib/time";
 
 type LineChartState = ChartData<"line", number[], string>;
 type BarChartState = ChartData<"bar", number[], string>;
@@ -41,7 +42,7 @@ export default function AthleteDashboardPage() {
   const { user } = useAuth();
   const { pushToast } = useToast();
   const [stats, setStats] = useState<StatCardData[]>([
-    { label: "Protein intake", value: "0g / 170g", delta: "No meals logged yet", tone: "neutral" },
+    { label: "Protein intake", value: "0g / target not set", delta: "Complete your profile to set a target", tone: "neutral" },
     { label: "Calories", value: "0 kcal", delta: "0% of target", tone: "neutral" },
     { label: "Sleep quality", value: "0 hrs", delta: "No sleep data yet", tone: "neutral" },
     { label: "Performance score", value: "Not enough data", delta: "Log real activity to build your score", tone: "neutral" },
@@ -93,8 +94,7 @@ export default function AthleteDashboardPage() {
     return Math.max(0, Math.round((target - current + Number.EPSILON) * 10) / 10);
   }
 
-  const localHour = new Date().getHours();
-  const greeting = localHour < 12 ? "Good morning" : localHour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = getIndiaGreeting();
 
   const loadSleepLogs = useCallback(async () => {
     const response = await sleepApi.list();
@@ -110,6 +110,7 @@ export default function AthleteDashboardPage() {
   }, []);
 
   const loadDashboard = useCallback(async () => {
+    setIsLoading(true);
     try {
       const response = await dashboardApi.getAthleteDashboard();
       const data = response.data;
@@ -123,7 +124,7 @@ export default function AthleteDashboardPage() {
       const dailyStats = data.dailyStats || {};
       const charts = data.charts || {};
       const proteinToday = dailyStats.protein?.today || 0;
-      const proteinTarget = dailyStats.protein?.target || 170;
+      const proteinTarget = typeof dailyStats.protein?.target === "number" ? dailyStats.protein.target : 0;
       const caloriesToday = dailyStats.calories?.today || 0;
       const carbsToday = dailyStats.carbs?.today || 0;
       const fatsToday = dailyStats.fats?.today || 0;
@@ -133,9 +134,9 @@ export default function AthleteDashboardPage() {
       const sleepTarget = dailyStats.sleep?.target || 8;
       const loggedTrainingLoad = unifiedTrainingLoad ?? (typeof dailyStats.trainingLoad?.today === "number" ? dailyStats.trainingLoad.today : null);
       const caloriesTarget = dailyStats.calories?.target || 0;
-      const carbsTarget = dailyStats.carbs?.target || 250;
-      const fatsTarget = dailyStats.fats?.target || 75;
-      const waterTarget = dailyStats.water?.target || 3.5;
+      const carbsTarget = typeof dailyStats.carbs?.target === "number" ? dailyStats.carbs.target : 0;
+      const fatsTarget = typeof dailyStats.fats?.target === "number" ? dailyStats.fats.target : 0;
+      const waterTarget = typeof dailyStats.water?.target === "number" ? dailyStats.water.target : 0;
       const hasEnoughProfileData = Boolean(data.macroPlan?.hasEnoughProfileData);
 
       setReadinessScore(readiness);
@@ -163,8 +164,8 @@ export default function AthleteDashboardPage() {
       setStats([
         {
           label: "Protein intake",
-          value: `${proteinToday}g / ${proteinTarget}g`,
-          delta: data.deltas?.protein || "No change vs yesterday",
+          value: proteinTarget ? `${proteinToday}g / ${proteinTarget}g` : `${proteinToday}g / target not set`,
+          delta: data.deltas?.protein || (proteinTarget ? "No change vs yesterday" : "Complete your profile to set a target"),
           tone: proteinToday > 0 ? "positive" : "neutral",
         },
         {
@@ -338,7 +339,7 @@ export default function AthleteDashboardPage() {
         eyebrow={`${greeting}, ${user?.name?.split(" ")[0] ?? "athlete"}`}
         title="Your health, training, and next move in one place."
         description="One calm read on how you are doing today, what to do next, and whether your performance is moving forward."
-        badge={readinessScore === null ? "Readiness: Not enough data" : `Readiness ${readinessScore}/100`}
+        badge={isLoading ? undefined : readinessScore === null ? "Readiness: Not enough data" : `Readiness ${readinessScore}/100`}
       />
 
       {needsOnboarding ? (
@@ -469,8 +470,8 @@ export default function AthleteDashboardPage() {
             <div className="min-w-[82vw] snap-start md:min-w-0">
             <PremiumMetricCard
                 label="Protein"
-                value={stats[0]?.value ?? "0g / 140g"}
-                target={`${todayPlan.proteinTarget || 140}g`}
+                value={stats[0]?.value ?? "0g / target not set"}
+                target={todayPlan.proteinTarget ? `${todayPlan.proteinTarget}g` : "Target not set"}
                 trend={stats[0]?.delta ?? "Log meals to compare trends"}
                 progress={todayPlan.proteinTarget ? Math.round(((todayPlan.proteinTarget - todayPlan.proteinLeft) / todayPlan.proteinTarget) * 100) : 0}
                 emptyAction="Log meals to track protein and recovery fuel."
@@ -499,9 +500,9 @@ export default function AthleteDashboardPage() {
             <div className="min-w-[82vw] snap-start md:min-w-0">
               <PremiumMetricCard
                 label="Hydration"
-                value={`${Math.max(0, todayPlan.waterTarget - todayPlan.waterLeft).toFixed(1)}L / ${todayPlan.waterTarget || 3}L`}
-                target={`${todayPlan.waterTarget || 3}L`}
-                trend={`${todayPlan.waterLeft}L remaining`}
+                value={todayPlan.waterTarget ? `${Math.max(0, todayPlan.waterTarget - todayPlan.waterLeft).toFixed(1)}L / ${todayPlan.waterTarget}L` : "Target not set"}
+                target={todayPlan.waterTarget ? `${todayPlan.waterTarget}L` : "Target not set"}
+                trend={todayPlan.waterTarget ? `${todayPlan.waterLeft}L remaining` : "Complete your profile to set a target"}
                 progress={todayPlan.waterTarget ? Math.round(((todayPlan.waterTarget - todayPlan.waterLeft) / todayPlan.waterTarget) * 100) : 0}
                 emptyAction="Start tracking water to support training output."
               />
@@ -565,35 +566,35 @@ export default function AthleteDashboardPage() {
                 <p className="mt-2 text-xl font-semibold text-app-text">
                   {todayPlan.caloriesLeft} kcal
                 </p>
-                <p className="text-xs text-app-text-soft">Target {todayPlan.caloriesTarget} kcal</p>
+                <p className="text-xs text-app-text-soft">Target {todayPlan.caloriesTarget ? `${todayPlan.caloriesTarget} kcal` : "Not set"}</p>
               </div>
               <div className="surface-tile">
                 <p className="text-sm text-app-text-soft">Protein left</p>
                 <p className="mt-2 text-xl font-semibold text-app-text">
                   {todayPlan.proteinLeft} g
                 </p>
-                <p className="text-xs text-app-text-soft">Target {todayPlan.proteinTarget} g</p>
+                <p className="text-xs text-app-text-soft">Target {todayPlan.proteinTarget ? `${todayPlan.proteinTarget} g` : "Not set"}</p>
               </div>
               <div className="surface-tile">
                 <p className="text-sm text-app-text-soft">Carbs left</p>
                 <p className="mt-2 text-xl font-semibold text-app-text">
                   {todayPlan.carbsLeft} g
                 </p>
-                <p className="text-xs text-app-text-soft">Target {todayPlan.carbsTarget} g</p>
+                <p className="text-xs text-app-text-soft">Target {todayPlan.carbsTarget ? `${todayPlan.carbsTarget} g` : "Not set"}</p>
               </div>
               <div className="surface-tile">
                 <p className="text-sm text-app-text-soft">Fats left</p>
                 <p className="mt-2 text-xl font-semibold text-app-text">
                   {todayPlan.fatsLeft} g
                 </p>
-                <p className="text-xs text-app-text-soft">Target {todayPlan.fatsTarget} g</p>
+                <p className="text-xs text-app-text-soft">Target {todayPlan.fatsTarget ? `${todayPlan.fatsTarget} g` : "Not set"}</p>
               </div>
               <div className="surface-tile sm:col-span-2">
                 <p className="text-sm text-app-text-soft">Water left</p>
                 <p className="mt-2 text-xl font-semibold text-app-text">
                   {todayPlan.waterLeft} L
                 </p>
-                <p className="text-xs text-app-text-soft">Target {todayPlan.waterTarget} L</p>
+                <p className="text-xs text-app-text-soft">Target {todayPlan.waterTarget ? `${todayPlan.waterTarget} L` : "Not set"}</p>
               </div>
             </div>
           </Card>

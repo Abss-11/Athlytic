@@ -1,9 +1,9 @@
-const DEFAULT_DAILY_TARGETS = {
-  calories: 2500,
-  protein: 170,
-  carbs: 250,
-  fats: 75,
-  waterLiters: 3.5,
+const EMPTY_DAILY_TARGETS = {
+  calories: null,
+  protein: null,
+  carbs: null,
+  fats: null,
+  waterLiters: null,
   sleepHours: 8,
   runningDistanceKm: 5,
 };
@@ -146,7 +146,7 @@ function buildDietSuggestions({ dietaryPreference, goalType, allergies, proteinT
   const dietLines = baseOptions[preferenceLower] || baseOptions.default;
 
   return [
-    `Protein target is ${proteinTarget}g daily. Split into 3 to 5 feedings for better recovery.`,
+    proteinTarget ? `Protein target is ${proteinTarget}g daily. Split into 3 to 5 feedings for better recovery.` : "Complete your profile to calculate a personal protein target.",
     goalTextByType[goalType] || goalTextByType.maintenance,
     allergyText,
     ...dietLines,
@@ -204,19 +204,19 @@ function buildMacroPlan(profile = {}) {
   if (!hasMeaningfulProfile(profile)) {
     return {
       hasEnoughProfileData: false,
-      dailyTargets: DEFAULT_DAILY_TARGETS,
+      dailyTargets: EMPTY_DAILY_TARGETS,
       estimatedBmr: null,
       estimatedTdee: null,
       bmi: null,
       aiAdvice: [
         "Add age, weight, and height in Profile to unlock fully personalized macros.",
-        "Using starter targets for now: 2500 kcal, 170g protein, 250g carbs, 75g fats.",
+        "No nutrition target is shown until age, weight, and height are saved.",
       ],
       dietSuggestions: buildDietSuggestions({
         dietaryPreference,
         goalType,
         allergies,
-        proteinTarget: DEFAULT_DAILY_TARGETS.protein,
+        proteinTarget: EMPTY_DAILY_TARGETS.protein,
       }),
     };
   }
@@ -288,7 +288,6 @@ function buildMacroPlan(profile = {}) {
 }
 
 module.exports = {
-  DEFAULT_DAILY_TARGETS,
   buildMacroPlan,
   normalizeList,
 };

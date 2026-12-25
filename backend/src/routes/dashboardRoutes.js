@@ -358,6 +358,17 @@ router.get("/notifications", protect, async (req, res) => {
     });
   }
 
+  if (notifications.length === 0 && notificationState.readinessScore === null) {
+    return res.json([
+      {
+        id: "not_enough_data",
+        title: "Not enough data",
+        message: "Log sleep and training to activate readiness alerts.",
+        type: "info",
+      },
+    ]);
+  }
+
   if (notifications.length === 0) {
     notifications.push({
       id: "all_good",

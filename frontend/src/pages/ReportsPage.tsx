@@ -325,7 +325,7 @@ export default function ReportsPage() {
                 </div>
                 <div className="mt-4 flex items-center gap-3 md:mt-0">
                   <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong px-4 py-2 text-center">
-                    <span className="block text-xs uppercase tracking-wider text-app-text-soft">Score</span>
+                    <span className="block text-xs uppercase tracking-wider text-app-text-soft">Readiness</span>
                     <span className={`mt-1 block text-2xl font-bold ${scoreToneClass(report.performanceScore)}`}>
                       {report.performanceScore ?? "Not enough data"}
                     </span>
@@ -336,7 +336,7 @@ export default function ReportsPage() {
 
               <div className="mb-6 rounded-2xl border border-app-border bg-app-surface-strong/80 p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs uppercase tracking-[0.16em] text-app-text-soft">Performance score explanation</p>
+                  <p className="text-xs uppercase tracking-[0.16em] text-app-text-soft">Readiness explanation</p>
                   <p className="text-xs text-app-text-soft">Focus: {report.focusTip}</p>
                 </div>
                 <p className="mt-2 text-sm leading-6 text-app-text-soft">{report.performanceExplanation}</p>

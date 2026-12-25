@@ -176,6 +176,8 @@ test("fresh athlete receives consistent not-enough-data state", async () => {
   assert.equal(dashboard.body.metrics.trainingLoad, null);
   assert.match(dashboard.body.aiInsights[0], /Not enough data/);
   assert.match(dashboard.body.aiDisclaimer, /medical diagnosis/i);
+  assert.equal(dashboard.body.macroPlan.dailyTargets.calories, null);
+  assert.doesNotMatch(JSON.stringify(dashboard.body.macroPlan.aiAdvice), /2500/);
 
   const reports = await client.get("/api/reports/weekly");
   assert.equal(reports.status, 200);
@@ -220,6 +222,11 @@ test("readiness, recovery, body battery, and alerts use the same live signal", a
   if (recoveryNotification) {
     assert.match(recoveryNotification.message, new RegExp(`Readiness is ${dashboard.body.metrics.readinessScore}/100`));
   }
+
+  const reports = await client.get("/api/reports/weekly");
+  assert.equal(reports.status, 200);
+  assert.equal(reports.body.reports[0].performanceScore, dashboard.body.metrics.readinessScore);
+  assert.equal(reports.body.trends.todayVsYesterday.performanceScore.current, dashboard.body.metrics.readinessScore);
 });
 
 test("one email remains one account while athlete and coach workspaces are switchable", async () => {

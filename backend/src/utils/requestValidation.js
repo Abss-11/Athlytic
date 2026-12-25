@@ -128,6 +128,24 @@ function getNutritionWarnings(data) {
   ];
 }
 
+function getNutritionMacroMismatch(data) {
+  if (
+    data.calories === undefined ||
+    data.protein === undefined ||
+    data.carbs === undefined ||
+    data.fats === undefined
+  ) {
+    return null;
+  }
+
+  const macroCalories = data.protein * 4 + data.carbs * 4 + data.fats * 9;
+  return {
+    expectedCalories: macroCalories,
+    difference: Math.abs(data.calories - macroCalories),
+    hardLimit: Math.max(1000, data.calories * 0.75),
+  };
+}
+
 function validateNutritionInput(raw = {}, { partial = false } = {}) {
   const errors = [];
   const warnings = [];
@@ -213,6 +231,14 @@ function validateNutritionInput(raw = {}, { partial = false } = {}) {
 
   if (errors.length === 0) {
     warnings.push(...getNutritionWarnings(data));
+    const mismatch = getNutritionMacroMismatch(data);
+    if (mismatch && mismatch.difference > mismatch.hardLimit) {
+      addError(
+        errors,
+        "calories",
+        `Calories (${data.calories}) are too far from the entered macros (about ${Math.round(mismatch.expectedCalories)} kcal). Correct the values before saving this meal.`,
+      );
+    }
   }
 
   return {

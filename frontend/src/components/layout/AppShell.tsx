@@ -7,6 +7,7 @@ import { useBillingPlan } from "../../lib/plans";
 import Button from "../ui/Button";
 import QuickLog from "./QuickLog";
 import SiteFooter from "./SiteFooter";
+import { getIndiaGreeting } from "../../lib/time";
 
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: "⌁" },
@@ -32,8 +33,7 @@ export default function AppShell() {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { plan, isPro } = useBillingPlan();
-  const localHour = new Date().getHours();
-  const greeting = localHour < 12 ? "Good morning" : localHour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = getIndiaGreeting();
 
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);

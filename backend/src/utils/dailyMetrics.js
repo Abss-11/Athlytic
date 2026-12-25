@@ -172,8 +172,8 @@ function clampScore(value) {
 }
 
 function calculatePerformanceScore({ protein, calories, workoutCount, runningDistanceKm, sleepHours, targets = {} }) {
-  const proteinTarget = targets.protein || 170;
-  const calorieTarget = targets.calories || 2500;
+  const proteinTarget = targets.protein || 0;
+  const calorieTarget = targets.calories || 0;
   const runningTarget = targets.runningDistanceKm || 5;
   const sleepTarget = targets.sleepHours || 8;
 
@@ -273,16 +273,9 @@ function buildUnifiedState({
       windowDays: 3,
     })
     : null;
-  const performanceScore = coverage.hasAny
-    ? calculatePerformanceScore({
-      protein: nutrition.protein,
-      calories: nutrition.calories,
-      workoutCount: todayWorkouts.length,
-      runningDistanceKm,
-      sleepHours,
-      targets,
-    })
-    : null;
+  // Readiness is the canonical signal. Keep the legacy response key as an alias
+  // so older clients cannot display a conflicting second score.
+  const performanceScore = readinessScore;
 
   return {
     status: coverage.hasAny ? "tracking" : "not_enough_data",

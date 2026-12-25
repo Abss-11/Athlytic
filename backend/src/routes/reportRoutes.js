@@ -17,25 +17,11 @@ const {
   sumRunningDistance,
   sumWorkoutDuration,
   sumSleepHours,
-  calculatePerformanceScore,
+  buildUnifiedState,
   round,
 } = require("../utils/dailyMetrics");
 
 const router = express.Router();
-const scoreLabelMap = {
-  protein: "Protein adherence",
-  calories: "Calorie adherence",
-  workouts: "Workout consistency",
-  running: "Running volume",
-  sleep: "Sleep consistency",
-};
-const focusTipByMetric = {
-  protein: "Increase protein in the first two meals to stabilize daily intake.",
-  calories: "Pre-plan one calorie-dense recovery meal post-workout to hit target consistently.",
-  workouts: "Block training sessions on calendar in advance to improve completion rate.",
-  running: "Add one short quality run and one easy volume run this week.",
-  sleep: "Set a fixed sleep window and reduce screen exposure 45 minutes before bed.",
-};
 
 function filterByAthlete(records, athleteId) {
   if (!athleteId) {
@@ -47,81 +33,6 @@ function filterByAthlete(records, athleteId) {
 function formatDateRange(start, end) {
   const formatOpts = { month: "short", day: "numeric" };
   return `${start.toLocaleDateString("en-US", formatOpts)} - ${end.toLocaleDateString("en-US", formatOpts)}`;
-}
-
-function componentScore(value, target) {
-  if (!target) {
-    return 0;
-  }
-  return Math.min(round((value / target) * 100), 100);
-}
-
-function calculateScoreBreakdown({ protein, calories, workoutCount, runningDistanceKm, sleepHours, targets }) {
-  const proteinTarget = targets.protein || 170;
-  const calorieTarget = targets.calories || 2500;
-  const runningTarget = targets.runningDistanceKm || 5;
-  const sleepTarget = targets.sleepHours || 8;
-
-  return {
-    protein: componentScore(protein, proteinTarget),
-    calories: componentScore(calories, calorieTarget),
-    workouts: Math.min(round(workoutCount * 40), 100),
-    running: componentScore(runningDistanceKm, runningTarget),
-    sleep: componentScore(sleepHours, sleepTarget),
-  };
-}
-
-function buildPerformanceExplanation({ protein, calories, workoutCount, runningDistanceKm, sleepHours, targets }) {
-  const breakdown = calculateScoreBreakdown({
-    protein,
-    calories,
-    workoutCount,
-    runningDistanceKm,
-    sleepHours,
-    targets,
-  });
-
-  const score = calculatePerformanceScore({
-    protein,
-    calories,
-    workoutCount,
-    runningDistanceKm,
-    sleepHours,
-    targets,
-  });
-
-  const ordered = Object.entries(breakdown)
-    .map(([key, value]) => ({ key, value }))
-    .sort((a, b) => b.value - a.value);
-
-  const strongest = ordered[0];
-  const limiting = ordered[ordered.length - 1];
-
-  let summary = "Building momentum this week.";
-  if (score >= 85) {
-    summary = "Excellent consistency across training, recovery, and nutrition.";
-  } else if (score >= 70) {
-    summary = "Strong week overall with one or two optimization opportunities.";
-  } else if (score >= 50) {
-    summary = "Moderate adherence. Tightening execution will lift score quickly.";
-  } else {
-    summary = "Early-stage consistency. Focus on daily habits to establish rhythm.";
-  }
-
-  const strongestLabel = scoreLabelMap[strongest.key] || strongest.key;
-  const limitingLabel = scoreLabelMap[limiting.key] || limiting.key;
-
-  return {
-    score,
-    summary: `${summary} Strongest: ${strongestLabel} (${strongest.value}/100). Limiter: ${limitingLabel} (${limiting.value}/100).`,
-    strongestArea: { key: strongest.key, label: strongestLabel, score: strongest.value },
-    limitingArea: { key: limiting.key, label: limitingLabel, score: limiting.value },
-    breakdown: Object.entries(breakdown).map(([key, value]) => ({
-      key,
-      label: scoreLabelMap[key] || key,
-      score: value,
-    })),
-  };
 }
 
 function buildTrendMetric(label, currentValue, previousValue, unit = "") {
@@ -186,43 +97,61 @@ function getScoreBand(score) {
   return "Foundation";
 }
 
+function onlyElapsed(records, offset) {
+  if (offset !== 0) return records;
+  const now = Date.now();
+  return records.filter((record) => new Date(record.loggedAt || record.createdAt || record.updatedAt || 0).getTime() <= now);
+}
+
+function buildReadinessSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets) {
+  const todayNutrition = filterRecordsForDay(scopedNutritionLogs, offset);
+  const todayWorkouts = filterRecordsForDay(scopedWorkouts, offset);
+  const todayRunningSessions = filterRecordsForDay(scopedRunningSessions, offset);
+  const todaySleepLogs = filterRecordsForDay(scopedSleepLogs, offset);
+  const recentWorkouts = [];
+  const recentSleepLogs = [];
+  for (let recentOffset = -2; recentOffset <= 0; recentOffset += 1) {
+    recentWorkouts.push(...filterRecordsForDay(scopedWorkouts, offset + recentOffset));
+    recentSleepLogs.push(...filterRecordsForDay(scopedSleepLogs, offset + recentOffset));
+  }
+
+  return buildUnifiedState({
+    todayNutrition,
+    todayWorkouts,
+    todayRunningSessions,
+    todaySleepLogs,
+    recentWorkouts,
+    recentSleepLogs,
+    goals: [],
+    targets,
+  });
+}
+
 function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets) {
-  const weekData = filterRecordsForWeek(scopedNutritionLogs, offset);
-  const runningData = filterRecordsForWeek(scopedRunningSessions, offset);
-  const sleepData = filterRecordsForWeek(scopedSleepLogs, offset);
-  const workoutData = filterRecordsForWeek(scopedWorkouts, offset);
+  const weekData = onlyElapsed(filterRecordsForWeek(scopedNutritionLogs, offset), offset);
+  const runningData = onlyElapsed(filterRecordsForWeek(scopedRunningSessions, offset), offset);
+  const sleepData = onlyElapsed(filterRecordsForWeek(scopedSleepLogs, offset), offset);
+  const workoutData = onlyElapsed(filterRecordsForWeek(scopedWorkouts, offset), offset);
 
   const weekNutrition = sumNutrition(weekData);
   const totalDistanceKm = round(sumRunningDistance(runningData));
   const totalWorkoutDuration = sumWorkoutDuration(workoutData);
   const totalSleepHours = sumSleepHours(sleepData);
 
-  const daysInWeek = 7;
+  const weekWindow = getWeekWindow(offset);
+  const daysInWeek = offset === 0
+    ? Math.max(1, Math.floor((Date.now() - weekWindow.start.getTime()) / (24 * 60 * 60 * 1000)) + 1)
+    : 7;
   const avgProtein = round(weekNutrition.protein / daysInWeek);
   const avgCalories = round(weekNutrition.calories / daysInWeek);
   const avgSleep = round(totalSleepHours / daysInWeek);
-  const avgRunningDistance = round(totalDistanceKm / daysInWeek);
-  const workoutFrequency = round(workoutData.length / daysInWeek);
-  const hasData = weekData.length > 0 || runningData.length > 0 || sleepData.length > 0 || workoutData.length > 0;
 
-  const performanceDetails = hasData
-    ? buildPerformanceExplanation({
-        protein: avgProtein,
-        calories: avgCalories,
-        workoutCount: workoutFrequency,
-        runningDistanceKm: avgRunningDistance,
-        sleepHours: avgSleep,
-        targets,
-      })
-    : {
-        score: null,
-        summary: "Not enough data — log a workout, meal, run, or sleep entry to generate a grounded report.",
-        strongestArea: null,
-        limitingArea: null,
-        breakdown: [],
-      };
-
-  const rangeWindow = getWeekWindow(offset);
+  const readinessState = buildReadinessSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets);
+  const readinessScore = readinessState.readinessScore;
+  const readinessExplanation = readinessScore === null
+    ? "Not enough data — log sleep and training to generate a grounded readiness score."
+    : `Readiness is ${readinessScore}/100 from the same three-day sleep and training calculation used across Athlytic.`;
+  const rangeWindow = weekWindow;
   const weekTitle = formatDateRange(rangeWindow.start, rangeWindow.end);
   let prefix = weekTitle;
   if (offset === 0) {
@@ -244,15 +173,15 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
     avgProtein,
     avgCalories,
     avgSleep,
-    performanceScore: performanceDetails.score,
-    performanceExplanation: performanceDetails.summary,
-    performanceBreakdown: performanceDetails.breakdown,
-    strongestArea: performanceDetails.strongestArea,
-    limitingArea: performanceDetails.limitingArea,
-    scoreBand: getScoreBand(performanceDetails.score),
-    focusTip: performanceDetails.limitingArea
-      ? focusTipByMetric[performanceDetails.limitingArea.key] || "Maintain a consistent daily routine this week."
-      : "Log real activity to activate report guidance.",
+    performanceScore: readinessScore,
+    performanceExplanation: readinessExplanation,
+    performanceBreakdown: [],
+    strongestArea: null,
+    limitingArea: null,
+    scoreBand: getScoreBand(readinessScore),
+    focusTip: readinessScore === null
+      ? "Log sleep and training to activate readiness guidance."
+      : "Use this shared readiness signal to decide whether today should be hard, balanced, or recovery-focused.",
   };
 }
 
@@ -265,7 +194,7 @@ function buildDaySnapshot(offset, scopedNutritionLogs, scopedRunningSessions, sc
   const nutritionTotal = sumNutrition(dayNutrition);
   const runningDistanceKm = round(sumRunningDistance(dayRunning));
   const sleepHours = round(sumSleepHours(daySleep));
-  const hasData = dayNutrition.length > 0 || dayRunning.length > 0 || daySleep.length > 0 || dayWorkouts.length > 0;
+  const readinessState = buildReadinessSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets);
 
   return {
     protein: round(nutritionTotal.protein),
@@ -273,16 +202,8 @@ function buildDaySnapshot(offset, scopedNutritionLogs, scopedRunningSessions, sc
     workouts: dayWorkouts.length,
     runningDistanceKm,
     sleepHours,
-    performanceScore: hasData
-      ? calculatePerformanceScore({
-          protein: round(nutritionTotal.protein),
-          calories: round(nutritionTotal.calories),
-          workoutCount: dayWorkouts.length,
-          runningDistanceKm,
-          sleepHours,
-          targets,
-        })
-      : null,
+    readinessScore: readinessState.readinessScore,
+    performanceScore: readinessState.readinessScore,
   };
 }
 
@@ -307,25 +228,37 @@ function buildTrends(today, yesterday, currentWeek, previousWeek) {
     generatedAt: new Date().toISOString(),
     todayVsYesterday: {
       metrics: todayMetrics,
-      performanceScore: buildScoreTrendMetric("Performance Score", today.performanceScore, yesterday.performanceScore),
+      performanceScore: buildScoreTrendMetric("Readiness", today.readinessScore, yesterday.readinessScore),
       summary: summarizeTrend(todayMetrics),
     },
     weekVsWeek: {
       currentWeekLabel: currentWeek.title,
       previousWeekLabel: previousWeek.title,
       metrics: weekMetrics,
-      performanceScore: buildScoreTrendMetric("Performance Score", currentWeek.performanceScore, previousWeek.performanceScore),
+      performanceScore: buildScoreTrendMetric("Readiness", currentWeek.performanceScore, previousWeek.performanceScore),
       summary: summarizeTrend(weekMetrics),
     },
   };
 }
 
 function buildScoreTrendMetric(label, currentValue, previousValue) {
-  if (currentValue === null || previousValue === null) {
+  if (currentValue === null || currentValue === undefined) {
     return {
       label,
       unit: "",
       current: null,
+      previous: null,
+      delta: null,
+      percentChange: null,
+      direction: "flat",
+    };
+  }
+
+  if (previousValue === null || previousValue === undefined) {
+    return {
+      label,
+      unit: "",
+      current: round(currentValue),
       previous: null,
       delta: null,
       percentChange: null,
@@ -407,7 +340,7 @@ function drawHeaderCard(doc, x, y, width, payload, currentWeek) {
   doc.roundedRect(x + 1, y + 1, width - 2, 102, 14).strokeColor("#1e3a8a").lineWidth(1).stroke();
   doc.restore();
 
-  doc.fillColor("#93c5fd").fontSize(10).text("ATHLYTIC WEEKLY PERFORMANCE REPORT", x + 20, y + 16);
+  doc.fillColor("#93c5fd").fontSize(10).text("ATHLYTIC WEEKLY READINESS REPORT", x + 20, y + 16);
   doc.fillColor("#f8fafc").fontSize(20).text(payload.athleteName, x + 20, y + 30, { width: width - 190 });
   doc.fillColor("#cbd5e1").fontSize(10).text(`Generated: ${generatedDate}`, x + 20, y + 58);
   doc.text(`Window: ${currentWeek.dateRange}`, x + 20, y + 72);
@@ -417,7 +350,7 @@ function drawHeaderCard(doc, x, y, width, payload, currentWeek) {
   doc.roundedRect(scoreCardX, y + 18, scoreCardWidth, 68, 12).fill("#111827");
   doc.strokeColor("#334155").lineWidth(1).roundedRect(scoreCardX, y + 18, scoreCardWidth, 68, 12).stroke();
 
-  doc.fillColor("#94a3b8").fontSize(9).text("PERFORMANCE SCORE", scoreCardX + 10, y + 28, {
+  doc.fillColor("#94a3b8").fontSize(9).text("READINESS", scoreCardX + 10, y + 28, {
     width: scoreCardWidth - 20,
     align: "center",
   });
