@@ -28,10 +28,11 @@ async function connectDatabase() {
     return true;
   }
 
-  if (connectionPromise) {
+  if (connectionPromise && mongoose.connection.readyState === 2) {
     await connectionPromise;
-    return true;
+    return isDatabaseConnected();
   }
+  connectionPromise = null;
 
   connectionPromise = mongoose
     .connect(config.mongoUri, {
@@ -58,6 +59,9 @@ async function connectDatabase() {
 
   return connectionPromise;
 }
+
+mongoose.connection.on("disconnected", () => { connectionPromise = null; });
+mongoose.connection.on("error", () => { connectionPromise = null; });
 
 function isDatabaseConnected() {
   return mongoose.connection.readyState === 1;
