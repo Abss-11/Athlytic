@@ -1,6 +1,8 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const { protect, requireRole } = require("../middleware/auth");
 const User = require("../models/User");
+const CoachAthleteLink = require("../models/CoachAthleteLink");
 const Workout = require("../models/Workout");
 const RunningData = require("../models/RunningData");
 const SleepLog = require("../models/SleepLog");
@@ -17,6 +19,7 @@ const {
   findAthleteByEmail,
   findLink,
   findUserById,
+  getInviteLookupFields,
   getStoredInviteCode,
   getActiveLink,
   getLinkForId,
@@ -83,8 +86,13 @@ function capPermissions(requestedPermissions, selectedPermissions) {
   };
 }
 
-function clearInviteFields() {
-  return { $unset: { inviteCode: 1, inviteCodeHash: 1, inviteCodeCiphertext: 1, inviteExpiresAt: 1 } };
+function clearInviteFields({ preserveLookupToken = false } = {}) {
+  const fields = { inviteCode: 1, inviteExpiresAt: 1 };
+  if (!preserveLookupToken) {
+    fields.inviteCodeHash = 1;
+    fields.inviteCodeCiphertext = 1;
+  }
+  return { $unset: fields };
 }
 
 // Public so an invite can be opened before the athlete logs in.
@@ -110,16 +118,31 @@ router.get("/invites/:code", async (req, res) => {
 
 router.post("/invites/:code/respond", protect, requireRole("athlete"), async (req, res) => {
   const link = await findLink({ inviteCode: req.params.code });
-  if (!link || link.status !== "pending" || isExpired(link)) {
+  if (!link) {
     return res.status(404).json({ message: "This invite is invalid or has expired." });
   }
 
   const currentAthlete = await findUserById(req.user.sub);
   const invitedEmail = String(link.invitedEmail || "").trim().toLowerCase();
   const currentEmail = String(currentAthlete?.email || req.user.email || "").trim().toLowerCase();
-  const belongsToCurrentAthlete = link.athleteId
-    ? String(link.athleteId) === String(req.user.sub)
+  const belongsToAthlete = (candidate) => candidate.athleteId
+    ? String(candidate.athleteId) === String(req.user.sub)
     : invitedEmail && invitedEmail === currentEmail;
+  const belongsToCurrentAthlete = belongsToAthlete(link);
+
+  if (link.status === "active") {
+    if (!belongsToCurrentAthlete) {
+      return res.status(403).json({
+        message: `This invite is for ${invitedEmail}. Log in or register with that email to respond.`,
+        invitedEmail,
+      });
+    }
+    return res.json({ message: "Coach access was already accepted.", link: serializeLink(link) });
+  }
+
+  if (link.status !== "pending" || isExpired(link)) {
+    return res.status(404).json({ message: "This invite is invalid or has expired." });
+  }
 
   if (!belongsToCurrentAthlete) {
     return res.status(403).json({
@@ -151,27 +174,67 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
     return res.json({ message: "Coach invite declined.", link: serializeLink(updated) });
   }
 
-  const requestedPermissions = normalizePermissions(link.requestedPermissions || link.permissions);
-  const selectedPermissions = normalizePermissions(req.body?.permissions || requestedPermissions, requestedPermissions);
-  const updated = await updateLink(link.id, {
-    ...(link.athleteId ? {} : { athleteId: req.user.sub }),
-    status: "active",
-    permissions: capPermissions(requestedPermissions, selectedPermissions),
-    ...clearInviteFields(),
-  });
+  const accept = async (session) => {
+    const currentLink = session
+      ? (await CoachAthleteLink.findById(link.id).session(session).lean())
+      : link;
+    const normalizedLink = currentLink ? (session ? { id: String(currentLink._id), ...currentLink } : currentLink) : null;
+    if (!normalizedLink) throw Object.assign(new Error("This invite is invalid or has expired."), { statusCode: 404 });
+    if (normalizedLink.status === "active" && belongsToAthlete(normalizedLink)) return normalizedLink;
+    if (normalizedLink.status !== "pending" || isExpired(normalizedLink) || !belongsToAthlete(normalizedLink)) {
+      throw Object.assign(new Error("This invite is invalid or has expired."), { statusCode: 404 });
+    }
 
-  await recordCoachAccess({
-    coachId: link.coachId,
-    athleteId: req.user.sub,
-    linkId: link.id,
-    action: "invite_accepted",
-    actorId: req.user.sub,
-    actorRole: "athlete",
-    requestId: req.requestId,
-    details: { permissions: updated.permissions },
-  });
+    const requestedPermissions = normalizePermissions(normalizedLink.requestedPermissions || normalizedLink.permissions);
+    const selectedPermissions = normalizePermissions(req.body?.permissions || requestedPermissions, requestedPermissions);
+    const updated = await updateLink(normalizedLink.id, {
+      ...(normalizedLink.athleteId ? {} : { athleteId: req.user.sub }),
+      status: "active",
+      permissions: capPermissions(requestedPermissions, selectedPermissions),
+      ...getInviteLookupFields(normalizedLink),
+      ...clearInviteFields({ preserveLookupToken: true }),
+    }, { session });
 
-  return res.json({ message: "Coach access accepted.", link: serializeLink(updated) });
+    await recordCoachAccess({
+      coachId: normalizedLink.coachId,
+      athleteId: req.user.sub,
+      linkId: normalizedLink.id,
+      action: "invite_accepted",
+      actorId: req.user.sub,
+      actorRole: "athlete",
+      requestId: req.requestId,
+      details: { permissions: updated.permissions },
+      session,
+    });
+    return updated;
+  };
+
+  try {
+    let updated;
+    if (isDatabaseConnected()) {
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          updated = await accept(session);
+        });
+      } finally {
+        await session.endSession();
+      }
+    } else {
+      updated = await accept();
+    }
+    return res.json({ message: "Coach access accepted.", link: serializeLink(updated) });
+  } catch (error) {
+    if (error?.statusCode) return res.status(error.statusCode).json({ message: error.message });
+    // A concurrent request may have completed successfully. Treat that as an
+    // idempotent accept instead of consuming the invite twice or showing a
+    // misleading invalid-link error.
+    const current = await findLink({ inviteCode: req.params.code });
+    if (current?.status === "active" && belongsToAthlete(current)) {
+      return res.json({ message: "Coach access was already accepted.", link: serializeLink(current) });
+    }
+    return res.status(500).json({ message: "We could not save this coach consent. Please try again." });
+  }
 });
 
 router.get("/athlete-links", protect, requireRole("athlete"), async (req, res) => {

@@ -21,9 +21,21 @@ type LinkItem = {
 
 type AuditLog = {
   id: string;
-  action: "view_biomarkers" | "view_medical_notes";
+  action: string;
   createdAt: string;
   coach?: { name: string; email: string };
+};
+
+const auditLabels: Record<string, string> = {
+  view_biomarkers: "viewed biomarkers",
+  view_medical_notes: "viewed medical notes",
+  invite_created: "created an invite",
+  invite_resent: "resent an invite",
+  invite_accepted: "accepted coach access",
+  invite_declined: "declined coach access",
+  link_revoked_by_coach: "revoked athlete access",
+  link_revoked_by_athlete: "had access revoked",
+  scope_changed: "changed visibility permissions",
 };
 
 export default function CoachAccessSettings() {
@@ -161,7 +173,7 @@ export default function CoachAccessSettings() {
           <div className="mt-3 grid gap-2">
             {auditLogs.slice(0, 12).map((log) => (
               <div key={log.id} className="surface-tile flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-app-text">{log.coach?.name || "A coach"} viewed {log.action === "view_biomarkers" ? "biomarkers" : "medical notes"}</span>
+                <span className="text-app-text">{log.coach?.name || "A coach"} {auditLabels[log.action] || "performed an access action"}</span>
                 <time className="text-xs text-app-text-soft" dateTime={log.createdAt}>{new Date(log.createdAt).toLocaleString()}</time>
               </div>
             ))}

@@ -97,6 +97,9 @@ test("coach access requires athlete consent and respects every permission toggle
     permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
   });
   assert.equal(accepted.status, 200);
+  const repeatedAccept = await athleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({ decision: "accept" });
+  assert.equal(repeatedAccept.status, 200);
+  assert.equal(repeatedAccept.body.link.status, "active");
 
   await athleteClient.put("/api/profile/me").send({ profile: { medicalNotes: "private medical context" } });
   const biomarker = await athleteClient.post("/api/biomarkers").send({ hemoglobin: 13.4 });
@@ -118,6 +121,7 @@ test("coach access requires athlete consent and respects every permission toggle
   const auditWhileSensitiveScopesAreOff = await athleteClient.get("/api/coach/athlete-access-audit");
   assert.equal(auditWhileSensitiveScopesAreOff.status, 200);
   assert.equal(auditWhileSensitiveScopesAreOff.body.logs.some((log) => ["view_biomarkers", "view_medical_notes"].includes(log.action)), false);
+  assert.equal(auditWhileSensitiveScopesAreOff.body.logs.some((log) => log.action === "invite_created"), true);
 
   const legacyAudit = await athleteClient.get("/api/coach/athlete-access-audit");
   assert.equal(legacyAudit.body.logs.some((log) => log.action === "view_medical_notes" && !log.details?.auditVersion), false);
@@ -361,6 +365,31 @@ test("a coach can invite a new email and the registered athlete can accept perfo
 
   const duplicateInvite = await coachClient.post("/api/coach/invites").send({ athleteEmail: invitedEmail });
   assert.equal(duplicateInvite.status, 409);
+});
+
+test("legacy plaintext pending invite is repairable and remains idempotently acceptable", async () => {
+  const unique = Date.now();
+  const coach = await register("Legacy Invite Coach", `legacy-coach-${unique}@example.com`, "coach");
+  const athlete = await register("Legacy Invite Athlete", `legacy-athlete-${unique}@example.com`, "athlete");
+  const coachClient = asUser(coach.token);
+  const athleteClient = asUser(athlete.token);
+  const created = await coachClient.post("/api/coach/invites").send({ athleteEmail: athlete.user.email });
+  assert.equal(created.status, 201);
+
+  const { updateLink } = require("../src/utils/coachAccess");
+  const legacyCode = `legacy-${unique}-${"x".repeat(40)}`;
+  await updateLink(created.body.id, {
+    inviteCode: legacyCode,
+    $unset: { inviteCodeHash: 1, inviteCodeCiphertext: 1 },
+  });
+
+  const publicInvite = await request(app).get(`/api/coach/invites/${legacyCode}`);
+  assert.equal(publicInvite.status, 200);
+  const accepted = await athleteClient.post(`/api/coach/invites/${legacyCode}/respond`).send({ decision: "accept" });
+  assert.equal(accepted.status, 200);
+  const repeated = await athleteClient.post(`/api/coach/invites/${legacyCode}/respond`).send({ decision: "accept" });
+  assert.equal(repeated.status, 200);
+  assert.equal(repeated.body.link.status, "active");
 });
 
 test("saved pending invites can be resent and delivery failure never hides persistence", async () => {

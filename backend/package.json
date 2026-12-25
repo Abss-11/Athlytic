@@ -8,7 +8,9 @@
     "start": "node server.js",
     "check": "node --check server.js",
     "test": "node --test test/**/*.test.js",
-    "audit:cleanup": "node scripts/cleanupSensitiveAuditLogs.js"
+    "audit:cleanup": "node scripts/cleanupSensitiveAuditLogs.js",
+    "coach:inspect": "node scripts/inspectCoachData.js",
+    "coach:repair-invites": "node scripts/repairPendingInvites.js"
   },
   "keywords": [],
   "author": "",

@@ -51,6 +51,20 @@ function getStoredInviteCode(link) {
   return link?.inviteCode || decryptInviteCode(link?.inviteCodeCiphertext);
 }
 
+function getInviteLookupFields(link) {
+  const inviteCode = getStoredInviteCode(link);
+  if (!inviteCode) return {};
+  return buildInviteLookupFields(inviteCode, link);
+}
+
+function buildInviteLookupFields(inviteCode, existing = {}) {
+  if (!inviteCode) return {};
+  return {
+    inviteCodeHash: existing?.inviteCodeHash || hashInviteCode(inviteCode),
+    inviteCodeCiphertext: existing?.inviteCodeCiphertext || encryptInviteCode(inviteCode),
+  };
+}
+
 function withInviteCode(link, inviteCode) {
   return link ? { ...link, inviteCode } : link;
 }
@@ -142,11 +156,13 @@ async function listLinks(filter = {}) {
   return expirePendingLinks(fallbackLinks.filter((entry) => matchesFilter(entry, filter)));
 }
 
-async function updateLink(id, updates) {
+async function updateLink(id, updates, { session } = {}) {
   if (isDatabaseConnected()) {
     const directUpdates = Object.fromEntries(Object.entries(updates).filter(([key]) => !key.startsWith("$")));
     const mongoUpdates = updates.$unset ? { $set: directUpdates, $unset: updates.$unset } : updates;
-    const updated = await CoachAthleteLink.findByIdAndUpdate(id, mongoUpdates, { new: true, runValidators: true }).lean();
+    let query = CoachAthleteLink.findByIdAndUpdate(id, mongoUpdates, { new: true, runValidators: true });
+    if (session) query = query.session(session);
+    const updated = await query.lean();
     return normalizeDocument(updated);
   }
 
@@ -294,7 +310,7 @@ async function getLinkForId(id) {
   return fallbackLinks.find((entry) => String(entry.id) === String(id)) || null;
 }
 
-async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId, actorId, actorRole, invitedEmail, details }) {
+async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId, actorId, actorRole, invitedEmail, details, session }) {
   const payload = {
     coachId,
     ...(athleteId ? { athleteId } : {}),
@@ -310,9 +326,11 @@ async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId
   if (auditKey) payload.auditKey = auditKey;
   if (isDatabaseConnected()) {
     if (auditKey) {
-      await CoachAccessAuditLog.updateOne({ auditKey }, { $setOnInsert: payload }, { upsert: true });
+      let query = CoachAccessAuditLog.updateOne({ auditKey }, { $setOnInsert: payload }, { upsert: true });
+      if (session) query = query.session(session);
+      await query;
     } else {
-      await CoachAccessAuditLog.create(payload);
+      await CoachAccessAuditLog.create([payload], { session });
     }
     return;
   }
@@ -439,6 +457,8 @@ module.exports = {
   listLinks,
   normalizePermissions,
   getStoredInviteCode,
+  getInviteLookupFields,
+  buildInviteLookupFields,
   recordCoachAccess,
   listCoachAccessAuditLogs,
   removeCoachAccessDataForUser,
