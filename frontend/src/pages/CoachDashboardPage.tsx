@@ -108,6 +108,7 @@ export default function CoachDashboardPage() {
     averageCompliance: 0,
     notes: [] as string[],
   });
+  const [isLoadingData, setIsLoadingData] = useState(true);
 
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [expandedAthleteId, setExpandedAthleteId] = useState<string | null>(null);
@@ -133,6 +134,7 @@ export default function CoachDashboardPage() {
   });
 
   const loadData = useCallback(async () => {
+    setIsLoadingData(true);
     try {
       const response = await dashboardApi.getCoachDashboard();
       setSummary(response.data);
@@ -153,6 +155,8 @@ export default function CoachDashboardPage() {
       if (!axios.isAxiosError(error)) {
         console.error(error);
       }
+    } finally {
+      setIsLoadingData(false);
     }
   }, []);
 
@@ -277,21 +281,21 @@ export default function CoachDashboardPage() {
         eyebrow="Coach portal"
         title="A high-level view of athlete readiness, compliance, and progression."
         description="Assign programs, compare athlete performance, monitor nutrition adherence, and send feedback from a single operations dashboard."
-        badge={`${summary.flaggedAthletes} athletes flagged`}
+        badge={isLoadingData ? "Loading roster" : `${summary.flaggedAthletes} athletes flagged`}
       />
 
       <PageSummaryCard
         eyebrow="Coach overview"
         title="See the team before the next decision."
         description="Readiness, compliance, and attention notes in one surface so the next training block is based on the athletes who need it most."
-        value={`${summary.monitoredAthletes}`}
+        value={isLoadingData ? "Loading..." : `${summary.monitoredAthletes}`}
         valueLabel="monitored athletes"
         tone="blue"
         metrics={[
-          { label: "Flagged", value: `${summary.flaggedAthletes}`, detail: summary.flaggedAthletes > 0 ? "Need attention" : "No athletes flagged" },
-          { label: "Compliance", value: `${summary.averageCompliance}%`, detail: "Average roster progress" },
-          { label: "Open notes", value: `${summary.notes.length}`, detail: summary.notes.length > 0 ? "Review the coach queue" : "Queue is clear" },
-          { label: "Roster", value: summary.monitoredAthletes > 0 ? "Active" : "Empty", detail: "Athlete overview" },
+          { label: "Flagged", value: isLoadingData ? "..." : `${summary.flaggedAthletes}`, detail: isLoadingData ? "Loading" : summary.flaggedAthletes > 0 ? "Need attention" : "No athletes flagged" },
+          { label: "Compliance", value: isLoadingData ? "..." : `${summary.averageCompliance}%`, detail: "Average roster progress" },
+          { label: "Open notes", value: isLoadingData ? "..." : `${summary.notes.length}`, detail: isLoadingData ? "Loading" : summary.notes.length > 0 ? "Review the coach queue" : "Queue is clear" },
+          { label: "Roster", value: isLoadingData ? "Loading" : summary.monitoredAthletes > 0 ? "Active" : "Empty", detail: "Athlete overview" },
         ]}
         action="Review queue"
         onAction={() => document.querySelector("h3")?.scrollIntoView({ behavior: "smooth", block: "center" })}
@@ -316,7 +320,11 @@ export default function CoachDashboardPage() {
           </div>
 
           <div className="grid gap-4">
-            {athletes.length === 0 ? (
+            {isLoadingData ? (
+              <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
+                Loading consented athletes...
+              </div>
+            ) : athletes.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
                 No athletes are connected yet. Invite athletes or create coach-linked accounts to populate this view.
               </div>

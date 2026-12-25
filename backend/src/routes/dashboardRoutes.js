@@ -10,7 +10,7 @@ const BiomarkerLog = require("../models/BiomarkerLog");
 const { listRecords } = require("../utils/persistence");
 const { getCurrentUser } = require("../utils/currentUser");
 const { buildMacroPlan } = require("../utils/macroPlanner");
-const { listLinks, findUserById, normalizePermissions, recordCoachAccess } = require("../utils/coachAccess");
+const { listLinks, findUserById, normalizePermissions } = require("../utils/coachAccess");
 const { hasUserRole } = require("../utils/userRoles");
 const {
   filterRecordsForDay,
@@ -452,15 +452,6 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
       : null;
 
     const medicalAccess = normalizePermissions(link.permissions).medicalNotes;
-    if (medicalAccess) {
-      await recordCoachAccess({
-        coachId: req.user.sub,
-        athleteId,
-        linkId: link.id,
-        action: "view_medical_notes",
-        requestId: req.requestId,
-      });
-    }
     const hasInjury = medicalAccess && Boolean(athlete.profile?.recentInjuries && athlete.profile.recentInjuries.trim() !== "");
     const hasIllness = medicalAccess && Boolean(athlete.profile?.recentIllness && athlete.profile.recentIllness.trim() !== "");
 

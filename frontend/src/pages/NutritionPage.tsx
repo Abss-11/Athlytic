@@ -52,38 +52,37 @@ function parseNumber(value: string) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function isSameLocalDay(value: string | undefined, reference = new Date()) {
+function isSameIndiaDay(value: string | undefined, reference = new Date()) {
   if (!value) {
     return true;
   }
 
-  const date = new Date(value);
-  return (
-    date.getFullYear() === reference.getFullYear() &&
-    date.getMonth() === reference.getMonth() &&
-    date.getDate() === reference.getDate()
-  );
+  const format = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return format.format(new Date(value)) === format.format(reference);
 }
 
 export default function NutritionPage() {
   const { pushToast } = useToast();
   const [form, setForm] = useState<NutritionFormState>(initialForm);
-  const [entries, setEntries] = useState([
-    { label: "Protein", consumed: 0, target: 170, yesterday: 0, unit: "g" },
-    { label: "Carbs", consumed: 0, target: 250, yesterday: 0, unit: "g" },
-    { label: "Fats", consumed: 0, target: 75, yesterday: 0, unit: "g" },
-    { label: "Water", consumed: 0, target: 3.5, yesterday: 0, unit: "L" },
-  ]);
+  const [entries, setEntries] = useState<Array<{ label: string; consumed: number; target: number; yesterday: number; unit: string }>>([]);
   const [nutritionLogs, setNutritionLogs] = useState<NutritionEntry[]>([]);
   const [todayCalories, setTodayCalories] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletedEntry, setDeletedEntry] = useState<NutritionEntry | null>(null);
   const [aiAdvice, setAiAdvice] = useState<string[]>([]);
   const [dietSuggestions, setDietSuggestions] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
 
   const loadNutritionData = useCallback(async () => {
+    setLoadError("");
     const [summaryResponse, logsResponse] = await Promise.all([nutritionApi.summary(), nutritionApi.list()]);
     const summary = summaryResponse.data;
     const logs = Array.isArray(logsResponse.data) ? logsResponse.data : [];
@@ -95,34 +94,34 @@ export default function NutritionPage() {
       {
         label: "Protein",
         consumed: summary.today.protein,
-        target: summary.targets.protein,
+        target: summary.targets?.protein ?? 0,
         yesterday: summary.yesterday.protein,
         unit: "g",
       },
       {
         label: "Carbs",
         consumed: summary.today.carbs,
-        target: summary.targets.carbs,
+        target: summary.targets?.carbs ?? 0,
         yesterday: summary.yesterday.carbs,
         unit: "g",
       },
       {
         label: "Fats",
         consumed: summary.today.fats,
-        target: summary.targets.fats,
+        target: summary.targets?.fats ?? 0,
         yesterday: summary.yesterday.fats,
         unit: "g",
       },
       {
         label: "Water",
         consumed: summary.today.waterLiters,
-        target: summary.targets.waterLiters,
+        target: summary.targets?.waterLiters ?? 0,
         yesterday: summary.yesterday.waterLiters,
         unit: "L",
       },
     ]);
     setNutritionLogs(
-      logs.filter((entry: NutritionEntry) => isSameLocalDay(entry.loggedAt)).map((entry: NutritionEntry) => ({
+      logs.filter((entry: NutritionEntry) => isSameIndiaDay(entry.loggedAt)).map((entry: NutritionEntry) => ({
         id: entry.id,
         mealName: entry.mealName,
         calories: entry.calories ?? 0,
@@ -143,6 +142,9 @@ export default function NutritionPage() {
         if (!axios.isAxiosError(error)) {
           console.error(error);
         }
+        setLoadError(extractApiErrorMessage(error, "Could not load nutrition data."));
+      } finally {
+        setIsLoading(false);
       }
     }
 
@@ -169,10 +171,8 @@ export default function NutritionPage() {
       let response;
       if (editingId) {
         response = await nutritionApi.update(editingId, payload);
-        pushToast("Nutrition entry updated.", "success");
       } else {
         response = await nutritionApi.create(payload);
-        pushToast("Nutrition entry saved.", "success");
       }
 
       const warnings = Array.isArray(response.data?.warnings) ? response.data.warnings : [];
@@ -181,6 +181,7 @@ export default function NutritionPage() {
       }
 
       await loadNutritionData();
+      pushToast(editingId ? "Nutrition entry updated." : "Nutrition entry saved.", "success");
       setForm(initialForm);
       setEditingId(null);
     } catch (error) {
@@ -248,17 +249,19 @@ export default function NutritionPage() {
         badge={editingId ? "Editing entry" : "Today vs yesterday"}
       />
 
+      {loadError ? <p className="mb-5 rounded-2xl border border-app-danger/30 bg-app-danger/10 p-4 text-sm text-app-danger">{loadError}</p> : null}
+
       <PageSummaryCard
         eyebrow="Nutrition overview"
         title="Fuel the work ahead."
         description="Today's intake and macro balance in one view. Log a meal to turn the empty signal into a useful trend."
-        value={`${todayCalories} kcal`}
+        value={isLoading ? "Loading..." : `${todayCalories} kcal`}
         valueLabel="consumed today"
         metrics={[
-          { label: "Protein", value: `${entries.find((entry) => entry.label === "Protein")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Protein")?.target ?? 0}g` },
-          { label: "Carbs", value: `${entries.find((entry) => entry.label === "Carbs")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Carbs")?.target ?? 0}g` },
-          { label: "Fats", value: `${entries.find((entry) => entry.label === "Fats")?.consumed ?? 0}g`, detail: `Target ${entries.find((entry) => entry.label === "Fats")?.target ?? 0}g` },
-          { label: "Meals", value: `${nutritionLogs.length}`, detail: nutritionLogs.length > 0 ? "Logged today" : "No meals logged yet" },
+          { label: "Protein", value: isLoading ? "..." : `${entries.find((entry) => entry.label === "Protein")?.consumed ?? 0}g`, detail: isLoading ? "Loading target" : `Target ${entries.find((entry) => entry.label === "Protein")?.target ?? 0}g` },
+          { label: "Carbs", value: isLoading ? "..." : `${entries.find((entry) => entry.label === "Carbs")?.consumed ?? 0}g`, detail: isLoading ? "Loading target" : `Target ${entries.find((entry) => entry.label === "Carbs")?.target ?? 0}g` },
+          { label: "Fats", value: isLoading ? "..." : `${entries.find((entry) => entry.label === "Fats")?.consumed ?? 0}g`, detail: isLoading ? "Loading target" : `Target ${entries.find((entry) => entry.label === "Fats")?.target ?? 0}g` },
+          { label: "Meals", value: isLoading ? "..." : `${nutritionLogs.length}`, detail: isLoading ? "Loading entries" : nutritionLogs.length > 0 ? "Logged today" : "No meals logged yet" },
         ]}
         action="Jump to meal form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Meal name"]')?.focus()}
@@ -330,7 +333,7 @@ export default function NutritionPage() {
             </div>
           </div>
           <div className="mt-5 grid gap-5">
-            {entries.map((macro) => {
+            {isLoading ? <p className="rounded-2xl border border-dashed border-app-border p-4 text-sm text-app-text-soft">Loading today&apos;s nutrition totals...</p> : entries.map((macro) => {
               const value = macro.target > 0 ? (macro.consumed / macro.target) * 100 : 0;
               const diff = macro.consumed - macro.yesterday;
               return (

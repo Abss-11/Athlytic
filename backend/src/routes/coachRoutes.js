@@ -121,7 +121,10 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
     : invitedEmail && invitedEmail === currentEmail;
 
   if (!belongsToCurrentAthlete) {
-    return res.status(403).json({ message: "This invite belongs to another athlete account." });
+    return res.status(403).json({
+      message: `This invite is for ${invitedEmail}. Log in or register with that email to respond.`,
+      invitedEmail,
+    });
   }
 
   const decision = String(req.body?.decision || "").toLowerCase();
@@ -509,6 +512,7 @@ router.get("/athletes/:id/performance", async (req, res) => {
       linkId: access.link.id,
       action: "view_biomarkers",
       requestId: req.requestId,
+      details: { auditVersion: 2, source: "athlete_performance", permission: "biomarkers" },
     });
   }
   if (access.permissions.medicalNotes) {
@@ -518,6 +522,7 @@ router.get("/athletes/:id/performance", async (req, res) => {
       linkId: access.link.id,
       action: "view_medical_notes",
       requestId: req.requestId,
+      details: { auditVersion: 2, source: "athlete_performance", permission: "medicalNotes" },
     });
   }
 

@@ -30,7 +30,7 @@ const permissionLabels: { key: keyof Permissions; label: string; description: st
 export default function CoachConsentPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, switchRole, logout } = useAuth();
   const { pushToast } = useToast();
   const code = searchParams.get("code") || "";
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -74,7 +74,29 @@ export default function CoachConsentPage() {
     navigate(path);
   }
 
-  const canRespond = user?.role === "athlete";
+  const normalizedInviteEmail = invite?.invitedEmail?.trim().toLowerCase() || "";
+  const normalizedUserEmail = user?.email?.trim().toLowerCase() || "";
+  const emailMatchesInvite = Boolean(normalizedInviteEmail && normalizedUserEmail === normalizedInviteEmail);
+  const canRespond = user?.role === "athlete" && emailMatchesInvite;
+
+  async function switchToAthleteWorkspace() {
+    if (emailMatchesInvite && user?.roles?.includes("athlete")) {
+      try {
+        await switchRole("athlete");
+        setError("");
+      } catch {
+        setError("We could not switch to your athlete workspace. Please log in again.");
+      }
+      return;
+    }
+
+    if (user && !emailMatchesInvite) {
+      setError(`This invite is for ${normalizedInviteEmail}. Log out and log in or register with that email.`);
+      logout();
+      window.localStorage.setItem("athlytic-pending-coach-invite", code);
+      navigate("/login");
+    }
+  }
 
   async function respond(decision: "accept" | "decline") {
     if (!user) {
@@ -87,8 +109,11 @@ export default function CoachConsentPage() {
       await coachApi.respondToInvite(code, { decision, permissions });
       pushToast(decision === "accept" ? "Coach access accepted." : "Coach invite declined.", "success");
       navigate("/profile", { replace: true });
-    } catch {
-      setError("Your response could not be saved. The invite may have expired.");
+    } catch (responseError) {
+      const message = responseError && typeof responseError === "object" && "response" in responseError
+        ? String((responseError as { response?: { data?: { message?: string } } }).response?.data?.message || "")
+        : "";
+      setError(message || "Your response could not be saved. The invite may have expired.");
     } finally {
       setIsSubmitting(false);
     }
@@ -143,7 +168,7 @@ export default function CoachConsentPage() {
               </div>
             ) : (
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Button type="button" variant="secondary" onClick={() => continueToLogin("/login")}>{user ? "Switch to athlete workspace" : "Log in to respond"}</Button>
+                <Button type="button" variant="secondary" onClick={() => user ? void switchToAthleteWorkspace() : continueToLogin("/login")}>{user ? (emailMatchesInvite && user.roles?.includes("athlete") ? "Switch to athlete workspace" : "Use invited email") : "Log in to respond"}</Button>
                 <button type="button" className="text-sm font-semibold text-app-primary" onClick={() => continueToLogin("/signup")}>
                   Register with invited email
                 </button>

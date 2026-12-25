@@ -86,6 +86,9 @@ test("coach access requires athlete consent and respects every permission toggle
 
   const wrongAthleteResponse = await otherAthleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({ decision: "accept" });
   assert.equal(wrongAthleteResponse.status, 403);
+  assert.match(wrongAthleteResponse.body.message, new RegExp(athlete.user.email, "i"));
+  const stillPendingAfterMismatch = await coachClient.get("/api/coach/links");
+  assert.equal(stillPendingAfterMismatch.body.pending.some((link) => link.id === linkId), true);
 
   const accepted = await athleteClient.post(`/api/coach/invites/${inviteCode}/respond`).send({
     decision: "accept",
@@ -105,6 +108,10 @@ test("coach access requires athlete consent and respects every permission toggle
   assert.equal(Object.hasOwn(linkedPerformance.body.athlete.profile, "recentIllness"), false);
   const linkedDashboard = await coachClient.get("/api/dashboard/coach");
   assert.equal(linkedDashboard.body.monitoredAthletes, 1);
+
+  const auditWhileSensitiveScopesAreOff = await athleteClient.get("/api/coach/athlete-access-audit");
+  assert.equal(auditWhileSensitiveScopesAreOff.status, 200);
+  assert.equal(auditWhileSensitiveScopesAreOff.body.logs.some((log) => ["view_biomarkers", "view_medical_notes"].includes(log.action)), false);
 
   const blockedNotes = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "not allowed" });
   assert.equal(blockedNotes.status, 403);
@@ -476,13 +483,36 @@ test("nutrition, profile, and goal data stay validated and scoped to the saved a
   assert.equal(meal.status, 201);
   assert.equal(meal.body.warnings.length, 1);
 
+  const persistedMeals = await client.get("/api/nutrition");
+  assert.equal(persistedMeals.status, 200);
+  assert.equal(persistedMeals.body.some((entry) => entry.id === meal.body.id), true);
+
+  const editedMeal = await client.put(`/api/nutrition/${meal.body.id}`).send({
+    mealName: "Edited post-run bowl",
+    calories: 500,
+    protein: 30,
+    carbs: 40,
+    fats: 15,
+  });
+  assert.equal(editedMeal.status, 200);
+  assert.equal(editedMeal.body.mealName, "Edited post-run bowl");
+
   const nutritionSummary = await client.get("/api/nutrition/summary");
   assert.equal(nutritionSummary.status, 200);
-  assert.equal(nutritionSummary.body.today.calories, 1000);
+  assert.equal(nutritionSummary.body.today.calories, 500);
 
   const dashboard = await client.get("/api/dashboard/athlete");
   assert.equal(dashboard.status, 200);
   assert.equal(dashboard.body.dailyStats.calories.today, nutritionSummary.body.today.calories);
+
+  const otherAthlete = await register("Other Nutrition Athlete", `other-nutrition-${unique}@example.com`, "athlete");
+  const otherClient = asUser(otherAthlete.token);
+  const unauthorizedUpdate = await otherClient.put(`/api/nutrition/${meal.body.id}`).send({ calories: 600 });
+  assert.equal(unauthorizedUpdate.status, 404);
+  const deletedMeal = await client.delete(`/api/nutrition/${meal.body.id}`);
+  assert.equal(deletedMeal.status, 200);
+  const emptyNutritionSummary = await client.get("/api/nutrition/summary");
+  assert.equal(emptyNutritionSummary.body.today.calories, 0);
 
   const activeGoal = await client.post("/api/goals").send({
     title: "Build strength",

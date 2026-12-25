@@ -664,6 +664,10 @@ export default function AthleteDashboardPage() {
                 <div className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
                   No sleep logs yet. Add your first sleep entry above.
                 </div>
+              ) : sleepDayInfo.today === 0 ? (
+                <div className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
+                  No sleep logged today. Yesterday&apos;s {sleepDayInfo.yesterday}h entry is shown in the comparison above.
+                </div>
               ) : (
                 sleepLogs.slice(0, 6).map((entry) => (
                   <div key={entry.id} className="surface-tile">
