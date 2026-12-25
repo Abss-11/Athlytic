@@ -17,6 +17,7 @@ const {
   findAthleteByEmail,
   findLink,
   findUserById,
+  getStoredInviteCode,
   getActiveLink,
   getLinkForId,
   isExpired,
@@ -82,7 +83,7 @@ function capPermissions(requestedPermissions, selectedPermissions) {
 }
 
 function clearInviteFields() {
-  return { $unset: { inviteCode: 1, inviteExpiresAt: 1 } };
+  return { $unset: { inviteCode: 1, inviteCodeHash: 1, inviteCodeCiphertext: 1, inviteExpiresAt: 1 } };
 }
 
 // Public so an invite can be opened before the athlete logs in.
@@ -254,8 +255,8 @@ router.post("/invites", async (req, res) => {
   const coach = await findUserById(req.user.sub);
   const invite = {
     ...serializeLink(link, null, coach),
-    inviteCode: link.inviteCode,
-    inviteUrl: buildInviteUrl(req, link.inviteCode),
+    inviteCode: getStoredInviteCode(link),
+    inviteUrl: buildInviteUrl(req, getStoredInviteCode(link)),
   };
   const emailDelivery = await sendCoachInviteEmail({
     to: athleteEmail,
@@ -325,8 +326,8 @@ router.post("/links/:id/resend", async (req, res) => {
   }
   const invite = {
     ...serializeLink(link, null, coach),
-    inviteCode: link.inviteCode,
-    inviteUrl: buildInviteUrl(req, link.inviteCode),
+    inviteCode: getStoredInviteCode(link),
+    inviteUrl: buildInviteUrl(req, getStoredInviteCode(link)),
   };
   const emailDelivery = await sendCoachInviteEmail({
     to,
@@ -367,8 +368,8 @@ router.get("/links", async (req, res) => {
   const rows = await getCoachLinksWithAthletes(req.user.sub, ["pending", "active", "revoked"]);
   const links = rows.map(({ link, athlete }) => ({
       ...serializeLink(link, link.status === "active" ? athlete : null),
-      inviteCode: link.status === "pending" ? link.inviteCode : undefined,
-      inviteUrl: link.status === "pending" && link.inviteCode ? buildInviteUrl(req, link.inviteCode) : undefined,
+      inviteCode: link.status === "pending" ? getStoredInviteCode(link) : undefined,
+      inviteUrl: link.status === "pending" && getStoredInviteCode(link) ? buildInviteUrl(req, getStoredInviteCode(link)) : undefined,
     }));
   const byNewest = (left, right) => new Date(right.updatedAt || right.createdAt || 0) - new Date(left.updatedAt || left.createdAt || 0);
   links.sort(byNewest);

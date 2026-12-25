@@ -7,6 +7,7 @@ const { sampleUsers } = require("../data/sampleData");
 const { isDatabaseConnected } = require("../config/db");
 const { normalizeDocument } = require("./persistence");
 const { hasUserRole } = require("./userRoles");
+const { config } = require("../config/env");
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, nutrition: false, biomarkers: false, medicalNotes: false });
@@ -19,6 +20,41 @@ function getId(value) {
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
+}
+
+function hashInviteCode(code) {
+  return crypto.createHash("sha256").update(String(code || "")).digest("hex");
+}
+
+function inviteCipherKey() {
+  return crypto.createHash("sha256").update(config.jwtSecret || "athlytic-dev-secret").digest();
+}
+
+function encryptInviteCode(code) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", inviteCipherKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(String(code), "utf8"), cipher.final()]);
+  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+}
+
+function decryptInviteCode(ciphertext) {
+  if (!ciphertext) return "";
+  try {
+    const [ivValue, tagValue, dataValue] = String(ciphertext).split(".");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", inviteCipherKey(), Buffer.from(ivValue, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagValue, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(dataValue, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
+function getStoredInviteCode(link) {
+  return link?.inviteCode || decryptInviteCode(link?.inviteCodeCiphertext);
+}
+
+function withInviteCode(link, inviteCode) {
+  return link ? { ...link, inviteCode } : link;
 }
 
 function normalizePermissions(value = {}, fallback = DEFAULT_PERMISSIONS) {
@@ -71,9 +107,18 @@ async function findAthleteByEmail(email) {
 
 async function findLink(filter) {
   if (isDatabaseConnected()) {
+    if (filter.inviteCode) {
+      const { inviteCode, ...rest } = filter;
+      const hashed = normalizeDocument(await CoachAthleteLink.findOne({ ...rest, inviteCodeHash: hashInviteCode(inviteCode) }));
+      if (hashed) return hashed;
+    }
     return normalizeDocument(await CoachAthleteLink.findOne(filter));
   }
 
+  if (filter.inviteCode) {
+    const { inviteCode, ...rest } = filter;
+    return fallbackLinks.find((entry) => matchesFilter(entry, rest) && getStoredInviteCode(entry) === inviteCode) || null;
+  }
   return fallbackLinks.find((entry) => matchesFilter(entry, filter)) || null;
 }
 
@@ -117,12 +162,14 @@ async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permiss
   }
 
   const requestedPermissions = normalizePermissions(permissions);
+  const inviteCode = crypto.randomBytes(24).toString("base64url");
   const payload = {
     coachId,
     ...(athleteId ? { athleteId } : {}),
     invitedEmail: normalizedInvitedEmail,
     status: "pending",
-    inviteCode: crypto.randomBytes(24).toString("base64url"),
+    inviteCodeHash: hashInviteCode(inviteCode),
+    inviteCodeCiphertext: encryptInviteCode(inviteCode),
     inviteExpiresAt: new Date(Date.now() + INVITE_TTL_MS),
     permissions: requestedPermissions,
     requestedPermissions,
@@ -134,24 +181,29 @@ async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permiss
     // Reuse a live pending token for duplicate submissions. Revoked links are
     // reactivated with a fresh token and seven-day expiry.
     if (existing.status === "pending") {
-      return updateLink(existing.id, {
+      const existingCode = getStoredInviteCode(existing) || inviteCode;
+      const updated = await updateLink(existing.id, {
         ...payload,
-        inviteCode: existing.inviteCode,
+        inviteCodeHash: existing.inviteCodeHash || hashInviteCode(existingCode),
+        inviteCodeCiphertext: existing.inviteCodeCiphertext || encryptInviteCode(existingCode),
         inviteExpiresAt: existing.inviteExpiresAt && !isExpired(existing)
           ? existing.inviteExpiresAt
           : payload.inviteExpiresAt,
+        $unset: { inviteCode: 1 },
       });
+      return withInviteCode(updated, existingCode);
     }
-    return updateLink(existing.id, payload);
+    const updated = await updateLink(existing.id, { ...payload, $unset: { inviteCode: 1 } });
+    return withInviteCode(updated, inviteCode);
   }
 
   if (isDatabaseConnected()) {
-    return normalizeDocument(await CoachAthleteLink.create(payload));
+    return withInviteCode(normalizeDocument(await CoachAthleteLink.create(payload)), inviteCode);
   }
 
   const created = toFallbackLink(payload, fallbackLinks.length);
   fallbackLinks.push(created);
-  return created;
+  return withInviteCode(created, inviteCode);
 }
 
 async function claimPendingInvitesForAthlete(athlete) {
@@ -335,6 +387,7 @@ module.exports = {
   isExpired,
   listLinks,
   normalizePermissions,
+  getStoredInviteCode,
   recordCoachAccess,
   listCoachAccessAuditLogs,
   removeCoachAccessDataForUser,
