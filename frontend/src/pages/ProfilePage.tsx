@@ -237,7 +237,7 @@ export default function ProfilePage() {
         eyebrow="Profile + health metrics"
         title="Build your athlete profile and get personalized macros, recovery targets, and diet guidance."
         description="Add body metrics, activity, goals, allergies, injuries, and illness context. Athlytic calculates personalized daily targets automatically."
-        badge={macroPlan?.hasEnoughProfileData ? "Personalized targets active" : "Complete age, weight, and height"}
+        badge={isLoading ? undefined : macroPlan?.hasEnoughProfileData ? "Personalized targets active" : "Complete age, weight, and height"}
       />
 
       {profileLoadError ? (
@@ -249,7 +249,7 @@ export default function ProfilePage() {
         </Card>
       ) : null}
 
-      <PageSummaryCard
+      {isLoading ? <div className="skeleton h-56" /> : <PageSummaryCard
         eyebrow="Profile overview"
         title="Make the plan fit the athlete."
         description="Body metrics, sport, activity, and health context shape the targets used across nutrition, recovery, and coaching."
@@ -264,7 +264,7 @@ export default function ProfilePage() {
         ]}
         action="Jump to profile form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Full name"]')?.focus()}
-      />
+      />}
 
       {user?.role === "athlete" ? <CoachAccessSettings /> : null}
 

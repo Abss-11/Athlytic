@@ -277,9 +277,9 @@ export default function BiomarkersPage() {
         eyebrow="Biomarkers + bloodwork"
         title="Keep the health context behind your performance in one place."
         description="Log lab results so the coach can explain performance changes with more context. Athlytic does not diagnose conditions."
-        badge={`${logs.length} panel${logs.length === 1 ? "" : "s"} logged`}
+        badge={isLoading ? undefined : `${logs.length} panel${logs.length === 1 ? "" : "s"} logged`}
       />
-      <PageSummaryCard
+      {isLoading ? <div className="skeleton h-56" /> : <PageSummaryCard
         eyebrow="Biomarker overview"
         title="Give the performance story more context."
         description="Keep a focused core panel alongside training and recovery. Imported values are always reviewable before they are saved, and Athlytic does not diagnose conditions."
@@ -294,7 +294,7 @@ export default function BiomarkersPage() {
         ]}
         action="Choose report"
         onAction={() => reportInputRef.current?.click()}
-      />
+      />}
 
       <Card className="editorial-card editorial-card--surface mb-6">
         <p className="field-label">Report import</p>

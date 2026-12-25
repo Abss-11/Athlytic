@@ -225,10 +225,10 @@ export default function ReportsPage() {
         eyebrow="Weekly Reports"
         title="Weekly Performance Breakdown"
         description="Clean trend intelligence, score diagnostics, and downloadable weekly reporting for athletes and coaches."
-        badge="Auto Report"
+        badge={isLoading ? undefined : "Auto Report"}
       />
 
-      <PageSummaryCard
+      {isLoading ? <div className="skeleton h-56" /> : <PageSummaryCard
         eyebrow="Reports overview"
         title="Turn the week into a clear story."
         description="Compare today with yesterday, this week with last week, and export the explanation when it is time to review the work."
@@ -243,7 +243,7 @@ export default function ReportsPage() {
         ]}
         action={isPro ? "Download report" : undefined}
         onAction={isPro ? handleDownloadPdf : undefined}
-      />
+      />}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card className="editorial-card editorial-card--surface min-h-[190px] p-5 md:p-6">

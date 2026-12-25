@@ -153,7 +153,7 @@ async function sendPasswordResetEmail({ to, resetUrl }) {
 }
 
 function getFrontendUrl(req) {
-  return String(process.env.FRONTEND_URL || req?.get?.("origin") || DEFAULT_FRONTEND_URL).replace(/\/$/, "");
+  return String(process.env.APP_URL || process.env.FRONTEND_URL || req?.get?.("origin") || DEFAULT_FRONTEND_URL).replace(/\/$/, "");
 }
 
 function buildInviteUrl(req, code) {

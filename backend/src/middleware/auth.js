@@ -2,6 +2,10 @@ const jwt = require("jsonwebtoken");
 const { config } = require("../config/env");
 
 function protect(req, res, next) {
+  // Authenticated responses contain account-specific data and must never be
+  // served from a shared Vercel/CDN cache after a state-changing request.
+  res.setHeader("Cache-Control", "private, no-store, max-age=0, must-revalidate");
+  res.setHeader("Vary", "Authorization");
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {

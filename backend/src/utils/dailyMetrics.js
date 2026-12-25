@@ -275,7 +275,10 @@ function buildUnifiedState({
   const trainingLoad = todayWorkouts.length > 0 || todayRunningSessions.length > 0
     ? calculateTrainingLoad({ workouts: todayWorkouts, runningSessions: todayRunningSessions })
     : null;
-  const readinessScore = recentWorkouts.length > 0 && recentSleepLogs.length > 0
+  // A readiness score is actionable only when today's sleep and training
+  // inputs are both present. Recent records remain the calculation window,
+  // but they cannot mask a missing current-day signal in the UI.
+  const readinessScore = todayWorkouts.length > 0 && todaySleepLogs.length > 0 && recentWorkouts.length > 0 && recentSleepLogs.length > 0
     ? calculateReadinessScore({
       recentSleepLogs,
       recentWorkouts,

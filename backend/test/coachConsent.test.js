@@ -391,6 +391,7 @@ test("invite duplicate and revoked recovery keep a visible pending link", async 
 
   const links = await client.get("/api/coach/links");
   assert.equal(links.status, 200);
+  assert.match(links.headers["cache-control"], /no-store/);
   assert.equal(links.body.pending.some((link) => link.invitedEmail === invitedEmail), true);
   assert.equal(links.body.pending[0].status, "pending");
 });

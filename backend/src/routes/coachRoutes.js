@@ -87,6 +87,8 @@ function clearInviteFields() {
 
 // Public so an invite can be opened before the athlete logs in.
 router.get("/invites/:code", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store, max-age=0, must-revalidate");
+  res.setHeader("Vary", "Authorization");
   const link = await findLink({ inviteCode: req.params.code });
   if (!link || link.status !== "pending" || isExpired(link)) {
     return res.status(404).json({ message: "This invite is invalid or has expired." });

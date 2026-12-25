@@ -94,7 +94,7 @@ export const integrationApi = {
 
 export const coachApi = {
   getAthletes: () => api.get("/coach/athletes"),
-  getLinks: () => api.get("/coach/links"),
+  getLinks: () => api.get("/coach/links", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   createInvite: (payload: { athleteEmail: string; permissions: Record<string, boolean> }) => api.post("/coach/invites", payload),
   resendInvite: (linkId: string) => api.post(`/coach/links/${linkId}/resend`),
   revokeLink: (linkId: string) => api.post(`/coach/links/${linkId}/revoke`),
