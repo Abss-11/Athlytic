@@ -9,22 +9,11 @@ const { getUserRoles, SUPPORTED_ROLES } = require("../utils/userRoles");
 const { claimPendingInvitesForAthlete } = require("../utils/coachAccess");
 const { buildPasswordResetUrl, sendPasswordResetEmail } = require("../utils/inviteEmail");
 const { protect } = require("../middleware/auth");
+const { emailMatcher, normalizeEmail } = require("../utils/identity");
 
 const router = express.Router();
 const supportedRoles = new Set(SUPPORTED_ROLES);
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
-
-function normalizeEmail(value) {
-  return String(value || "").trim().toLowerCase();
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function emailMatcher(normalizedEmail) {
-  return new RegExp(`^${escapeRegExp(normalizedEmail)}$`, "i");
-}
 
 function toPublicUser(user, activeRole = user.role) {
   return {

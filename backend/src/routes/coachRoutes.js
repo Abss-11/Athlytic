@@ -62,7 +62,7 @@ async function getCoachLinksWithAthletes(coachId, statuses = ["active"]) {
     links.map(async (link) => ({ link, athlete: await getAthleteOrNotFound(link.athleteId) })),
   );
   return rows.filter((row) =>
-    hasUserRole(row.athlete, "athlete") || (row.link.status === "pending" && Boolean(row.link.invitedEmail)),
+    hasUserRole(row.athlete, "athlete") || (["pending", "revoked"].includes(row.link.status) && Boolean(row.link.invitedEmail)),
   );
 }
 
@@ -506,27 +506,6 @@ router.get("/athletes/:id/performance", async (req, res) => {
     }
   }
 
-  if (access.permissions.biomarkers) {
-    await recordCoachAccess({
-      coachId: req.user.sub,
-      athleteId: req.params.id,
-      linkId: access.link.id,
-      action: "view_biomarkers",
-      requestId: req.requestId,
-      details: { auditVersion: 2, source: "athlete_performance", permission: "biomarkers" },
-    });
-  }
-  if (access.permissions.medicalNotes) {
-    await recordCoachAccess({
-      coachId: req.user.sub,
-      athleteId: req.params.id,
-      linkId: access.link.id,
-      action: "view_medical_notes",
-      requestId: req.requestId,
-      details: { auditVersion: 2, source: "athlete_performance", permission: "medicalNotes" },
-    });
-  }
-
   const response = {
     athlete: toPublicUser(targetUser, access.permissions),
     workouts: workoutsList.map(normalizeDocument),
@@ -541,6 +520,42 @@ router.get("/athletes/:id/performance", async (req, res) => {
     response.biomarkers = biomarkersList.map(normalizeDocument);
   }
 
+  const viewId = String(req.get("x-coach-view-id") || req.requestId);
+  if (access.permissions.biomarkers && response.biomarkers.length > 0) {
+    await recordCoachAccess({
+      coachId: req.user.sub,
+      athleteId: req.params.id,
+      linkId: access.link.id,
+      action: "view_biomarkers",
+      requestId: req.requestId,
+      details: {
+        auditVersion: 2,
+        source: "athlete_performance",
+        permission: "biomarkers",
+        auditKey: `${access.link.id}:view_biomarkers:${viewId}`,
+      },
+    });
+  }
+  const medicalProfile = response.athlete?.profile || {};
+  const containsMedicalData = [medicalProfile.medicalNotes, medicalProfile.recentIllness, medicalProfile.recentInjuries]
+    .some((value) => typeof value === "string" && value.trim().length > 0)
+    || (Array.isArray(medicalProfile.allergies) && medicalProfile.allergies.length > 0);
+  if (access.permissions.medicalNotes && containsMedicalData) {
+    await recordCoachAccess({
+      coachId: req.user.sub,
+      athleteId: req.params.id,
+      linkId: access.link.id,
+      action: "view_medical_notes",
+      requestId: req.requestId,
+      details: {
+        auditVersion: 2,
+        source: "athlete_performance",
+        permission: "medicalNotes",
+        auditKey: `${access.link.id}:view_medical_notes:${viewId}`,
+      },
+    });
+  }
+
   return res.json(response);
 });
 
@@ -551,7 +566,7 @@ router.post("/athletes/:id/goals", async (req, res) => {
   const athlete = await getAthleteOrNotFound(req.params.id);
   if (!athlete) return res.status(404).json({ message: "Athlete not found." });
 
-  const payload = { ...req.body, athleteId: req.params.id };
+  const payload = { ...req.body, athleteId: req.params.id, source: "coach", assignedByCoachId: req.user.sub };
   const entry = await createRecord({
     model: Goal,
     fallback: goals,

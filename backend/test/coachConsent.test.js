@@ -48,6 +48,8 @@ test("coach access requires athlete consent and respects every permission toggle
   const unlinkedDashboard = await coachClient.get("/api/dashboard/coach");
   assert.equal(unlinkedDashboard.status, 200);
   assert.equal(unlinkedDashboard.body.monitoredAthletes, 0);
+  assert.equal(unlinkedDashboard.body.averageCompliance, null);
+  assert.deepEqual(unlinkedDashboard.body.notes, []);
 
   const unlinkedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(unlinkedPerformance.status, 403);
@@ -133,6 +135,21 @@ test("coach access requires athlete consent and respects every permission toggle
   assert.equal(fullPerformance.body.biomarkers.length, 1);
   assert.ok(Array.isArray(fullPerformance.body.nutrition));
   assert.equal(fullPerformance.body.athlete.profile.medicalNotes, "private medical context");
+
+  const viewId = `coach-view-${unique}`;
+  const firstAuditedView = await request(app)
+    .get(`/api/coach/athletes/${athlete.user.id}/performance`)
+    .set("Authorization", `Bearer ${coach.token}`)
+    .set("X-Coach-View-Id", viewId);
+  const repeatedAuditedView = await request(app)
+    .get(`/api/coach/athletes/${athlete.user.id}/performance`)
+    .set("Authorization", `Bearer ${coach.token}`)
+    .set("X-Coach-View-Id", viewId);
+  assert.equal(firstAuditedView.status, 200);
+  assert.equal(repeatedAuditedView.status, 200);
+  const auditAfterRepeatedView = await athleteClient.get("/api/coach/athlete-access-audit");
+  assert.equal(auditAfterRepeatedView.body.logs.filter((log) => log.details?.auditKey?.endsWith(`view_biomarkers:${viewId}`)).length, 1);
+  assert.equal(auditAfterRepeatedView.body.logs.filter((log) => log.details?.auditKey?.endsWith(`view_medical_notes:${viewId}`)).length, 1);
 
   const accessAudit = await athleteClient.get("/api/coach/athlete-access-audit");
   assert.equal(accessAudit.status, 200);
@@ -410,6 +427,34 @@ test("invite duplicate and revoked recovery keep a visible pending link", async 
   assert.equal(links.body.pending[0].status, "pending");
 });
 
+test("concurrent invite submissions reuse one normalized pending link", async () => {
+  const unique = Date.now();
+  const coach = await register("Concurrent Invite Coach", `concurrent-coach-${unique}@example.com`, "coach");
+  const client = asUser(coach.token);
+  const invitedEmail = `concurrent-athlete-${unique}@example.com`;
+
+  const responses = await Promise.all([
+    client.post("/api/coach/invites").send({
+      athleteEmail: invitedEmail,
+      permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
+    }),
+    client.post("/api/coach/invites").send({
+      athleteEmail: ` ${invitedEmail.toUpperCase()} `,
+      permissions: { performance: true, nutrition: true, biomarkers: false, medicalNotes: false },
+    }),
+  ]);
+
+  assert.equal(responses[0].status, 201);
+  assert.equal(responses[1].status, 201);
+  assert.equal(responses[0].body.invite.id, responses[1].body.invite.id);
+  assert.equal(responses[0].body.invite.inviteUrl, responses[1].body.invite.inviteUrl);
+
+  const links = await client.get("/api/coach/links");
+  assert.equal(links.status, 200);
+  const matchingPending = links.body.pending.filter((link) => link.invitedEmail === invitedEmail);
+  assert.equal(matchingPending.length, 1);
+});
+
 test("email identity is normalized across registration, login, and workspace switching", async () => {
   const unique = Date.now();
   const mixedEmail = `Case.User-${unique}@Example.com`;
@@ -451,6 +496,71 @@ test("invites default to performance-only consent", async () => {
     medicalNotes: false,
   });
   assert.deepEqual(response.body.invite.permissions, response.body.invite.requestedPermissions);
+});
+
+test("coach-assigned goals are visible, updateable by the athlete, and scoped", async () => {
+  const unique = Date.now();
+  const coach = await register("Goal Coach", `goal-coach-${unique}@example.com`, "coach");
+  const athlete = await register("Goal Athlete", `goal-athlete-${unique}@example.com`, "athlete");
+  const coachClient = asUser(coach.token);
+  const athleteClient = asUser(athlete.token);
+  const invite = await coachClient.post("/api/coach/invites").send({
+    athleteEmail: athlete.user.email,
+    permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
+  });
+  const linkId = invite.body.id;
+  const accepted = await athleteClient.post(`/api/coach/invites/${invite.body.invite.inviteCode}/respond`).send({ decision: "accept" });
+  assert.equal(accepted.status, 200);
+
+  const created = await coachClient.post(`/api/coach/athletes/${athlete.user.id}/goals`).send({
+    title: "Weekly strength target",
+    category: "strength",
+    targetValue: 100,
+    currentValue: 0,
+    unit: "kg",
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.source, "coach");
+
+  const athleteGoals = await athleteClient.get("/api/goals");
+  const assigned = athleteGoals.body.goals.find((goal) => goal.id === created.body.id);
+  assert.equal(assigned.source, "coach");
+  assert.equal(assigned.isActive, true);
+
+  const progress = await athleteClient.put(`/api/goals/${created.body.id}/progress`).send({ currentValue: 40 });
+  assert.equal(progress.status, 200);
+  assert.equal(progress.body.currentValue, 40);
+
+  const coachPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(coachPerformance.body.goals[0].currentValue, 40);
+
+  const otherCoach = await register("Other Goal Coach", `other-goal-coach-${unique}@example.com`, "coach");
+  const unauthorized = await asUser(otherCoach.token).post(`/api/coach/athletes/${athlete.user.id}/goals`).send({
+    title: "Unauthorized goal",
+    category: "strength",
+    targetValue: 10,
+    unit: "kg",
+  });
+  assert.equal(unauthorized.status, 403);
+
+  await coachClient.post(`/api/coach/links/${linkId}/revoke`);
+  const revokedProgress = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
+  assert.equal(revokedProgress.status, 403);
+});
+
+test("expired pending invites are removed from the live pending list", async () => {
+  const unique = Date.now();
+  const coach = await register("Expiry Coach", `expiry-coach-${unique}@example.com`, "coach");
+  const coachClient = asUser(coach.token);
+  const created = await coachClient.post("/api/coach/invites").send({ athleteEmail: `expiry-athlete-${unique}@example.com` });
+  assert.equal(created.status, 201);
+
+  const { updateLink } = require("../src/utils/coachAccess");
+  await updateLink(created.body.id, { inviteExpiresAt: new Date(Date.now() - 1000) });
+  const links = await coachClient.get("/api/coach/links");
+  assert.equal(links.status, 200);
+  assert.equal(links.body.pending.some((link) => link.id === created.body.id), false);
+  assert.equal(links.body.revoked.some((link) => link.id === created.body.id), true);
 });
 
 test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {

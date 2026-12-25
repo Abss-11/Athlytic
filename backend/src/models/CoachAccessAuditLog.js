@@ -23,6 +23,7 @@ const coachAccessAuditLogSchema = new mongoose.Schema(
       required: true,
     },
     linkId: { type: mongoose.Schema.Types.ObjectId, ref: "CoachAthleteLink", required: true },
+    auditKey: { type: String, unique: true, sparse: true },
     requestId: { type: String },
     details: { type: mongoose.Schema.Types.Mixed },
   },

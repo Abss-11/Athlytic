@@ -59,7 +59,9 @@ const authLimiter = rateLimit({
 });
 const inviteLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 30,
+  // Keep integration tests isolated from the production threshold while
+  // preserving the same limiter behavior in deployed environments.
+  limit: process.env.NODE_ENV === "test" ? 1000 : 30,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: { message: "Too many invite requests. Please try again later." },

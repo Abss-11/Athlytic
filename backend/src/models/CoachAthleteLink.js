@@ -43,6 +43,14 @@ coachAthleteLinkSchema.index(
   { expireAfterSeconds: 0, partialFilterExpression: { status: "pending" } },
 );
 coachAthleteLinkSchema.index({ inviteCodeHash: 1 }, { unique: true, sparse: true });
+coachAthleteLinkSchema.index(
+  { coachId: 1, invitedEmail: 1 },
+  {
+    name: "coach_invited_email_pending_unique",
+    unique: true,
+    partialFilterExpression: { status: "pending" },
+  },
+);
 coachAthleteLinkSchema.index({ coachId: 1, status: 1, updatedAt: -1 });
 coachAthleteLinkSchema.index({ athleteId: 1, status: 1, updatedAt: -1 });
 

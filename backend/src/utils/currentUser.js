@@ -3,18 +3,7 @@ const { sampleUsers } = require("../data/sampleData");
 const User = require("../models/User");
 const { isDatabaseConnected } = require("../config/db");
 const { normalizeDocument } = require("./persistence");
-
-function normalizeEmail(value) {
-  return String(value || "").trim().toLowerCase();
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function emailMatcher(normalizedEmail) {
-  return new RegExp(`^${escapeRegExp(normalizedEmail)}$`, "i");
-}
+const { emailMatcher, normalizeEmail } = require("./identity");
 
 async function getCurrentUser(req) {
   const userId = req.user?.sub;

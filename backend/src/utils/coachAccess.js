@@ -8,18 +8,16 @@ const { isDatabaseConnected } = require("../config/db");
 const { normalizeDocument } = require("./persistence");
 const { hasUserRole } = require("./userRoles");
 const { config } = require("../config/env");
+const { normalizeEmail } = require("./identity");
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, nutrition: false, biomarkers: false, medicalNotes: false });
 const fallbackLinks = [];
 const fallbackAuditLogs = [];
+const inviteCreationLocks = new Map();
 
 function getId(value) {
   return value?._id ? String(value._id) : String(value?.id || value || "");
-}
-
-function normalizeEmail(value) {
-  return String(value || "").trim().toLowerCase();
 }
 
 function hashInviteCode(code) {
@@ -109,26 +107,39 @@ async function findLink(filter) {
   if (isDatabaseConnected()) {
     if (filter.inviteCode) {
       const { inviteCode, ...rest } = filter;
-      const hashed = normalizeDocument(await CoachAthleteLink.findOne({ ...rest, inviteCodeHash: hashInviteCode(inviteCode) }));
+      const hashed = normalizeDocument(await CoachAthleteLink.findOne({ ...rest, inviteCodeHash: hashInviteCode(inviteCode) }).sort({ updatedAt: -1 }));
       if (hashed) return hashed;
     }
-    return normalizeDocument(await CoachAthleteLink.findOne(filter));
+    return normalizeDocument(await CoachAthleteLink.findOne(filter).sort({ updatedAt: -1 }));
   }
 
   if (filter.inviteCode) {
     const { inviteCode, ...rest } = filter;
     return fallbackLinks.find((entry) => matchesFilter(entry, rest) && getStoredInviteCode(entry) === inviteCode) || null;
   }
-  return fallbackLinks.find((entry) => matchesFilter(entry, filter)) || null;
+  return [...fallbackLinks]
+    .filter((entry) => matchesFilter(entry, filter))
+    .sort((left, right) => new Date(right.updatedAt || right.createdAt) - new Date(left.updatedAt || left.createdAt))[0] || null;
+}
+
+async function expirePendingLinks(links) {
+  return Promise.all(links.map(async (link) => {
+    if (link.status !== "pending" || !isExpired(link)) return link;
+    return updateLink(link.id, {
+      status: "revoked",
+      permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
+      $unset: { inviteCode: 1, inviteCodeHash: 1, inviteCodeCiphertext: 1, inviteExpiresAt: 1 },
+    });
+  }));
 }
 
 async function listLinks(filter = {}) {
   if (isDatabaseConnected()) {
-    const links = await CoachAthleteLink.find(filter).sort({ updatedAt: -1 }).lean();
-    return links.map(normalizeDocument);
+    const links = (await CoachAthleteLink.find(filter).sort({ updatedAt: -1 }).lean()).map(normalizeDocument);
+    return expirePendingLinks(links);
   }
 
-  return fallbackLinks.filter((entry) => matchesFilter(entry, filter));
+  return expirePendingLinks(fallbackLinks.filter((entry) => matchesFilter(entry, filter)));
 }
 
 async function updateLink(id, updates) {
@@ -155,7 +166,7 @@ async function updateLink(id, updates) {
   return fallbackLinks[index];
 }
 
-async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permissions }) {
+async function createOrRefreshInviteUnlocked({ coachId, athleteId, invitedEmail, permissions }) {
   const normalizedInvitedEmail = normalizeEmail(invitedEmail);
   if (!normalizedInvitedEmail) {
     throw new Error("An invite email is required.");
@@ -174,8 +185,11 @@ async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permiss
     permissions: requestedPermissions,
     requestedPermissions,
   };
-  const existing = (athleteId ? await findLink({ coachId, athleteId, status: { $in: ["pending", "revoked", "active"] } }) : null)
-    || await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
+  const existing = (athleteId
+    ? await findLink({ coachId, athleteId, status: "pending" })
+      || await findLink({ coachId, athleteId, status: "revoked" })
+      || await findLink({ coachId, athleteId, status: "active" })
+    : null) || await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
 
   if (existing) {
     // Reuse a live pending token for duplicate submissions. Revoked links are
@@ -198,12 +212,36 @@ async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permiss
   }
 
   if (isDatabaseConnected()) {
-    return withInviteCode(normalizeDocument(await CoachAthleteLink.create(payload)), inviteCode);
+    try {
+      return withInviteCode(normalizeDocument(await CoachAthleteLink.create(payload)), inviteCode);
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+      const concurrent = await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
+      if (!concurrent) throw error;
+      const existingCode = getStoredInviteCode(concurrent);
+      const updated = await updateLink(concurrent.id, {
+        requestedPermissions,
+        permissions: requestedPermissions,
+      });
+      return withInviteCode(updated, existingCode);
+    }
   }
 
   const created = toFallbackLink(payload, fallbackLinks.length);
   fallbackLinks.push(created);
   return withInviteCode(created, inviteCode);
+}
+
+async function createOrRefreshInvite(args) {
+  const key = `${String(args.coachId)}:${normalizeEmail(args.invitedEmail)}`;
+  const previous = (inviteCreationLocks.get(key) || Promise.resolve()).catch(() => undefined);
+  const current = previous.then(() => createOrRefreshInviteUnlocked(args));
+  inviteCreationLocks.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (inviteCreationLocks.get(key) === current) inviteCreationLocks.delete(key);
+  }
 }
 
 async function claimPendingInvitesForAthlete(athlete) {
@@ -268,11 +306,18 @@ async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId
     requestId,
     ...(details ? { details } : {}),
   };
+  const auditKey = details?.auditKey;
+  if (auditKey) payload.auditKey = auditKey;
   if (isDatabaseConnected()) {
-    await CoachAccessAuditLog.create(payload);
+    if (auditKey) {
+      await CoachAccessAuditLog.updateOne({ auditKey }, { $setOnInsert: payload }, { upsert: true });
+    } else {
+      await CoachAccessAuditLog.create(payload);
+    }
     return;
   }
 
+  if (auditKey && fallbackAuditLogs.some((entry) => entry.auditKey === auditKey)) return;
   fallbackAuditLogs.push({ id: `audit-${fallbackAuditLogs.length + 1}`, ...payload, createdAt: new Date().toISOString() });
 }
 
