@@ -11,32 +11,42 @@ function toDate(value) {
   return date;
 }
 
+const INDIA_TIME_ZONE = "Asia/Kolkata";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function getIndiaDateParts(date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: INDIA_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)]));
+}
+
 function getStartOfDay(date) {
-  const next = new Date(date);
-  next.setHours(0, 0, 0, 0);
-  return next;
+  const { year, month, day } = getIndiaDateParts(date);
+  // Mongo dates are absolute instants; this is midnight of the IST calendar day.
+  return new Date(Date.UTC(year, month - 1, day) - (5 * 60 + 30) * 60 * 1000);
 }
 
 function getEndOfDay(date) {
-  const next = new Date(date);
-  next.setHours(23, 59, 59, 999);
-  return next;
+  return new Date(getStartOfDay(date).getTime() + DAY_MS - 1);
 }
 
 function getDayWindow(offset = 0, baseDate = new Date()) {
   const start = getStartOfDay(baseDate);
-  start.setDate(start.getDate() + offset);
-  const end = getEndOfDay(start);
+  start.setUTCDate(start.getUTCDate() + offset);
+  const end = new Date(start.getTime() + DAY_MS - 1);
   return { start, end };
 }
 
 function getWeekWindow(weekOffset = 0, baseDate = new Date()) {
   const start = getStartOfDay(baseDate);
-  const day = start.getDay();
-  start.setDate(start.getDate() - day + weekOffset * 7);
-  
-  const end = getEndOfDay(start);
-  end.setDate(start.getDate() + 6);
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: INDIA_TIME_ZONE, weekday: "short" }).format(baseDate);
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
+  start.setUTCDate(start.getUTCDate() - day + weekOffset * 7);
+  const end = new Date(start.getTime() + DAY_MS * 7 - 1);
   return { start, end };
 }
 
@@ -304,7 +314,7 @@ function buildLastNDaySeries(records, numberOfDays, getValue, baseDate = new Dat
   for (let offset = -(numberOfDays - 1); offset <= 0; offset += 1) {
     const window = getDayWindow(offset, baseDate);
     const dayRecords = filterRecordsForWindow(records, window);
-    labels.push(window.start.toLocaleDateString("en-US", { weekday: "short" }));
+    labels.push(new Intl.DateTimeFormat("en-US", { timeZone: INDIA_TIME_ZONE, weekday: "short" }).format(window.start));
     values.push(round(getValue(dayRecords)));
   }
 

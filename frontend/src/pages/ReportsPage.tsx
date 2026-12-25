@@ -123,7 +123,7 @@ function renderTrendCard(title: string, subtitle: string, block: TrendBlock, not
           <div>
             <p className="text-xs uppercase tracking-[0.16em] text-app-text-soft">Performance score</p>
             <p className={`mt-1 text-2xl font-bold ${scoreToneClass(block.performanceScore.current)}`}>
-              {block.performanceScore.current}
+              {block.performanceScore.current ?? "Not enough data"}
             </p>
           </div>
           <p className={`text-sm font-semibold ${toneClass(block.performanceScore.direction)}`}>

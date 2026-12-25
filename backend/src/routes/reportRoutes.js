@@ -31,7 +31,7 @@ function filterByAthlete(records, athleteId) {
 }
 
 function formatDateRange(start, end) {
-  const formatOpts = { month: "short", day: "numeric" };
+  const formatOpts = { month: "short", day: "numeric", timeZone: "Asia/Kolkata" };
   return `${start.toLocaleDateString("en-US", formatOpts)} - ${end.toLocaleDateString("en-US", formatOpts)}`;
 }
 

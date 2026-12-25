@@ -102,6 +102,16 @@ router.get("/athlete", protect, async (req, res) => {
   const strengthSeries = buildLastNDaySeries(scopedWorkouts, 7, sumWeightLifted);
 
   const aiInsights = [];
+  const aiContext = {
+    workouts: scopedWorkouts.length,
+    meals: scopedNutritionLogs.length,
+    sleep: scopedSleepLogs.length,
+    goals: scopedGoals.length,
+    biomarkerPanels: scopedBiomarkers.length,
+  };
+  if (scopedBiomarkers.length > 0) {
+    aiInsights.push(`${scopedBiomarkers.length} biomarker panel${scopedBiomarkers.length === 1 ? " is" : "s are"} saved as context. Review the lab reference ranges with a qualified clinician; Athlytic does not diagnose conditions.`);
+  }
   if (!unifiedState.coverage.hasAny) {
     aiInsights.push(unifiedState.message);
   } else {
@@ -129,9 +139,6 @@ router.get("/athlete", protect, async (req, res) => {
       for (const recommendation of macroPlan.aiAdvice.slice(0, 2)) {
         aiInsights.push(recommendation);
       }
-    }
-    if (scopedBiomarkers.length > 0 && unifiedState.coverage.hasMinimum) {
-      aiInsights.push("Your latest bloodwork is available as context. Review the lab's reference ranges with a qualified clinician; Athlytic does not diagnose conditions.");
     }
     if (unifiedState.readinessScore !== null && unifiedState.readinessScore < 70) {
       aiInsights.push(`Readiness is low (${unifiedState.readinessScore}/100) from logged sleep and training load. Review recovery before your next hard session.`);
@@ -193,6 +200,7 @@ router.get("/athlete", protect, async (req, res) => {
       },
     },
     aiInsights,
+    aiContext,
     macroPlan,
     deltas: {
       protein: buildYesterdayDeltaText(todayNutrition.protein, yesterdayNutrition.protein, "g"),
