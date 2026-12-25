@@ -99,6 +99,7 @@ export default function ProfilePage() {
   const [form, setForm] = useState<ProfileFormState>(() => toFormState((user as ProfileApiUser | null) ?? null));
   const [macroPlan, setMacroPlan] = useState<MacroPlan | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -112,12 +113,13 @@ export default function ProfilePage() {
         replaceUser(nextUser);
         setForm(toFormState(nextUser));
         setMacroPlan(nextMacroPlan);
+        setProfileLoadError(null);
       } catch (error) {
-        if (axios.isAxiosError(error)) {
-          pushToast(error.response?.data?.message || "Could not load profile right now.", "error");
-        } else {
-          pushToast("Could not load profile right now.", "error");
-        }
+        // A profile request can race the first authenticated render. Keep the
+        // page usable and offer a retry instead of showing a false account error.
+        setProfileLoadError(axios.isAxiosError(error) && error.response?.status === 404
+          ? "Your profile is still syncing. Retry in a moment."
+          : "Could not load your profile right now. Retry in a moment.");
       } finally {
         setIsLoading(false);
       }
@@ -237,6 +239,15 @@ export default function ProfilePage() {
         description="Add body metrics, activity, goals, allergies, injuries, and illness context. Athlytic calculates personalized daily targets automatically."
         badge={macroPlan?.hasEnoughProfileData ? "Personalized targets active" : "Complete age, weight, and height"}
       />
+
+      {profileLoadError ? (
+        <Card className="mb-6 border-app-accent/30 bg-app-accent/10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-app-text">{profileLoadError}</p>
+            <Button type="button" variant="secondary" onClick={() => window.location.reload()}>Retry profile</Button>
+          </div>
+        </Card>
+      ) : null}
 
       <PageSummaryCard
         eyebrow="Profile overview"

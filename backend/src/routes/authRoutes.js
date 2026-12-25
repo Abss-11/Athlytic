@@ -8,6 +8,7 @@ const { isDatabaseConnected } = require("../config/db");
 const { getUserRoles, SUPPORTED_ROLES } = require("../utils/userRoles");
 const { claimPendingInvitesForAthlete } = require("../utils/coachAccess");
 const { buildPasswordResetUrl, sendPasswordResetEmail } = require("../utils/inviteEmail");
+const { protect } = require("../middleware/auth");
 
 const router = express.Router();
 const supportedRoles = new Set(SUPPORTED_ROLES);
@@ -213,6 +214,34 @@ router.post("/login", async (req, res) => {
       email: user.email,
       ...toPublicUser(user, normalizedRole),
     },
+  });
+});
+
+router.post("/switch-role", protect, async (req, res) => {
+  const requestedRole = String(req.body?.role || "").trim().toLowerCase();
+  if (!supportedRoles.has(requestedRole)) {
+    return res.status(400).json({ message: "Role must be athlete or coach." });
+  }
+
+  let user = null;
+  if (isDatabaseConnected()) {
+    if (req.user?.sub && /^[a-f\d]{24}$/i.test(String(req.user.sub))) {
+      user = await User.findById(req.user.sub).lean();
+    }
+    if (!user && req.user?.email) {
+      user = await User.findOne({ email: emailMatcher(normalizeEmail(req.user.email)) }).lean();
+    }
+  }
+  if (!user) {
+    user = sampleUsers.find((entry) => String(entry.id) === String(req.user?.sub) || normalizeEmail(entry.email) === normalizeEmail(req.user?.email));
+  }
+  if (!user || !getUserRoles(user).includes(requestedRole)) {
+    return res.status(403).json({ message: `This account is not enabled for the ${requestedRole} workspace.` });
+  }
+
+  return res.json({
+    token: generateToken(user, requestedRole),
+    user: toPublicUser(user, requestedRole),
   });
 });
 

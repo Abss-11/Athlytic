@@ -30,10 +30,12 @@ type RunningReportRun = {
 
 export default function AppShell() {
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, switchRole } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { plan, isPro } = useBillingPlan();
   const greeting = getIndiaGreeting();
+  const hasCoachWorkspace = user?.roles?.includes("coach") || user?.role === "coach";
+  const hasAthleteWorkspace = user?.roles?.includes("athlete") || user?.role === "athlete";
 
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -224,7 +226,7 @@ export default function AppShell() {
                 )}
               </NavLink>
             ))}
-            {user?.role === "coach" ? (
+            {hasCoachWorkspace && user?.role === "coach" ? (
               <>
                 <NavLink
                   to="/coach"
@@ -255,6 +257,19 @@ export default function AppShell() {
               </>
             ) : null}
           </nav>
+
+          {hasCoachWorkspace && hasAthleteWorkspace ? (
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                const nextRole = user?.role === "coach" ? "athlete" : "coach";
+                void switchRole(nextRole).then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"));
+              }}
+            >
+              {user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
+            </Button>
+          ) : null}
 
           <div className="mt-auto rounded-3xl border border-app-border/70 bg-app-surface-strong/80 p-5">
             <p className="text-xs font-semibold uppercase text-app-text-soft [letter-spacing:0.16em]">Logged in as</p>
@@ -301,7 +316,7 @@ export default function AppShell() {
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
                   <p className="text-sm text-app-text-soft">{greeting}, {user?.name?.split(" ")[0] ?? "athlete"}</p>
-                  <h2 className="text-2xl font-bold text-app-text">You&apos;re ready to make the next session count.</h2>
+                  <h2 className="text-2xl font-bold text-app-text">Your next session, grounded in your data.</h2>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="metric-chip">Live data</span>
                     <span className="metric-chip">Daily reset</span>
