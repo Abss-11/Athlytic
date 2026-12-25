@@ -165,8 +165,8 @@ export default function CoachAccessSettings() {
         </div>
       )}
       <div className="mt-6 border-t border-app-border/50 pt-5">
-        <p className="field-label">Sensitive access history</p>
-        <p className="mt-1 text-sm leading-6 text-app-text-soft">Athlytic records when a coach opens your biomarkers or medical notes.</p>
+        <p className="field-label">Coach access history</p>
+        <p className="mt-1 text-sm leading-6 text-app-text-soft">Athlytic labels invite, permission, revoke, and sensitive-data access events separately.</p>
         {auditLogs.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-dashed border-app-border p-4 text-sm text-app-text-soft">No sensitive-data views recorded.</p>
         ) : (
