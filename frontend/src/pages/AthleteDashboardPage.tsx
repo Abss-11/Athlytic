@@ -76,6 +76,7 @@ export default function AthleteDashboardPage() {
   const [isSavingSleep, setIsSavingSleep] = useState(false);
   const [isUndoingSleep, setIsUndoingSleep] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [dashboardLoadError, setDashboardLoadError] = useState<string | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [todayPlan, setTodayPlan] = useState({
     caloriesLeft: 0,
@@ -114,6 +115,7 @@ export default function AthleteDashboardPage() {
     try {
       const response = await dashboardApi.getAthleteDashboard();
       const data = response.data;
+      setDashboardLoadError(null);
       const nutritionLogs = Array.isArray(data.nutritionLogs) ? data.nutritionLogs : [];
       const metrics = data.metrics || {};
       const score = typeof metrics.performanceScore === "number" ? metrics.performanceScore : null;
@@ -233,6 +235,7 @@ export default function AthleteDashboardPage() {
       setRunningChartData((charts.runningPerformance || { labels: [], datasets: [] }) as LineChartState);
       setStrengthChartData((charts.strengthImprovement || { labels: [], datasets: [] }) as BarChartState);
     } catch (error) {
+      setDashboardLoadError("Your dashboard could not be loaded. Retry when your connection is ready.");
       if (!axios.isAxiosError(error)) {
         console.error(error);
       }
@@ -361,6 +364,15 @@ export default function AthleteDashboardPage() {
         </Card>
       ) : null}
 
+      {dashboardLoadError ? (
+        <Card className="mb-6 border-app-danger/30 bg-app-danger/10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-app-text">{dashboardLoadError}</p>
+            <Button type="button" variant="secondary" onClick={() => void loadDashboard()}>Retry dashboard</Button>
+          </div>
+        </Card>
+      ) : null}
+
       {deletedSleepEntry ? (
         <Card className="mb-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -384,7 +396,7 @@ export default function AthleteDashboardPage() {
             ))}
           </div>
         </section>
-      ) : needsOnboarding ? (
+      ) : dashboardLoadError ? null : needsOnboarding ? (
         <Card className="border-app-accent/35 bg-app-surface/90 p-6 md:p-8">
           <div className="grid gap-6 lg:grid-cols-[1fr_0.85fr] lg:items-center">
             <div>

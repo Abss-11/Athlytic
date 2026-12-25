@@ -115,8 +115,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setUser(null);
     setToken(null);
-    window.localStorage.removeItem("athlytic-user");
-    window.localStorage.removeItem("athlytic-token");
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith("athlytic-"))
+      .forEach((key) => window.localStorage.removeItem(key));
+    if (typeof window.caches !== "undefined") {
+      void window.caches.keys().then((keys) => Promise.all(
+        keys.filter((key) => key.toLowerCase().includes("athlytic")).map((key) => window.caches.delete(key)),
+      ));
+    }
   }, []);
 
   const value = useMemo(
