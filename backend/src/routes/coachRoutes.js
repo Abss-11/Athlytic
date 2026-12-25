@@ -106,6 +106,8 @@ router.get("/invites/:code", async (req, res) => {
       message: "This invite is invalid or has expired.",
       diagnostic: !link ? "link_not_found" : link.status !== "pending" ? `status_${link.status}` : "expired",
       codeLength: String(req.params.code || "").length,
+      dbConnected: isDatabaseConnected(),
+      dbReadyState: mongoose.connection.readyState,
     });
   }
 
