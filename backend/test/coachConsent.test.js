@@ -354,13 +354,71 @@ test("saved pending invites can be resent and delivery failure never hides persi
   process.env.INVITE_EMAIL_TEST_MODE = "0";
   const failureEmail = `delivery-failure-${unique}@example.com`;
   const savedDespiteFailure = await coachClient.post("/api/coach/invites").send({ athleteEmail: failureEmail });
-  assert.equal(savedDespiteFailure.status, 202);
+  assert.equal(savedDespiteFailure.status, 201);
+  assert.equal(savedDespiteFailure.body.emailSent, false);
+  assert.ok(savedDespiteFailure.body.reason);
   assert.equal(savedDespiteFailure.body.emailDelivery.status, "not_configured");
   assert.match(savedDespiteFailure.body.invite.inviteUrl, /\/coach-consent\?code=/);
   const links = await coachClient.get("/api/coach/links");
   assert.equal(links.status, 200);
   assert.equal(links.body.links.some((link) => link.invitedEmail === failureEmail && link.status === "pending"), true);
   process.env.INVITE_EMAIL_TEST_MODE = "1";
+});
+
+test("invite duplicate and revoked recovery keep a visible pending link", async () => {
+  const unique = Date.now();
+  const coach = await register("Invite Recovery Coach", `recovery-coach-${unique}@example.com`, "coach");
+  const client = asUser(coach.token);
+  const invitedEmail = `recovery-athlete-${unique}@example.com`;
+
+  const first = await client.post("/api/coach/invites").send({ athleteEmail: invitedEmail });
+  assert.equal(first.status, 201);
+  assert.equal(first.body.status, "pending");
+  assert.equal(first.body.email, invitedEmail);
+  assert.match(first.body.inviteUrl, /\/coach-consent\?code=/);
+
+  const duplicate = await client.post("/api/coach/invites").send({ athleteEmail: invitedEmail.toUpperCase() });
+  assert.equal(duplicate.status, 201);
+  assert.equal(duplicate.body.id, first.body.id);
+  assert.equal(duplicate.body.inviteUrl, first.body.inviteUrl);
+
+  const revoked = await client.post(`/api/coach/links/${first.body.id}/revoke`);
+  assert.equal(revoked.status, 200);
+  const reinvite = await client.post("/api/coach/invites").send({ athleteEmail: invitedEmail });
+  assert.equal(reinvite.status, 201);
+  assert.equal(reinvite.body.status, "pending");
+  assert.notEqual(reinvite.body.inviteUrl, first.body.inviteUrl);
+
+  const links = await client.get("/api/coach/links");
+  assert.equal(links.status, 200);
+  assert.equal(links.body.pending.some((link) => link.invitedEmail === invitedEmail), true);
+  assert.equal(links.body.pending[0].status, "pending");
+});
+
+test("email identity is normalized across registration, login, and workspace switching", async () => {
+  const unique = Date.now();
+  const mixedEmail = `Case.User-${unique}@Example.com`;
+  const athlete = await register("Case Account", mixedEmail, "athlete");
+  const lowerLogin = await request(app).post("/api/auth/login").send({
+    email: `  ${mixedEmail.toLowerCase()}  `,
+    password: "password123",
+    role: "athlete",
+  });
+  assert.equal(lowerLogin.status, 200);
+  assert.equal(lowerLogin.body.user.email, mixedEmail.toLowerCase());
+
+  const coachWorkspace = await request(app).post("/api/auth/register").send({
+    name: "Case Account",
+    email: mixedEmail.toUpperCase(),
+    password: "password123",
+    role: "coach",
+  });
+  assert.equal(coachWorkspace.status, 200);
+  assert.deepEqual(coachWorkspace.body.user.roles.sort(), ["athlete", "coach"]);
+
+  const switched = await asUser(athlete.token).post("/api/auth/switch-role").send({ role: "coach" });
+  assert.equal(switched.status, 200);
+  assert.equal(switched.body.user.role, "coach");
 });
 
 test("invites default to performance-only consent", async () => {

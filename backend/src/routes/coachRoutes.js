@@ -262,6 +262,15 @@ router.post("/invites", async (req, res) => {
     expiresAt: link.inviteExpiresAt,
     permissions: link.requestedPermissions || link.permissions,
   });
+  if (emailDelivery.status !== "sent") {
+    console.error({
+      event: "coach_invite_email_not_sent",
+      coachId: req.user.sub,
+      invitedEmail: athleteEmail,
+      status: emailDelivery.status,
+      reason: emailDelivery.message,
+    });
+  }
 
   await recordCoachAccess({
     coachId: req.user.sub,
@@ -275,16 +284,35 @@ router.post("/invites", async (req, res) => {
     details: { emailDelivery: emailDelivery.status, permissions: link.requestedPermissions || link.permissions },
   });
 
-  return res.status(emailDelivery.status === "sent" ? 201 : 202).json({ invite, emailDelivery });
+  return res.status(201).json({
+    id: invite.id,
+    email: athleteEmail,
+    scopes: invite.requestedPermissions || invite.permissions,
+    status: invite.status,
+    inviteUrl: invite.inviteUrl,
+    expiresAt: invite.inviteExpiresAt,
+    emailSent: emailDelivery.status === "sent",
+    ...(emailDelivery.status === "sent" ? {} : { reason: emailDelivery.message || "Invite email was not sent." }),
+    invite,
+    emailDelivery,
+  });
 });
 
 router.post("/links/:id/resend", async (req, res) => {
-  const link = await getLinkForId(req.params.id);
+  let link = await getLinkForId(req.params.id);
   if (!link || String(link.coachId) !== String(req.user.sub)) {
     return res.status(404).json({ message: "Pending invite was not found." });
   }
-  if (link.status !== "pending" || isExpired(link)) {
-    return res.status(410).json({ message: "This invite has expired. Create a new invite to continue." });
+  if (link.status !== "pending") {
+    return res.status(410).json({ message: "Only pending invites can be resent." });
+  }
+  if (isExpired(link)) {
+    link = await createOrRefreshInvite({
+      coachId: req.user.sub,
+      athleteId: link.athleteId,
+      invitedEmail: link.invitedEmail,
+      permissions: link.requestedPermissions || link.permissions,
+    });
   }
 
   const coach = await findUserById(req.user.sub);
@@ -316,17 +344,37 @@ router.post("/links/:id/resend", async (req, res) => {
     requestId: req.requestId,
     details: { emailDelivery: emailDelivery.status },
   });
-  return res.status(emailDelivery.status === "sent" ? 200 : 202).json({ invite, emailDelivery });
+  if (emailDelivery.status !== "sent") {
+    console.error({ event: "coach_invite_email_not_sent", coachId: req.user.sub, invitedEmail: to, status: emailDelivery.status, reason: emailDelivery.message });
+  }
+  return res.status(200).json({
+    id: invite.id,
+    email: to,
+    scopes: invite.requestedPermissions || invite.permissions,
+    status: invite.status,
+    inviteUrl: invite.inviteUrl,
+    expiresAt: invite.inviteExpiresAt,
+    emailSent: emailDelivery.status === "sent",
+    ...(emailDelivery.status === "sent" ? {} : { reason: emailDelivery.message || "Invite email was not sent." }),
+    invite,
+    emailDelivery,
+  });
 });
 
 router.get("/links", async (req, res) => {
   const rows = await getCoachLinksWithAthletes(req.user.sub, ["pending", "active", "revoked"]);
-  return res.json({
-    links: rows.map(({ link, athlete }) => ({
+  const links = rows.map(({ link, athlete }) => ({
       ...serializeLink(link, link.status === "active" ? athlete : null),
       inviteCode: link.status === "pending" ? link.inviteCode : undefined,
       inviteUrl: link.status === "pending" && link.inviteCode ? buildInviteUrl(req, link.inviteCode) : undefined,
-    })),
+    }));
+  const byNewest = (left, right) => new Date(right.updatedAt || right.createdAt || 0) - new Date(left.updatedAt || left.createdAt || 0);
+  links.sort(byNewest);
+  return res.json({
+    links,
+    pending: links.filter((link) => link.status === "pending"),
+    active: links.filter((link) => link.status === "active"),
+    revoked: links.filter((link) => link.status === "revoked"),
   });
 });
 

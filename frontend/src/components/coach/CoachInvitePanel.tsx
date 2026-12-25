@@ -22,6 +22,8 @@ type LinkItem = {
   invitedEmail?: string;
   inviteUrl?: string;
   inviteExpiresAt?: string;
+  emailSent?: boolean;
+  emailReason?: string;
 };
 
 const permissionLabels: { key: keyof Permissions; label: string; description: string }[] = [
@@ -69,18 +71,34 @@ export default function CoachInvitePanel() {
 
     setIsCreating(true);
     try {
-      const response = await coachApi.createInvite({ athleteEmail: athleteEmail.trim(), permissions });
-      const inviteUrl = response.data.invite?.inviteUrl as string | undefined;
+      const normalizedEmail = athleteEmail.trim().toLowerCase();
+      const response = await coachApi.createInvite({ athleteEmail: normalizedEmail, permissions });
+      const returnedInvite = response.data.invite || response.data;
+      const inviteUrl = returnedInvite.inviteUrl as string | undefined;
+      const createdLink: LinkItem = {
+        ...returnedInvite,
+        id: String(response.data.id || returnedInvite.id),
+        invitedEmail: response.data.email || returnedInvite.invitedEmail || normalizedEmail,
+        status: response.data.status || returnedInvite.status || "pending",
+        permissions: response.data.scopes || returnedInvite.permissions || permissions,
+        requestedPermissions: response.data.scopes || returnedInvite.requestedPermissions || permissions,
+        inviteExpiresAt: response.data.expiresAt || returnedInvite.inviteExpiresAt,
+        emailSent: response.data.emailSent,
+        emailReason: response.data.reason,
+        inviteUrl,
+      };
+      setLinks((current) => [createdLink, ...current.filter((link) => link.id !== createdLink.id)]);
       if (inviteUrl) {
-        await navigator.clipboard?.writeText(inviteUrl);
+        await navigator.clipboard?.writeText(inviteUrl).catch(() => undefined);
       }
       setAthleteEmail("");
-      const linksLoaded = await loadLinks();
-      const emailDelivery = response.data.emailDelivery?.status;
-      if (linksLoaded && emailDelivery === "sent") {
+      const emailSent = response.data.emailSent ?? response.data.emailDelivery?.status === "sent";
+      const emailReason = response.data.reason || response.data.emailDelivery?.message;
+      await loadLinks();
+      if (emailSent) {
         pushToast(inviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");
-      } else if (linksLoaded) {
-        pushToast("Invite saved, but email was not sent. Copy the visible link below.", "error");
+      } else {
+        pushToast(`Invite saved, but email was not sent${emailReason ? `: ${emailReason}` : ". Copy the visible link below."}`, "error");
       }
     } catch (error) {
       pushToast(getApiError(error, "Could not create the coach invite."), "error");
@@ -186,6 +204,11 @@ export default function CoachInvitePanel() {
                     <p className="mt-1 text-xs leading-5 text-app-text-soft">They can register with this email, then accept the invite.</p>
                   ) : null}
                   <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-app-text-soft">{link.status}</p>
+                  {link.status === "pending" && link.emailSent === false ? (
+                    <p className="mt-1 text-xs leading-5 text-amber-600">
+                      Email not sent{link.emailReason ? `: ${link.emailReason}` : ". Copy the link below."}
+                    </p>
+                  ) : null}
                   <p className="mt-2 text-xs leading-5 text-app-text-soft">
                     Consent: {permissionLabels.map((permission) => `${permission.label} ${link.permissions?.[permission.key] ? "on" : "off"}`).join(" · ")}
                   </p>

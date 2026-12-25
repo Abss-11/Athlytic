@@ -131,6 +131,17 @@ async function createOrRefreshInvite({ coachId, athleteId, invitedEmail, permiss
     || await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
 
   if (existing) {
+    // Reuse a live pending token for duplicate submissions. Revoked links are
+    // reactivated with a fresh token and seven-day expiry.
+    if (existing.status === "pending") {
+      return updateLink(existing.id, {
+        ...payload,
+        inviteCode: existing.inviteCode,
+        inviteExpiresAt: existing.inviteExpiresAt && !isExpired(existing)
+          ? existing.inviteExpiresAt
+          : payload.inviteExpiresAt,
+      });
+    }
     return updateLink(existing.id, payload);
   }
 

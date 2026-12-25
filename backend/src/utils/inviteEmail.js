@@ -1,7 +1,7 @@
 const DEFAULT_FRONTEND_URL = "https://athlytic-pink.vercel.app";
 
 function getConfiguredFromAddress() {
-  return String(process.env.RESEND_FROM_EMAIL || process.env.SMTP_FROM || process.env.MAIL_FROM || "").trim();
+  return String(process.env.EMAIL_FROM || process.env.RESEND_FROM_EMAIL || process.env.SMTP_FROM || process.env.MAIL_FROM || "").trim();
 }
 
 function getInvitePermissions(permissions = {}) {
