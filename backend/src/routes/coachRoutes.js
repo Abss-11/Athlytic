@@ -102,12 +102,20 @@ router.get("/invites/:code", async (req, res) => {
   res.setHeader("Vary", "Authorization");
   const link = await findLink({ inviteCode: req.params.code });
   if (!link || link.status !== "pending" || isExpired(link)) {
+    const pendingLinks = isDatabaseConnected()
+      ? await CoachAthleteLink.find({ status: "pending" }).lean()
+      : [];
     return res.status(404).json({
       message: "This invite is invalid or has expired.",
       diagnostic: !link ? "link_not_found" : link.status !== "pending" ? `status_${link.status}` : "expired",
       codeLength: String(req.params.code || "").length,
       dbConnected: isDatabaseConnected(),
       dbReadyState: mongoose.connection.readyState,
+      pendingCount: pendingLinks.length,
+      pendingStoredCodeLengths: pendingLinks.map((entry) => String(getStoredInviteCode(entry) || "").length),
+      pendingPlainCodeLengths: pendingLinks.map((entry) => String(entry.inviteCode || "").length),
+      pendingHasHash: pendingLinks.map((entry) => Boolean(entry.inviteCodeHash)),
+      pendingHasCiphertext: pendingLinks.map((entry) => Boolean(entry.inviteCodeCiphertext)),
     });
   }
 
