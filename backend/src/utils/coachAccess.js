@@ -52,6 +52,10 @@ function getStoredInviteCode(link) {
   return getValidatedInviteCode(link) || decryptInviteCode(link?.inviteCodeCiphertext) || link?.inviteCode || "";
 }
 
+function inviteCodeMatchesStoredHash(link, inviteCode) {
+  return Boolean(inviteCode && link?.inviteCodeHash === hashInviteCode(inviteCode));
+}
+
 function getInviteLookupFields(link) {
   const inviteCode = getStoredInviteCode(link);
   if (!inviteCode) return {};
@@ -166,6 +170,18 @@ async function findLink(filter) {
       const { inviteCode, ...rest } = filter;
       const hashed = normalizeDocument(await CoachAthleteLink.findOne({ ...rest, inviteCodeHash: hashInviteCode(inviteCode) }).sort({ updatedAt: -1 }));
       if (hashed) return hashed;
+      // Self-heal legacy/corrupted rows where the encrypted or plaintext code
+      // shown to the coach does not match the stored lookup hash. The code
+      // itself is the bearer secret, so an exact match is sufficient proof.
+      const candidates = (await CoachAthleteLink.find({ ...rest, status: { $in: ["pending", "active"] } }).sort({ updatedAt: -1 }).lean()).map(normalizeDocument);
+      const matched = candidates.find((entry) => getStoredInviteCode(entry) === inviteCode);
+      if (matched) {
+        const repaired = await updateLink(matched.id, {
+          ...buildInviteLookupFields(inviteCode),
+          $unset: { inviteCode: 1 },
+        });
+        return withInviteCode(repaired || matched, inviteCode);
+      }
     }
     return normalizeDocument(await CoachAthleteLink.findOne(filter).sort({ updatedAt: -1 }));
   }
@@ -506,6 +522,7 @@ module.exports = {
   listLinks,
   normalizePermissions,
   getStoredInviteCode,
+  inviteCodeMatchesStoredHash,
   getInviteLookupFields,
   buildInviteLookupFields,
   ensureValidPendingInvite,
