@@ -76,6 +76,7 @@ export const sleepApi = {
 export const goalApi = {
   list: () => api.get("/goals"),
   create: (payload: Record<string, unknown>) => api.post("/goals", payload),
+  updateProgress: (id: string, currentValue: number) => api.put(`/goals/${id}/progress`, { currentValue }),
 };
 
 export const communityApi = {
@@ -107,7 +108,9 @@ export const coachApi = {
     api.patch(`/coach/athlete-links/${linkId}/permissions`, { permissions }),
   revokeAthleteLink: (linkId: string) => api.post(`/coach/athlete-links/${linkId}/revoke`),
   updateNotes: (athleteId: string, notes: string) => api.put(`/coach/athletes/${athleteId}/notes`, { notes }),
-  getAthletePerformance: (athleteId: string) => api.get(`/coach/athletes/${athleteId}/performance`),
+  getAthletePerformance: (athleteId: string, viewId?: string) => api.get(`/coach/athletes/${athleteId}/performance`, {
+    headers: viewId ? { "X-Coach-View-Id": viewId } : undefined,
+  }),
   assignGoal: (athleteId: string, goalPayload: Record<string, unknown>) => api.post(`/coach/athletes/${athleteId}/goals`, goalPayload),
   updateFeedback: (athleteId: string, feedback: string) => api.put(`/coach/athletes/${athleteId}/feedback`, { feedback }),
 };

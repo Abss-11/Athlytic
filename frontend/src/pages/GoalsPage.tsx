@@ -18,20 +18,25 @@ export default function GoalsPage() {
     deadline: "",
   });
   const [items, setItems] = useState<
-    { id: string; title: string; current: string; target: string; progress: number; isActive: boolean }[]
+    { id: string; title: string; currentValue: number; targetValue: number; unit: string; current: string; target: string; progress: number; isActive: boolean; source?: string }[]
   >([]);
+  const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function loadGoals() {
       try {
         const response = await goalApi.list();
         setItems(
-          response.data.goals.map((goal: { id: string; title: string; currentValue: number; targetValue: number; unit: string; isActive?: boolean }) => ({
+          response.data.goals.map((goal: { id: string; title: string; currentValue: number; targetValue: number; unit: string; source?: string; isActive?: boolean }) => ({
             id: goal.id,
             title: goal.title,
+            currentValue: goal.currentValue,
+            targetValue: goal.targetValue,
+            unit: goal.unit,
             current: `${goal.currentValue}${goal.unit}`,
             target: `${goal.targetValue}${goal.unit}`,
             progress: Math.min(100, Math.round((goal.currentValue / goal.targetValue) * 100)),
+            source: goal.source,
             isActive: goal.isActive ?? goal.currentValue < goal.targetValue,
           }))
         );
@@ -65,15 +70,43 @@ export default function GoalsPage() {
       {
         id: response.data.id,
         title: response.data.title,
+        currentValue: 0,
+        targetValue: response.data.targetValue,
+        unit: response.data.unit,
         current: `0${response.data.unit}`,
         target: `${response.data.targetValue}${response.data.unit}`,
         progress: 0,
+        source: response.data.source,
         isActive: true,
       },
       ...current,
     ]);
     setForm({ title: "", targetValue: "", deadline: "" });
     pushToast("Goal created successfully.", "success");
+  }
+
+  async function handleProgressUpdate(goalId: string) {
+    const nextValue = Number(progressDrafts[goalId]);
+    if (!Number.isFinite(nextValue) || nextValue < 0) {
+      pushToast("Enter a valid progress value.", "error");
+      return;
+    }
+
+    try {
+      const response = await goalApi.updateProgress(goalId, nextValue);
+      const updated = response.data;
+      setItems((current) => current.map((item) => item.id === goalId ? {
+        ...item,
+        currentValue: updated.currentValue,
+        current: `${updated.currentValue}${item.unit}`,
+        progress: Math.min(100, Math.round((updated.currentValue / item.targetValue) * 100)),
+        isActive: updated.isActive,
+      } : item));
+      setProgressDrafts((current) => ({ ...current, [goalId]: "" }));
+      pushToast("Goal progress updated.", "success");
+    } catch (error) {
+      pushToast(axios.isAxiosError(error) ? error.response?.data?.message || "Could not update goal progress." : "Could not update goal progress.", "error");
+    }
   }
 
   const activeItems = items.filter((item) => item.isActive);
@@ -136,6 +169,7 @@ export default function GoalsPage() {
                   <div className="mb-2 flex items-center justify-between">
                     <div>
                       <p className="font-semibold text-app-text">{goal.title}</p>
+                      {goal.source === "coach" ? <p className="text-xs font-semibold uppercase tracking-[0.12em] text-app-primary">Coach-assigned</p> : null}
                       <p className="text-sm text-app-text-soft">
                         {goal.current} of {goal.target}
                       </p>
@@ -143,6 +177,17 @@ export default function GoalsPage() {
                     <span className="text-sm font-semibold text-app-text">{goal.progress}%</span>
                   </div>
                   <ProgressBar value={goal.progress} />
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="Update progress"
+                      value={progressDrafts[goal.id] || ""}
+                      onChange={(event) => setProgressDrafts((current) => ({ ...current, [goal.id]: event.target.value }))}
+                      className="max-w-44"
+                    />
+                    <Button type="button" variant="ghost" onClick={() => void handleProgressUpdate(goal.id)}>Update progress</Button>
+                  </div>
                 </div>
               ))
             )}

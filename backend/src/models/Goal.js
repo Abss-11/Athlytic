@@ -13,6 +13,8 @@ const goalSchema = new mongoose.Schema(
     currentValue: Number,
     unit: String,
     deadline: Date,
+    source: { type: String, enum: ["athlete", "coach"], default: "athlete" },
+    assignedByCoachId: { type: String },
   },
   { timestamps: true }
 );

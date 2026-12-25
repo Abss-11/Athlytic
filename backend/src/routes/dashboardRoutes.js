@@ -435,13 +435,10 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
     // Sleep target (default 8)
     const sleepTarget = 8;
 
-    // Find workouts and sleep in the last 3 days
+    // Use the same IST day windows as the athlete dashboard and reports.
     const today = new Date();
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(today.getDate() - 3);
-
-    const recentWorkouts = athleteWorkouts.filter(w => new Date(w.createdAt || w.loggedAt || today) >= threeDaysAgo);
-    const recentSleepLogs = athleteSleep.filter(s => new Date(s.createdAt || s.loggedAt || today) >= threeDaysAgo);
+    const recentWorkouts = [-2, -1, 0].flatMap((offset) => filterRecordsForDay(athleteWorkouts, offset, today));
+    const recentSleepLogs = [-2, -1, 0].flatMap((offset) => filterRecordsForDay(athleteSleep, offset, today));
 
     const readinessScore = performanceAccess && recentSleepLogs.length > 0 && recentWorkouts.length > 0
       ? calculateReadinessScore({
@@ -498,12 +495,7 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
     }
   }
 
-  const averageCompliance = complianceCount > 0 ? Math.round(totalComplianceSum / complianceCount) : 0;
-
-  // Add default notice if attention queue is empty
-  if (notes.length === 0) {
-    notes.push(monitoredAthletes > 0 ? "✅ No coach actions are waiting." : "No athletes have granted active performance access yet.");
-  }
+  const averageCompliance = complianceCount > 0 ? Math.round(totalComplianceSum / complianceCount) : null;
 
   res.json({
     monitoredAthletes,

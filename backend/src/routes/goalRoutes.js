@@ -1,9 +1,9 @@
 const express = require("express");
 const { goals, achievements } = require("../data/sampleData");
-const { protect } = require("../middleware/auth");
+const { protect, requireRole } = require("../middleware/auth");
 const Goal = require("../models/Goal");
 const Achievement = require("../models/Achievement");
-const { createRecord, listRecords } = require("../utils/persistence");
+const { createRecord, listRecords, updateRecord } = require("../utils/persistence");
 const { validateGoalInput } = require("../utils/requestValidation");
 
 const router = express.Router();
@@ -62,6 +62,22 @@ router.post("/", async (req, res) => {
   });
 
   return res.status(201).json(entry);
+});
+
+router.put("/:id/progress", requireRole("athlete"), async (req, res) => {
+  const records = await listRecords({ model: Goal, fallback: goals, filter: { athleteId: req.user.sub } });
+  const entry = records.find((goal) => String(goal.id) === String(req.params.id));
+  if (!entry) {
+    return res.status(404).json({ message: "Goal not found." });
+  }
+
+  const currentValue = Number(req.body?.currentValue);
+  if (!Number.isFinite(currentValue) || currentValue < 0 || currentValue > 100000) {
+    return res.status(400).json({ message: "Progress must be a number between 0 and 100000." });
+  }
+
+  const updated = await updateRecord({ model: Goal, fallback: goals, id: entry.id, payload: { currentValue } });
+  return res.json({ ...updated, isActive: isActiveGoal(updated) });
 });
 
 module.exports = router;

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
@@ -94,6 +94,13 @@ type AthletePerformanceData = {
   biomarkers?: Record<string, unknown>[];
 };
 
+type CoachSummary = {
+  monitoredAthletes: number;
+  flaggedAthletes: number;
+  averageCompliance: number | null;
+  notes: string[];
+};
+
 function isGoalCategory(value: string): value is GoalCategory {
   return ["protein", "calories", "gym", "running", "bodyWeight", "strength"].includes(value);
 }
@@ -102,16 +109,18 @@ export default function CoachDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const [summary, setSummary] = useState({
+  const [summary, setSummary] = useState<CoachSummary>({
     monitoredAthletes: 0,
     flaggedAthletes: 0,
-    averageCompliance: 0,
+    averageCompliance: null,
     notes: [] as string[],
   });
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [expandedAthleteId, setExpandedAthleteId] = useState<string | null>(null);
+  const coachViewIdRef = useRef<string | null>(null);
   
   // Tabs: "overview" | "performance" | "goals"
   const [profileTab, setProfileTab] = useState<"overview" | "performance" | "goals">("overview");
@@ -142,6 +151,7 @@ export default function CoachDashboardPage() {
       const athletesResponse = await coachApi.getAthletes();
       const loadedAthletes: Athlete[] = athletesResponse.data.athletes || [];
       setAthletes(loadedAthletes);
+      setLoadError(null);
 
       const initialNotes: { [key: string]: string } = {};
       const initialFeedback: { [key: string]: string } = {};
@@ -152,6 +162,7 @@ export default function CoachDashboardPage() {
       setEditingNotes(initialNotes);
       setEditingFeedback(initialFeedback);
     } catch (error) {
+      setLoadError("Coach data could not be loaded. Check your connection and retry.");
       if (!axios.isAxiosError(error)) {
         console.error(error);
       }
@@ -189,7 +200,7 @@ export default function CoachDashboardPage() {
     async function fetchPerformance() {
       setIsLoadingPerformance(true);
       try {
-        const res = await coachApi.getAthletePerformance(expandedAthleteId!);
+        const res = await coachApi.getAthletePerformance(expandedAthleteId!, coachViewIdRef.current || undefined);
         setPerformanceData(res.data);
         if (res.data.athlete) {
           setEditingNotes((prev) => ({
@@ -253,7 +264,7 @@ export default function CoachDashboardPage() {
       pushToast("Goal assigned successfully.", "success");
       
       // Reload active athlete's performance data
-      const res = await coachApi.getAthletePerformance(athleteId);
+      const res = await coachApi.getAthletePerformance(athleteId, coachViewIdRef.current || undefined);
       setPerformanceData(res.data);
 
       setGoalForm({
@@ -308,7 +319,7 @@ export default function CoachDashboardPage() {
         tone="blue"
         metrics={[
           { label: "Flagged", value: isLoadingData ? "..." : `${summary.flaggedAthletes}`, detail: isLoadingData ? "Loading" : summary.flaggedAthletes > 0 ? "Need attention" : "No athletes flagged" },
-          { label: "Compliance", value: isLoadingData ? "..." : `${summary.averageCompliance}%`, detail: "Average roster progress" },
+          { label: "Compliance", value: isLoadingData ? "..." : summary.averageCompliance === null ? "No data" : `${summary.averageCompliance}%`, detail: summary.averageCompliance === null ? "No active goals to compare" : "Average active-goal progress" },
           { label: "Open notes", value: isLoadingData ? "..." : `${summary.notes.length}`, detail: isLoadingData ? "Loading" : summary.notes.length > 0 ? "Review the coach queue" : "Queue is clear" },
           { label: "Roster", value: isLoadingData ? "Loading" : summary.monitoredAthletes > 0 ? "Active" : "Empty", detail: "Athlete overview" },
         ]}
@@ -323,6 +334,15 @@ export default function CoachDashboardPage() {
       </div>
 
       <CoachInvitePanel onLinksChanged={loadData} />
+
+      {loadError ? (
+        <Card className="mb-6 border-app-danger/30 bg-app-danger/10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-app-text">{loadError}</p>
+            <Button type="button" variant="secondary" onClick={() => void loadData()}>Retry coach data</Button>
+          </div>
+        </Card>
+      ) : null}
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Card className="editorial-card editorial-card--surface min-h-[520px]">
@@ -349,7 +369,14 @@ export default function CoachDashboardPage() {
                   <div
                     className="flex cursor-pointer items-center justify-between gap-3 p-1"
                     onClick={() => {
-                      setExpandedAthleteId((prev) => (prev === athlete.id ? null : athlete.id));
+                      setExpandedAthleteId((prev) => {
+                        if (prev === athlete.id) {
+                          coachViewIdRef.current = null;
+                          return null;
+                        }
+                        coachViewIdRef.current = crypto.randomUUID();
+                        return athlete.id;
+                      });
                       setProfileTab("overview");
                     }}
                   >
@@ -675,18 +702,17 @@ export default function CoachDashboardPage() {
             <p className="field-label">Roster health</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Comparison view</h3>
             <div className="mt-4 space-y-4">
-              {[
-                { label: "Monitored athletes", value: Math.min(100, summary.monitoredAthletes * 20) },
-                { label: "Training compliance", value: summary.averageCompliance },
-                { label: "Nutrition adherence", value: Math.min(100, Math.round(summary.averageCompliance * 0.95)) },
-                { label: "Recovery score", value: Math.min(100, Math.round(summary.averageCompliance * 0.88)) },
+                {[
+                { label: "Monitored athletes", value: summary.monitoredAthletes ? String(summary.monitoredAthletes) : "No data", percent: false },
+                { label: "Flagged athletes", value: summary.monitoredAthletes ? String(summary.flaggedAthletes) : "No data", percent: false },
+                { label: "Active-goal compliance", value: summary.averageCompliance === null ? "No data" : `${summary.averageCompliance}%`, percent: summary.averageCompliance !== null },
               ].map((item) => (
                 <div key={item.label}>
                   <div className="mb-2 flex items-center justify-between text-sm">
                     <span className="text-app-text-soft">{item.label}</span>
-                    <span className="font-semibold text-app-text">{item.value}%</span>
+                    <span className="font-semibold text-app-text">{item.value}</span>
                   </div>
-                  <ProgressBar value={item.value} />
+                  {item.percent ? <ProgressBar value={Number.parseInt(item.value, 10)} /> : null}
                 </div>
               ))}
             </div>
