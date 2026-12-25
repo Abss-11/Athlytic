@@ -474,7 +474,7 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
     // Calculate Goal Compliance
     if (athleteGoals.length > 0) {
       const completedGoals = athleteGoals.filter(g => (g.currentValue || 0) >= (g.targetValue || 1)).length;
-      const compliance = (completedGoals / athleteGoals.length) * 100;
+      const compliance = athleteGoals.reduce((sum, g) => sum + Math.min(100, Math.max(0, ((g.currentValue || 0) / (g.targetValue || 1)) * 100)), 0) / athleteGoals.length;
       totalComplianceSum += compliance;
       complianceCount++;
 
