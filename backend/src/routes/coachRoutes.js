@@ -29,17 +29,9 @@ const {
   updateLink,
 } = require("../utils/coachAccess");
 const { hasUserRole } = require("../utils/userRoles");
+const { buildInviteUrl, sendCoachInviteEmail } = require("../utils/inviteEmail");
 
 const router = express.Router();
-
-function getFrontendUrl(req) {
-  return String(process.env.FRONTEND_URL || req.get("origin") || "").replace(/\/$/, "");
-}
-
-function inviteUrl(req, code) {
-  const base = getFrontendUrl(req);
-  return `${base || ""}/coach-consent?code=${encodeURIComponent(code)}`;
-}
 
 async function getCoachLinkOrDeny(req, res, athleteId, permission) {
   const link = await getActiveLink(req.user.sub, athleteId);
@@ -204,6 +196,12 @@ router.post("/invites", async (req, res) => {
   }
 
   const athlete = await findAthleteByEmail(athleteEmail);
+  const existingLink = athlete
+    ? await findLink({ coachId: req.user.sub, athleteId: athlete?._id ? String(athlete._id) : athlete?.id })
+    : await findLink({ coachId: req.user.sub, invitedEmail: athleteEmail, status: "pending" });
+  if (existingLink?.status === "active") {
+    return res.status(409).json({ message: "This athlete is already linked. Revoke the active link before sending a new invite." });
+  }
 
   const link = await createOrRefreshInvite({
     coachId: req.user.sub,
@@ -212,14 +210,50 @@ router.post("/invites", async (req, res) => {
     permissions: req.body?.permissions,
   });
   const coach = await findUserById(req.user.sub);
-
-  return res.status(201).json({
-    invite: {
-      ...serializeLink(link, null, coach),
-      inviteCode: link.inviteCode,
-      inviteUrl: inviteUrl(req, link.inviteCode),
-    },
+  const invite = {
+    ...serializeLink(link, null, coach),
+    inviteCode: link.inviteCode,
+    inviteUrl: buildInviteUrl(req, link.inviteCode),
+  };
+  const emailDelivery = await sendCoachInviteEmail({
+    to: athleteEmail,
+    coachName: coach?.name || "Your coach",
+    inviteUrl: invite.inviteUrl,
+    expiresAt: link.inviteExpiresAt,
+    permissions: link.requestedPermissions || link.permissions,
   });
+
+  return res.status(emailDelivery.status === "sent" ? 201 : 202).json({ invite, emailDelivery });
+});
+
+router.post("/links/:id/resend", async (req, res) => {
+  const link = await getLinkForId(req.params.id);
+  if (!link || String(link.coachId) !== String(req.user.sub)) {
+    return res.status(404).json({ message: "Pending invite was not found." });
+  }
+  if (link.status !== "pending" || isExpired(link)) {
+    return res.status(410).json({ message: "This invite has expired. Create a new invite to continue." });
+  }
+
+  const coach = await findUserById(req.user.sub);
+  const athlete = link.athleteId ? await getAthleteOrNotFound(link.athleteId) : null;
+  const to = link.invitedEmail || athlete?.email;
+  if (!to) {
+    return res.status(422).json({ message: "This invite has no recipient email. Create a new invite." });
+  }
+  const invite = {
+    ...serializeLink(link, null, coach),
+    inviteCode: link.inviteCode,
+    inviteUrl: buildInviteUrl(req, link.inviteCode),
+  };
+  const emailDelivery = await sendCoachInviteEmail({
+    to,
+    coachName: coach?.name || "Your coach",
+    inviteUrl: invite.inviteUrl,
+    expiresAt: link.inviteExpiresAt,
+    permissions: link.requestedPermissions || link.permissions,
+  });
+  return res.status(emailDelivery.status === "sent" ? 200 : 202).json({ invite, emailDelivery });
 });
 
 router.get("/links", async (req, res) => {
@@ -228,7 +262,7 @@ router.get("/links", async (req, res) => {
     links: rows.map(({ link, athlete }) => ({
       ...serializeLink(link, link.status === "active" ? athlete : null),
       inviteCode: link.status === "pending" ? link.inviteCode : undefined,
-      inviteUrl: link.status === "pending" && link.inviteCode ? inviteUrl(req, link.inviteCode) : undefined,
+      inviteUrl: link.status === "pending" && link.inviteCode ? buildInviteUrl(req, link.inviteCode) : undefined,
     })),
   });
 });

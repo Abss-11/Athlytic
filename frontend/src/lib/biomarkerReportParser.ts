@@ -152,7 +152,7 @@ const PLAUSIBILITY_RANGES: Record<BiomarkerKey, [number, number]> = {
 };
 
 function normalizeUnit(unit: string): string {
-  const normalized = unit.trim().replace(/\\s+/g, "").toLowerCase();
+  const normalized = unit.trim().replace(/\s+/g, "").toLowerCase();
   const aliases: Record<string, string> = {
     "g/dl": "g/dL",
     "g/l": "g/L",
@@ -394,6 +394,43 @@ async function extractPdfText(file: File): Promise<string> {
   return pages.join("\n");
 }
 
+async function extractPdfImageText(file: File): Promise<string> {
+  if (typeof document === "undefined") {
+    throw new Error("This scanned PDF needs browser OCR. Open the report in Athlytic from a browser.");
+  }
+
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.mjs", import.meta.url).toString();
+  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const { createWorker, PSM } = await import("tesseract.js");
+  const worker = await createWorker("eng");
+  const pages: string[] = [];
+
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
+    const pageCount = Math.min(pdf.numPages, 12);
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const initialViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(2.5, 1800 / initialViewport.width);
+      const viewport = page.getViewport({ scale: Math.max(1, scale) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext("2d");
+      if (!context) continue;
+
+      await page.render({ canvas, canvasContext: context, viewport }).promise;
+      const result = await worker.recognize(canvas);
+      pages.push(result.data.text);
+    }
+  } finally {
+    await worker.terminate();
+  }
+
+  return pages.join("\n");
+}
+
 async function preprocessImage(file: File): Promise<Blob | File> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file;
 
@@ -452,6 +489,11 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
   if (extension === "pdf" || file.type === "application/pdf") {
     text = await extractPdfText(file);
     source = "PDF text extraction";
+    if (text.trim().length < 40) {
+      text = await extractPdfImageText(file);
+      source = "PDF text extraction + on-device PDF OCR";
+      imageOcr = true;
+    }
   } else if (file.type.startsWith("image/")) {
     text = await extractImageText(file);
     source = "On-device image OCR";

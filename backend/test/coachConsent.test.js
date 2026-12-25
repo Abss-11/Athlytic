@@ -1,6 +1,7 @@
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "coach-consent-test-secret";
 process.env.MONGODB_URI = "";
+process.env.INVITE_EMAIL_TEST_MODE = "1";
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
@@ -65,6 +66,9 @@ test("coach access requires athlete consent and respects every permission toggle
     permissions: { performance: true, biomarkers: true, medicalNotes: true },
   });
   assert.equal(inviteResponse.status, 201);
+  assert.equal(inviteResponse.body.emailDelivery.status, "sent");
+  assert.equal(inviteResponse.body.emailDelivery.provider, "test");
+  assert.match(inviteResponse.body.invite.inviteUrl, /\/coach-consent\?code=/);
   assert.equal(Object.hasOwn(inviteResponse.body.invite, "athlete"), false);
   const inviteCode = inviteResponse.body.invite.inviteCode;
   const linkId = inviteResponse.body.invite.id;
@@ -171,6 +175,12 @@ test("fresh athlete receives consistent not-enough-data state", async () => {
   assert.match(dashboard.body.aiInsights[0], /Not enough data/);
   assert.match(dashboard.body.aiDisclaimer, /medical diagnosis/i);
 
+  const reports = await client.get("/api/reports/weekly");
+  assert.equal(reports.status, 200);
+  assert.equal(reports.body.reports[0].performanceScore, null);
+  assert.equal(reports.body.trends.todayVsYesterday.performanceScore.current, null);
+  assert.match(reports.body.reports[0].performanceExplanation, /Not enough data/);
+
   const notifications = await client.get("/api/dashboard/notifications");
   assert.equal(notifications.status, 200);
   assert.equal(notifications.body[0].id, "not_enough_data");
@@ -259,6 +269,7 @@ test("a coach can invite a new email and the registered athlete can accept perfo
     permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
   });
   assert.equal(createdInvite.status, 201);
+  assert.equal(createdInvite.body.emailDelivery.status, "sent");
   assert.equal(createdInvite.body.invite.invitedEmail, invitedEmail);
   assert.equal(Object.hasOwn(createdInvite.body.invite, "athlete"), false);
   assert.equal(createdInvite.body.invite.requestedPermissions.performance, true);
@@ -305,6 +316,40 @@ test("a coach can invite a new email and the registered athlete can accept perfo
   assert.equal(Object.hasOwn(performance.body, "nutrition"), false);
   assert.equal(Object.hasOwn(performance.body, "biomarkers"), false);
   assert.equal(Object.hasOwn(performance.body.athlete.profile, "medicalNotes"), false);
+
+  const duplicateInvite = await coachClient.post("/api/coach/invites").send({ athleteEmail: invitedEmail });
+  assert.equal(duplicateInvite.status, 409);
+});
+
+test("saved pending invites can be resent and delivery failure never hides persistence", async () => {
+  const unique = Date.now();
+  const coach = await register("Invite Lifecycle Coach", `lifecycle-coach-${unique}@example.com`, "coach");
+  const coachClient = asUser(coach.token);
+  const invitedEmail = `lifecycle-athlete-${unique}@example.com`;
+
+  const created = await coachClient.post("/api/coach/invites").send({
+    athleteEmail: invitedEmail,
+    permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
+  });
+  assert.equal(created.status, 201);
+  const linkId = created.body.invite.id;
+  const originalCode = created.body.invite.inviteCode;
+
+  const resent = await coachClient.post(`/api/coach/links/${linkId}/resend`);
+  assert.equal(resent.status, 200);
+  assert.equal(resent.body.emailDelivery.status, "sent");
+  assert.equal(resent.body.invite.inviteCode, originalCode);
+
+  process.env.INVITE_EMAIL_TEST_MODE = "0";
+  const failureEmail = `delivery-failure-${unique}@example.com`;
+  const savedDespiteFailure = await coachClient.post("/api/coach/invites").send({ athleteEmail: failureEmail });
+  assert.equal(savedDespiteFailure.status, 202);
+  assert.equal(savedDespiteFailure.body.emailDelivery.status, "not_configured");
+  assert.match(savedDespiteFailure.body.invite.inviteUrl, /\/coach-consent\?code=/);
+  const links = await coachClient.get("/api/coach/links");
+  assert.equal(links.status, 200);
+  assert.equal(links.body.links.some((link) => link.invitedEmail === failureEmail && link.status === "pending"), true);
+  process.env.INVITE_EMAIL_TEST_MODE = "1";
 });
 
 test("nutrition, profile, and goal data stay validated and scoped to the saved athlete", async () => {

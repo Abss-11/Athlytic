@@ -142,6 +142,9 @@ function buildTrendMetric(label, currentValue, previousValue, unit = "") {
 }
 
 function formatSigned(value) {
+  if (value === null || value === undefined) {
+    return "n/a";
+  }
   if (value > 0) {
     return `+${value}`;
   }
@@ -168,6 +171,9 @@ function summarizeTrend(metrics) {
 }
 
 function getScoreBand(score) {
+  if (score === null || score === undefined) {
+    return "Not enough data";
+  }
   if (score >= 85) {
     return "Elite";
   }
@@ -197,15 +203,24 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
   const avgSleep = round(totalSleepHours / daysInWeek);
   const avgRunningDistance = round(totalDistanceKm / daysInWeek);
   const workoutFrequency = round(workoutData.length / daysInWeek);
+  const hasData = weekData.length > 0 || runningData.length > 0 || sleepData.length > 0 || workoutData.length > 0;
 
-  const performanceDetails = buildPerformanceExplanation({
-    protein: avgProtein,
-    calories: avgCalories,
-    workoutCount: workoutFrequency,
-    runningDistanceKm: avgRunningDistance,
-    sleepHours: avgSleep,
-    targets,
-  });
+  const performanceDetails = hasData
+    ? buildPerformanceExplanation({
+        protein: avgProtein,
+        calories: avgCalories,
+        workoutCount: workoutFrequency,
+        runningDistanceKm: avgRunningDistance,
+        sleepHours: avgSleep,
+        targets,
+      })
+    : {
+        score: null,
+        summary: "Not enough data — log a workout, meal, run, or sleep entry to generate a grounded report.",
+        strongestArea: null,
+        limitingArea: null,
+        breakdown: [],
+      };
 
   const rangeWindow = getWeekWindow(offset);
   const weekTitle = formatDateRange(rangeWindow.start, rangeWindow.end);
@@ -235,7 +250,9 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
     strongestArea: performanceDetails.strongestArea,
     limitingArea: performanceDetails.limitingArea,
     scoreBand: getScoreBand(performanceDetails.score),
-    focusTip: focusTipByMetric[performanceDetails.limitingArea.key] || "Maintain a consistent daily routine this week.",
+    focusTip: performanceDetails.limitingArea
+      ? focusTipByMetric[performanceDetails.limitingArea.key] || "Maintain a consistent daily routine this week."
+      : "Log real activity to activate report guidance.",
   };
 }
 
@@ -248,6 +265,7 @@ function buildDaySnapshot(offset, scopedNutritionLogs, scopedRunningSessions, sc
   const nutritionTotal = sumNutrition(dayNutrition);
   const runningDistanceKm = round(sumRunningDistance(dayRunning));
   const sleepHours = round(sumSleepHours(daySleep));
+  const hasData = dayNutrition.length > 0 || dayRunning.length > 0 || daySleep.length > 0 || dayWorkouts.length > 0;
 
   return {
     protein: round(nutritionTotal.protein),
@@ -255,14 +273,16 @@ function buildDaySnapshot(offset, scopedNutritionLogs, scopedRunningSessions, sc
     workouts: dayWorkouts.length,
     runningDistanceKm,
     sleepHours,
-    performanceScore: calculatePerformanceScore({
-      protein: round(nutritionTotal.protein),
-      calories: round(nutritionTotal.calories),
-      workoutCount: dayWorkouts.length,
-      runningDistanceKm,
-      sleepHours,
-      targets,
-    }),
+    performanceScore: hasData
+      ? calculatePerformanceScore({
+          protein: round(nutritionTotal.protein),
+          calories: round(nutritionTotal.calories),
+          workoutCount: dayWorkouts.length,
+          runningDistanceKm,
+          sleepHours,
+          targets,
+        })
+      : null,
   };
 }
 
@@ -287,17 +307,33 @@ function buildTrends(today, yesterday, currentWeek, previousWeek) {
     generatedAt: new Date().toISOString(),
     todayVsYesterday: {
       metrics: todayMetrics,
-      performanceScore: buildTrendMetric("Performance Score", today.performanceScore, yesterday.performanceScore, ""),
+      performanceScore: buildScoreTrendMetric("Performance Score", today.performanceScore, yesterday.performanceScore),
       summary: summarizeTrend(todayMetrics),
     },
     weekVsWeek: {
       currentWeekLabel: currentWeek.title,
       previousWeekLabel: previousWeek.title,
       metrics: weekMetrics,
-      performanceScore: buildTrendMetric("Performance Score", currentWeek.performanceScore, previousWeek.performanceScore, ""),
+      performanceScore: buildScoreTrendMetric("Performance Score", currentWeek.performanceScore, previousWeek.performanceScore),
       summary: summarizeTrend(weekMetrics),
     },
   };
+}
+
+function buildScoreTrendMetric(label, currentValue, previousValue) {
+  if (currentValue === null || previousValue === null) {
+    return {
+      label,
+      unit: "",
+      current: null,
+      previous: null,
+      delta: null,
+      percentChange: null,
+      direction: "flat",
+    };
+  }
+
+  return buildTrendMetric(label, currentValue, previousValue, "");
 }
 
 async function buildWeeklyReportPayload(req) {
@@ -342,7 +378,7 @@ async function buildWeeklyReportPayload(req) {
 }
 
 function formatMetricValue(metric, key = "current") {
-  return `${metric[key]}${metric.unit || ""}`;
+  return metric[key] === null || metric[key] === undefined ? "Not enough data" : `${metric[key]}${metric.unit || ""}`;
 }
 
 function formatPercentChange(metric) {
@@ -364,7 +400,7 @@ function ensurePageSpace(doc, y, requiredHeight, topMargin = 44, bottomMargin = 
 
 function drawHeaderCard(doc, x, y, width, payload, currentWeek) {
   const generatedDate = new Date(payload.trends.generatedAt).toLocaleString("en-US");
-  const score = currentWeek.performanceScore;
+  const score = currentWeek.performanceScore ?? "Not enough data";
 
   doc.save();
   doc.roundedRect(x, y, width, 104, 14).fill("#0f172a");
@@ -399,9 +435,12 @@ function drawSummaryCard(doc, x, y, width, currentWeek, previousWeek) {
   doc.fillColor("#334155").fontSize(10).text(currentWeek.performanceExplanation, x + 16, y + 34, { width: width - 32 });
   doc.fillColor("#1d4ed8").fontSize(10).text(`Focus: ${currentWeek.focusTip}`, x + 16, y + 60, { width: width - 32 });
 
-  const delta = currentWeek.performanceScore - previousWeek.performanceScore;
+  const hasScores = currentWeek.performanceScore !== null && previousWeek.performanceScore !== null;
+  const delta = hasScores ? currentWeek.performanceScore - previousWeek.performanceScore : null;
   doc.fillColor("#334155").fontSize(10).text(
-    `Week-over-week score: ${formatSigned(delta)} (${currentWeek.performanceScore} vs ${previousWeek.performanceScore})`,
+    hasScores
+      ? `Week-over-week score: ${formatSigned(delta)} (${currentWeek.performanceScore} vs ${previousWeek.performanceScore})`
+      : "Week-over-week score: Not enough data",
     x + width - 220,
     y + 14,
     { width: 200, align: "right" }

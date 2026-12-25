@@ -88,6 +88,7 @@ export const coachApi = {
   getAthletes: () => api.get("/coach/athletes"),
   getLinks: () => api.get("/coach/links"),
   createInvite: (payload: { athleteEmail: string; permissions: Record<string, boolean> }) => api.post("/coach/invites", payload),
+  resendInvite: (linkId: string) => api.post(`/coach/links/${linkId}/resend`),
   revokeLink: (linkId: string) => api.post(`/coach/links/${linkId}/revoke`),
   getInvite: (code: string) => api.get(`/coach/invites/${encodeURIComponent(code)}`),
   respondToInvite: (code: string, payload: { decision: "accept" | "decline"; permissions?: Record<string, boolean> }) =>

@@ -143,7 +143,12 @@ MONGODB_URI=your-mongodb-atlas-uri
 JWT_SECRET=your-strong-secret
 CORS_ORIGINS=https://your-vercel-domain.vercel.app
 VERCEL=1
+FRONTEND_URL=https://athlytic-pink.vercel.app
+RESEND_API_KEY=your-resend-api-key
+RESEND_FROM_EMAIL="Athlytic <invites@your-verified-domain.com>"
 ```
+
+Coach invite email delivery uses Resend when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set. SMTP can be used instead with `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. Invite records are still persisted when mail is unavailable; the API returns `emailDelivery.status` as `sent`, `not_configured`, or `failed` so the UI never reports a false success.
 
 ### What gets deployed
 
@@ -171,6 +176,7 @@ If you open `http://localhost:5001`, that is neither the current backend port no
 - `GET /api/coach/invites/:code`
 - `POST /api/coach/invites/:code/respond`
 - `GET /api/coach/links`
+- `POST /api/coach/links/:id/resend`
 - `GET /api/coach/athlete-links`
 - `PATCH /api/coach/athlete-links/:id/permissions`
 - `POST /api/coach/athlete-links/:id/revoke`

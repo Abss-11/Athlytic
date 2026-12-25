@@ -132,7 +132,7 @@ export default function AthleteDashboardPage() {
       const sleepYesterday = dailyStats.sleep?.yesterday || 0;
       const sleepTarget = dailyStats.sleep?.target || 8;
       const loggedTrainingLoad = unifiedTrainingLoad ?? (typeof dailyStats.trainingLoad?.today === "number" ? dailyStats.trainingLoad.today : null);
-      const caloriesTarget = dailyStats.calories?.target || 2500;
+      const caloriesTarget = dailyStats.calories?.target || 0;
       const carbsTarget = dailyStats.carbs?.target || 250;
       const fatsTarget = dailyStats.fats?.target || 75;
       const waterTarget = dailyStats.water?.target || 3.5;
@@ -480,7 +480,7 @@ export default function AthleteDashboardPage() {
               <PremiumMetricCard
                 label="Calories"
                 value={stats[1]?.value ?? "0 kcal"}
-                target={`${todayPlan.caloriesTarget || 2500} kcal`}
+                target={`${todayPlan.caloriesTarget || "Not set"}${todayPlan.caloriesTarget ? " kcal" : ""}`}
                 trend={stats[1]?.delta ?? "Log meals to compare trends"}
                 progress={todayPlan.caloriesTarget ? Math.round(((todayPlan.caloriesTarget - todayPlan.caloriesLeft) / todayPlan.caloriesTarget) * 100) : 0}
                 emptyAction="Add your first meal to activate fueling insight."

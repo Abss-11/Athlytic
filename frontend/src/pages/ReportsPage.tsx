@@ -25,7 +25,7 @@ interface WeeklyReport {
   avgProtein: number;
   avgCalories: number;
   avgSleep: number;
-  performanceScore: number;
+  performanceScore: number | null;
   performanceExplanation: string;
   performanceBreakdown: ScoreBreakdownItem[];
   scoreBand: string;
@@ -35,9 +35,9 @@ interface WeeklyReport {
 interface TrendMetric {
   label: string;
   unit: string;
-  current: number;
-  previous: number;
-  delta: number;
+  current: number | null;
+  previous: number | null;
+  delta: number | null;
   percentChange: number | null;
   direction: "up" | "down" | "flat";
 }
@@ -59,7 +59,10 @@ interface ReportsTrendPayload {
   weekVsWeek: WeekTrendBlock;
 }
 
-function formatSigned(value: number) {
+function formatSigned(value: number | null) {
+  if (value === null) {
+    return "n/a";
+  }
   return `${value > 0 ? "+" : ""}${value}`;
 }
 
@@ -72,11 +75,11 @@ function formatPercent(value: number | null) {
 }
 
 function formatCurrent(metric: TrendMetric) {
-  return `${metric.current}${metric.unit}`;
+  return metric.current === null ? "Not enough data" : `${metric.current}${metric.unit}`;
 }
 
 function formatDelta(metric: TrendMetric) {
-  return `${formatSigned(metric.delta)}${metric.unit}`;
+  return metric.delta === null ? "n/a" : `${formatSigned(metric.delta)}${metric.unit}`;
 }
 
 function toneClass(direction: "up" | "down" | "flat") {
@@ -89,7 +92,10 @@ function toneClass(direction: "up" | "down" | "flat") {
   return "text-app-text-soft";
 }
 
-function scoreToneClass(score: number) {
+function scoreToneClass(score: number | null) {
+  if (score === null) {
+    return "text-app-text-soft";
+  }
   if (score >= 85) {
     return "text-emerald-300";
   }
@@ -206,9 +212,9 @@ export default function ReportsPage() {
   const thisWeekReport = reports[0] || null;
   const lastWeekReport = reports[1] || null;
 
-  const scoreDelta = useMemo(() => {
-    if (!thisWeekReport || !lastWeekReport) {
-      return 0;
+  const scoreDelta = useMemo<number | null>(() => {
+    if (!thisWeekReport || !lastWeekReport || thisWeekReport.performanceScore === null || lastWeekReport.performanceScore === null) {
+      return null;
     }
     return thisWeekReport.performanceScore - lastWeekReport.performanceScore;
   }, [thisWeekReport, lastWeekReport]);
@@ -226,7 +232,7 @@ export default function ReportsPage() {
         eyebrow="Reports overview"
         title="Turn the week into a clear story."
         description="Compare today with yesterday, this week with last week, and export the explanation when it is time to review the work."
-        value={`${thisWeekReport?.performanceScore ?? 0}`}
+        value={thisWeekReport?.performanceScore === null || thisWeekReport?.performanceScore === undefined ? "Not enough data" : `${thisWeekReport.performanceScore}`}
         valueLabel="current performance score"
         tone="blue"
         metrics={[
@@ -245,13 +251,13 @@ export default function ReportsPage() {
           <div className="mt-3 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong/70 p-3">
               <p className="text-xs text-app-text-soft">This week score</p>
-              <p className={`mt-1 text-2xl font-bold ${scoreToneClass(thisWeekReport?.performanceScore || 0)}`}>
-                {thisWeekReport?.performanceScore ?? 0}
+              <p className={`mt-1 text-2xl font-bold ${scoreToneClass(thisWeekReport?.performanceScore ?? null)}`}>
+                {thisWeekReport?.performanceScore ?? "Not enough data"}
               </p>
             </div>
             <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong/70 p-3">
               <p className="text-xs text-app-text-soft">Week-over-week</p>
-              <p className={`mt-1 text-2xl font-bold ${scoreDelta >= 0 ? "text-emerald-300" : "text-amber-300"}`}>
+              <p className={`mt-1 text-2xl font-bold ${scoreDelta === null ? "text-app-text-soft" : scoreDelta >= 0 ? "text-emerald-300" : "text-amber-300"}`}>
                 {formatSigned(scoreDelta)}
               </p>
             </div>
@@ -321,7 +327,7 @@ export default function ReportsPage() {
                   <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong px-4 py-2 text-center">
                     <span className="block text-xs uppercase tracking-wider text-app-text-soft">Score</span>
                     <span className={`mt-1 block text-2xl font-bold ${scoreToneClass(report.performanceScore)}`}>
-                      {report.performanceScore}
+                      {report.performanceScore ?? "Not enough data"}
                     </span>
                     <span className="text-[11px] uppercase tracking-[0.12em] text-app-text-soft">{report.scoreBand}</span>
                   </div>
@@ -334,20 +340,26 @@ export default function ReportsPage() {
                   <p className="text-xs text-app-text-soft">Focus: {report.focusTip}</p>
                 </div>
                 <p className="mt-2 text-sm leading-6 text-app-text-soft">{report.performanceExplanation}</p>
-                <div className="mt-3">
-                  <ProgressBar value={report.performanceScore} />
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {report.performanceBreakdown.map((item) => (
-                    <div key={item.key} className="rounded-xl border border-app-border/70 bg-app-surface px-3 py-2">
-                      <div className="mb-1 flex items-center justify-between">
-                        <p className="text-xs text-app-text-soft">{item.label}</p>
-                        <p className="text-xs font-semibold text-app-text">{item.score}/100</p>
-                      </div>
-                      <ProgressBar value={item.score} />
+                {report.performanceScore === null ? (
+                  <p className="mt-3 text-sm text-app-text-soft">Not enough data — log real activity to generate score diagnostics.</p>
+                ) : (
+                  <>
+                    <div className="mt-3">
+                      <ProgressBar value={report.performanceScore} />
                     </div>
-                  ))}
-                </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {report.performanceBreakdown.map((item) => (
+                        <div key={item.key} className="rounded-xl border border-app-border/70 bg-app-surface px-3 py-2">
+                          <div className="mb-1 flex items-center justify-between">
+                            <p className="text-xs text-app-text-soft">{item.label}</p>
+                            <p className="text-xs font-semibold text-app-text">{item.score}/100</p>
+                          </div>
+                          <ProgressBar value={item.score} />
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

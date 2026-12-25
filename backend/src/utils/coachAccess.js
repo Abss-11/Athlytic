@@ -261,7 +261,7 @@ function serializeLink(link, athlete, coach) {
     permissions: normalizePermissions(link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }),
     requestedPermissions: normalizePermissions(link.requestedPermissions || link.permissions, { performance: false, nutrition: false, biomarkers: false, medicalNotes: false }),
     inviteExpiresAt: link.inviteExpiresAt,
-    invitedEmail: link.invitedEmail,
+    invitedEmail: link.invitedEmail || athlete?.email,
     createdAt: link.createdAt,
     updatedAt: link.updatedAt,
     athlete: athlete ? { id: getId(athlete), name: athlete.name, email: athlete.email } : undefined,

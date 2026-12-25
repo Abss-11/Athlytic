@@ -21,6 +21,7 @@ type LinkItem = {
   athlete?: { name: string; email: string };
   invitedEmail?: string;
   inviteUrl?: string;
+  inviteExpiresAt?: string;
 };
 
 const permissionLabels: { key: keyof Permissions; label: string; description: string }[] = [
@@ -41,13 +42,16 @@ export default function CoachInvitePanel() {
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
+  const [busyLinkId, setBusyLinkId] = useState<string | null>(null);
 
   const loadLinks = useCallback(async () => {
     try {
       const response = await coachApi.getLinks();
       setLinks((response.data.links || []) as LinkItem[]);
+      return true;
     } catch (error) {
       pushToast(getApiError(error, "Could not load coach consent links."), "error");
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -71,12 +75,34 @@ export default function CoachInvitePanel() {
         await navigator.clipboard?.writeText(inviteUrl);
       }
       setAthleteEmail("");
-      pushToast(inviteUrl ? "Invite created and copied to your clipboard." : "Invite created.", "success");
-      await loadLinks();
+      const linksLoaded = await loadLinks();
+      const emailDelivery = response.data.emailDelivery?.status;
+      if (linksLoaded && emailDelivery === "sent") {
+        pushToast(inviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");
+      } else if (linksLoaded) {
+        pushToast("Invite saved, but email was not sent. Copy the visible link below.", "error");
+      }
     } catch (error) {
       pushToast(getApiError(error, "Could not create the coach invite."), "error");
     } finally {
       setIsCreating(false);
+    }
+  }
+
+  async function handleResend(link: LinkItem) {
+    setBusyLinkId(link.id);
+    try {
+      const response = await coachApi.resendInvite(link.id);
+      const linksLoaded = await loadLinks();
+      if (linksLoaded && response.data.emailDelivery?.status === "sent") {
+        pushToast("Invite email sent again.", "success");
+      } else if (linksLoaded) {
+        pushToast("Invite is still saved, but email was not sent.", "error");
+      }
+    } catch (error) {
+      pushToast(getApiError(error, "Could not resend this invite."), "error");
+    } finally {
+      setBusyLinkId(null);
     }
   }
 
@@ -171,9 +197,21 @@ export default function CoachInvitePanel() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {link.inviteUrl ? (
-                    <Button type="button" variant="ghost" onClick={() => void handleCopy(link.inviteUrl!)}>
-                      Copy invite
-                    </Button>
+                    <div className="flex min-w-0 flex-col gap-2 sm:max-w-md">
+                      <p className="break-all rounded-xl border border-app-border/70 bg-app-surface px-3 py-2 text-xs leading-5 text-app-text-soft">
+                        {link.inviteUrl}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="ghost" onClick={() => void handleCopy(link.inviteUrl!)}>
+                          Copy invite
+                        </Button>
+                        {link.status === "pending" ? (
+                          <Button type="button" variant="ghost" disabled={busyLinkId === link.id} onClick={() => void handleResend(link)}>
+                            {busyLinkId === link.id ? "Sending..." : "Resend email"}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
                   ) : null}
                   {link.status !== "revoked" ? (
                     <Button type="button" variant="ghost" onClick={() => void handleRevoke(link.id)}>
