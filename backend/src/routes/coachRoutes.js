@@ -102,7 +102,11 @@ router.get("/invites/:code", async (req, res) => {
   res.setHeader("Vary", "Authorization");
   const link = await findLink({ inviteCode: req.params.code });
   if (!link || link.status !== "pending" || isExpired(link)) {
-    return res.status(404).json({ message: "This invite is invalid or has expired." });
+    return res.status(404).json({
+      message: "This invite is invalid or has expired.",
+      diagnostic: !link ? "link_not_found" : link.status !== "pending" ? `status_${link.status}` : "expired",
+      codeLength: String(req.params.code || "").length,
+    });
   }
 
   const coach = await findUserById(link.coachId);
