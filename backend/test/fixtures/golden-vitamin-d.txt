@@ -1,0 +1,11 @@
+Patient Name: Jordan Athlete
+Lab: Northstar Endurance Laboratory
+Collection Date: 23/12/2026
+Collection Time: 07:40 AM
+Sample Type: Serum
+
+NUTRIENT PANEL
+Vitamin D (25-OH): 36 ng/mL (30 - 100)
+Vitamin B12: 540 pg/mL (200 - 900)
+
+Reference range: Vitamin D 30-100 ng/mL.

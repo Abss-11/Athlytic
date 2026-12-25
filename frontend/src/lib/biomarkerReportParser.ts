@@ -69,7 +69,7 @@ export type ParsedBiomarkers = {
   detected: number;
 };
 
-const unitPattern = "ng\\/mL|mg\\/dL|g\\/dL|g\\/dl|g\\/L|fL|pg|%|mIU\\/L|uIU\\/mL|mmol\\/L|umol\\/L|U\\/L|IU\\/L|pg\\/mL|ng\\/dL|mL\\/min\\/1\\.73m2|10\\^3\\/uL|10\\^3\\/L|x10\\^3\\/uL|10\\^9\\/L|10\\^12\\/L|mcg\\/dL|µg\\/dL";
+const unitPattern = "mL\\/min\\/1\\.73m2|10\\^12\\/L|10\\^9\\/L|10\\^3\\/uL|10\\^3\\/L|x10\\^3\\/uL|uIU\\/mL|mIU\\/L|mmol\\/L|umol\\/L|nmol\\/L|pmol\\/L|pg\\/mL|ng\\/mL|ng\\/dL|mg\\/dL|mcg\\/dL|µg\\/dL|µg\\/L|g\\/dL|g\\/dl|g\\/L|IU\\/L|U\\/L|fL|pg|%";
 
 const CANONICAL_UNITS: Record<BiomarkerKey, string> = {
   hemoglobin: "g/dL",
@@ -163,6 +163,8 @@ function normalizeUnit(unit: string): string {
     "uiu/ml": "uIU/mL",
     "mmol/l": "mmol/L",
     "umol/l": "umol/L",
+    "nmol/l": "nmol/L",
+    "pmol/l": "pmol/L",
     "u/l": "U/L",
     "iu/l": "IU/L",
     "pg/ml": "pg/mL",
@@ -177,8 +179,32 @@ function normalizeUnit(unit: string): string {
     "10^12/l": "10^12/L",
     "mcg/dl": "mcg/dL",
     "µg/dl": "µg/dL",
+    "µg/l": "µg/L",
   };
   return aliases[normalized] ?? unit.trim();
+}
+
+function convertToCanonicalUnit(key: BiomarkerKey, value: number, observedUnit: string, canonicalUnit: string) {
+  if (!observedUnit || observedUnit === canonicalUnit) return { value, converted: false, factor: 1 };
+
+  const conversionFactors: Partial<Record<BiomarkerKey, Record<string, number>>> = {
+    hemoglobin: { "g/L": 0.1 },
+    mchc: { "g/L": 0.1 },
+    // Some CBC reports print the conventional 10^3/uL values with a 10^3/L label.
+    // Preserve the report number and make the normalization explicit instead of
+    // silently dividing a clinically plausible result by 1,000.
+    wbc: { "10^3/L": 1, "10^9/L": 1 },
+    platelets: { "10^3/L": 1, "10^9/L": 1 },
+    vitaminD: { "µg/L": 1 },
+    tsh: { "uIU/mL": 1 },
+    glucose: { "mmol/L": 18.0182 },
+    creatinine: { "umol/L": 0.011312 },
+    freeT4: { "pmol/L": 0.0777 },
+    cortisol: { "nmol/L": 0.03621 },
+    testosterone: { "nmol/L": 28.84 },
+  };
+  const factor = conversionFactors[key]?.[observedUnit];
+  return factor ? { value: value * factor, converted: true, factor } : { value, converted: false, factor: 1 };
 }
 
 const makeMetricPattern = (label: string) =>
@@ -251,7 +277,14 @@ function extractMetrics(text: string, imageOcr = false): {
     const rawValue = match?.[1]?.replace(",", ".") ?? "";
     const observedUnit = match?.[2] ? normalizeUnit(match[2]) : "";
     const canonicalUnit = CANONICAL_UNITS[biomarkerKey];
-    values[biomarkerKey] = rawValue;
+    const numericRawValue = Number(rawValue);
+    const convertedValue = Number.isFinite(numericRawValue)
+      ? convertToCanonicalUnit(biomarkerKey, numericRawValue, observedUnit, canonicalUnit)
+      : { value: numericRawValue, converted: false, factor: 1 };
+    const normalizedValue = convertedValue.converted && convertedValue.factor !== 1
+      ? String(Math.round((convertedValue.value + Number.EPSILON) * 10000) / 10000)
+      : rawValue;
+    values[biomarkerKey] = normalizedValue;
     units[biomarkerKey] = canonicalUnit;
 
     if (!rawValue || match?.index === undefined) return;
@@ -260,13 +293,13 @@ function extractMetrics(text: string, imageOcr = false): {
       .slice(Math.max(0, match.index - 30), match.index + Math.min(220, match[0].length + 160))
       .replace(/\s+/g, " ")
       .trim();
-    const numericValue = Number(rawValue);
+    const numericValue = Number(normalizedValue);
     const range = PLAUSIBILITY_RANGES[biomarkerKey];
     const plausibility: BiomarkerPlausibility = Number.isFinite(numericValue) && range
       ? numericValue >= range[0] && numericValue <= range[1] ? "within_range" : "outside_range"
       : "unknown";
-    const unitMismatch = Boolean(observedUnit && observedUnit !== canonicalUnit);
-    const confidence: BiomarkerConfidence = plausibility === "outside_range" || unitMismatch
+    const unsupportedUnit = Boolean(observedUnit && observedUnit !== canonicalUnit && !convertedValue.converted);
+    const confidence: BiomarkerConfidence = plausibility === "outside_range" || unsupportedUnit
       ? "low"
       : imageOcr || !observedUnit
         ? "medium"
@@ -275,12 +308,13 @@ function extractMetrics(text: string, imageOcr = false): {
     const reasons: string[] = [];
     if (imageOcr) reasons.push("Image OCR requires manual review.");
     if (!observedUnit) reasons.push("No report unit was detected.");
-    if (unitMismatch) reasons.push(`Report unit ${observedUnit} differs from canonical ${canonicalUnit}; value was not converted.`);
+    if (convertedValue.converted) reasons.push(`Converted from report unit ${observedUnit} to canonical ${canonicalUnit} using an explicit unit factor; the source snippet retains the original value.`);
+    if (unsupportedUnit) reasons.push(`Report unit ${observedUnit} differs from canonical ${canonicalUnit}; value was not converted.`);
     if (plausibility === "outside_range") reasons.push("Value is outside the parser plausibility range; no repair was applied.");
     if (reasons.length === 0) reasons.push("Value and unit matched the report text and parser sanity range.");
 
     markerFindings[biomarkerKey] = {
-      value: rawValue,
+      value: normalizedValue,
       unit: canonicalUnit,
       ...(observedUnit ? { observedUnit } : {}),
       sourceSnippet,

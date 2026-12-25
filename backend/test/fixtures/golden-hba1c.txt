@@ -1,0 +1,10 @@
+Patient Name: Jordan Athlete
+Lab: Northstar Endurance Laboratory
+Collection Date: 23/12/2026
+Sample Type: Whole blood
+
+METABOLIC PANEL
+HbA1c: 5.1 % (4.0 - 5.6)
+Glucose: 88 mg/dL (70 - 99)
+
+Reference range: HbA1c 4.0-5.6%; Glucose 70-99 mg/dL.

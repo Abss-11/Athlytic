@@ -324,7 +324,7 @@ export default function BiomarkersPage() {
             {Object.keys(form.markerFindings).length > 0 ? (
               <section className="rounded-2xl border border-app-primary/30 bg-app-primary/5 p-4">
                 <h3 className="text-base font-bold text-app-text">OCR evidence review</h3>
-                <p className="mt-1 text-xs leading-5 text-app-text-soft">Values were not repaired or converted. Review every imported value before saving. The source snippet is retained with the panel for auditability.</p>
+                <p className="mt-1 text-xs leading-5 text-app-text-soft">Review every imported value before saving. Explicit, known unit conversions are shown in each finding; ambiguous values are never silently repaired. The source snippet is retained with the panel for auditability.</p>
                 <div className="mt-4 space-y-3">
                   {Object.entries(form.markerFindings).map(([key, finding]) => {
                     if (!finding) return null;
