@@ -7,12 +7,18 @@ const { fallbackBiomarkers } = require("../data/fallbackData");
 
 const router = express.Router();
 
+function stripPatientName(record) {
+  if (!record || typeof record !== "object") return record;
+  const { patientName: _patientName, ...safeRecord } = record;
+  return safeRecord;
+}
+
 router.get("/", protect, async (req, res) => {
   const athleteId = req.user?.sub;
   const athleteRecords = await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } });
   // Sort descending by date
   athleteRecords.sort((a, b) => new Date(b.date) - new Date(a.date));
-  res.json(athleteRecords);
+  res.json(athleteRecords.map(stripPatientName));
 });
 
 router.post("/", protect, async (req, res) => {
@@ -22,13 +28,14 @@ router.post("/", protect, async (req, res) => {
     return res.status(400).json({ message: "Biomarker input validation failed.", errors: validation.errors });
   }
 
+  const { patientName: _patientName, ...safeData } = validation.data;
   const newLog = await createRecord({
     model: BiomarkerLog,
     fallback: fallbackBiomarkers,
-    payload: { ...validation.data, athleteId },
+    payload: { ...safeData, athleteId },
     transform: (payload, count) => ({ id: `bio-${count}`, ...payload, date: new Date().toISOString() }),
   });
-  res.status(201).json(newLog);
+  res.status(201).json(stripPatientName(newLog));
 });
 
 router.delete("/:id", protect, async (req, res) => {

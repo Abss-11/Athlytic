@@ -20,6 +20,13 @@ export const authApi = {
   login: (payload: { email: string; password: string; role: string }) => api.post("/auth/login", payload),
   register: (payload: { name: string; email: string; password: string; role: string; sport?: string }) =>
     api.post("/auth/register", payload),
+  requestPasswordReset: (email: string) => api.post("/auth/password-reset/request", { email }),
+  confirmPasswordReset: (payload: { token: string; password: string }) => api.post("/auth/password-reset/confirm", payload),
+};
+
+export const privacyApi = {
+  exportData: () => api.get("/profile/me/export"),
+  deleteAccount: () => api.delete("/profile/me", { data: { confirmation: "DELETE" } }),
 };
 
 export const profileApi = {

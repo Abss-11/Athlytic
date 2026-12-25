@@ -32,6 +32,8 @@ const userSchema = new mongoose.Schema(
     profile: profileSchema,
     lastLoginAt: Date,
     loginCount: { type: Number, default: 0, min: 0 },
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetExpiresAt: Date,
   },
   { timestamps: true }
 );

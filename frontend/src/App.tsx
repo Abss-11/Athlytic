@@ -20,6 +20,7 @@ const BiomarkersPage = lazy(() => import("./pages/BiomarkersPage"));
 const CoachConsentPage = lazy(() => import("./pages/CoachConsentPage"));
 const CoachPilotPage = lazy(() => import("./pages/CoachPilotPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const TrustPage = lazy(() => import("./pages/TrustPage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
 const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/login" element={<DocumentTitle title="Log in | Athlytic"><LoginPage /></DocumentTitle>} />
         <Route path="/signup" element={<DocumentTitle title="Create account | Athlytic"><RegisterPage /></DocumentTitle>} />
         <Route path="/forgot-password" element={<DocumentTitle title="Forgot password | Athlytic"><ForgotPasswordPage /></DocumentTitle>} />
+        <Route path="/reset-password" element={<DocumentTitle title="Reset password | Athlytic"><ResetPasswordPage /></DocumentTitle>} />
         <Route path="/privacy" element={<DocumentTitle title="Privacy | Athlytic"><TrustPage kind="privacy" /></DocumentTitle>} />
         <Route path="/terms" element={<DocumentTitle title="Terms | Athlytic"><TrustPage kind="terms" /></DocumentTitle>} />
         <Route path="/refunds" element={<DocumentTitle title="Refunds | Athlytic"><TrustPage kind="refunds" /></DocumentTitle>} />

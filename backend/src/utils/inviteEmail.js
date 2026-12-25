@@ -118,6 +118,40 @@ async function sendCoachInviteEmail({ to, coachName, inviteUrl, expiresAt, permi
   }
 }
 
+async function sendPasswordResetEmail({ to, resetUrl }) {
+  const normalizedTo = String(to || "").trim().toLowerCase();
+  const copy = {
+    subject: "Reset your Athlytic password",
+    text: [
+      "We received a request to reset your Athlytic password.",
+      `Reset it here: ${resetUrl}`,
+      "This link expires in 30 minutes. If you did not request this, you can ignore this email.",
+    ].join("\n\n"),
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#172033"><h2>Reset your Athlytic password</h2><p>This link expires in 30 minutes.</p><p><a href="${resetUrl}">Reset password</a></p><p style="word-break:break-all;color:#667085">${resetUrl}</p></div>`,
+  };
+
+  if (process.env.NODE_ENV === "test" && process.env.PASSWORD_RESET_EMAIL_TEST_MODE === "1") {
+    return { status: "sent", provider: "test", id: `test-reset-${normalizedTo}` };
+  }
+
+  const from = getConfiguredFromAddress();
+  if (!normalizedTo || !from) {
+    return { status: "not_configured", provider: null, message: "Password reset email is not configured." };
+  }
+
+  try {
+    if (process.env.RESEND_API_KEY) return await sendWithResend({ to: normalizedTo, from, ...copy });
+    if (process.env.SMTP_HOST) return await sendWithSmtp({ to: normalizedTo, from, ...copy });
+    return { status: "not_configured", provider: null, message: "Password reset email is not configured." };
+  } catch (error) {
+    return {
+      status: "failed",
+      provider: process.env.RESEND_API_KEY ? "resend" : "smtp",
+      message: error instanceof Error ? error.message : "Password reset email delivery failed.",
+    };
+  }
+}
+
 function getFrontendUrl(req) {
   return String(process.env.FRONTEND_URL || req?.get?.("origin") || DEFAULT_FRONTEND_URL).replace(/\/$/, "");
 }
@@ -126,7 +160,13 @@ function buildInviteUrl(req, code) {
   return `${getFrontendUrl(req)}/coach-consent?code=${encodeURIComponent(code)}`;
 }
 
+function buildPasswordResetUrl(req, token) {
+  return `${getFrontendUrl(req)}/reset-password?token=${encodeURIComponent(token)}`;
+}
+
 module.exports = {
   buildInviteUrl,
+  buildPasswordResetUrl,
   sendCoachInviteEmail,
+  sendPasswordResetEmail,
 };

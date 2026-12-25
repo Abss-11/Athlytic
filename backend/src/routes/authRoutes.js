@@ -1,14 +1,17 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const generateToken = require("../utils/generateToken");
 const { sampleUsers } = require("../data/sampleData");
 const User = require("../models/User");
 const { isDatabaseConnected } = require("../config/db");
 const { getUserRoles, SUPPORTED_ROLES } = require("../utils/userRoles");
 const { claimPendingInvitesForAthlete } = require("../utils/coachAccess");
+const { buildPasswordResetUrl, sendPasswordResetEmail } = require("../utils/inviteEmail");
 
 const router = express.Router();
 const supportedRoles = new Set(SUPPORTED_ROLES);
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 function normalizeEmail(value) {
   return String(value || "").trim().toLowerCase();
@@ -211,6 +214,68 @@ router.post("/login", async (req, res) => {
       ...toPublicUser(user, normalizedRole),
     },
   });
+});
+
+router.post("/password-reset/request", async (req, res) => {
+  const normalizedEmail = normalizeEmail(req.body?.email);
+  if (!normalizedEmail) {
+    return res.status(400).json({ message: "Email is required." });
+  }
+
+  let user = null;
+  if (isDatabaseConnected()) {
+    user = await User.findOne({ email: emailMatcher(normalizedEmail) });
+  }
+  if (!user) {
+    user = sampleUsers.find((entry) => normalizeEmail(entry.email) === normalizedEmail) || null;
+  }
+
+  const response = { message: "If an Athlytic account exists for that email, a reset link will be sent shortly." };
+  if (!user) return res.status(202).json(response);
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+  if (isDatabaseConnected()) {
+    await User.updateOne({ _id: user._id }, { $set: { passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt } });
+  } else {
+    user.passwordResetTokenHash = tokenHash;
+    user.passwordResetExpiresAt = expiresAt.toISOString();
+  }
+
+  const delivery = await sendPasswordResetEmail({ to: normalizedEmail, resetUrl: buildPasswordResetUrl(req, token) });
+  if (delivery.status !== "sent") {
+    console.error({ event: "password_reset_email_not_sent", email: normalizedEmail, status: delivery.status, message: delivery.message });
+  }
+  if (process.env.NODE_ENV === "test") response.resetToken = token;
+  return res.status(202).json(response);
+});
+
+router.post("/password-reset/confirm", async (req, res) => {
+  const token = String(req.body?.token || "").trim();
+  const password = String(req.body?.password || "");
+  if (!token || password.length < 8) {
+    return res.status(400).json({ message: "A valid reset token and a password of at least 8 characters are required." });
+  }
+
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  let user = null;
+  if (isDatabaseConnected()) {
+    user = await User.findOne({ passwordResetTokenHash: tokenHash, passwordResetExpiresAt: { $gt: new Date() } }).select("+passwordResetTokenHash");
+  } else {
+    user = sampleUsers.find((entry) => entry.passwordResetTokenHash === tokenHash && new Date(entry.passwordResetExpiresAt).getTime() > Date.now()) || null;
+  }
+  if (!user) return res.status(400).json({ message: "This reset link is invalid or expired." });
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  if (isDatabaseConnected()) {
+    await User.updateOne({ _id: user._id }, { $set: { passwordHash }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } });
+  } else {
+    user.passwordHash = passwordHash;
+    delete user.passwordResetTokenHash;
+    delete user.passwordResetExpiresAt;
+  }
+  return res.json({ message: "Password reset successfully. You can log in now." });
 });
 
 module.exports = router;

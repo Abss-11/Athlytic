@@ -245,6 +245,28 @@ async function listCoachAccessAuditLogs(athleteId) {
     });
 }
 
+async function removeCoachAccessDataForUser(userId) {
+  if (isDatabaseConnected()) {
+    await Promise.all([
+      CoachAthleteLink.deleteMany({ $or: [{ coachId: userId }, { athleteId: userId }] }),
+      CoachAccessAuditLog.deleteMany({ $or: [{ coachId: userId }, { athleteId: userId }, { actorId: userId }] }),
+    ]);
+    return;
+  }
+
+  for (let index = fallbackLinks.length - 1; index >= 0; index -= 1) {
+    if (String(fallbackLinks[index].coachId) === String(userId) || String(fallbackLinks[index].athleteId) === String(userId)) {
+      fallbackLinks.splice(index, 1);
+    }
+  }
+  for (let index = fallbackAuditLogs.length - 1; index >= 0; index -= 1) {
+    const entry = fallbackAuditLogs[index];
+    if ([entry.coachId, entry.athleteId, entry.actorId].some((id) => String(id) === String(userId))) {
+      fallbackAuditLogs.splice(index, 1);
+    }
+  }
+}
+
 function sanitizeProfile(profile = {}, permissions = {}) {
   const sanitized = { ...profile };
   if (!permissions.medicalNotes) {
@@ -304,6 +326,7 @@ module.exports = {
   normalizePermissions,
   recordCoachAccess,
   listCoachAccessAuditLogs,
+  removeCoachAccessDataForUser,
   sanitizeProfile,
   serializeLink,
   toPublicUser,

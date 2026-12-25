@@ -2,6 +2,7 @@ process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "coach-consent-test-secret";
 process.env.MONGODB_URI = "";
 process.env.INVITE_EMAIL_TEST_MODE = "1";
+process.env.PASSWORD_RESET_EMAIL_TEST_MODE = "1";
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
@@ -27,6 +28,7 @@ function asUser(token) {
     post: (path) => withAuth("post", path),
     put: (path) => withAuth("put", path),
     patch: (path) => withAuth("patch", path),
+    delete: (path) => withAuth("delete", path),
   };
 }
 
@@ -447,4 +449,42 @@ test("nutrition, profile, and goal data stay validated and scoped to the saved a
   const completed = goalList.body.goals.find((goal) => goal.id === completedGoal.body.id);
   assert.equal(active.isActive, true);
   assert.equal(completed.isActive, false);
+});
+
+test("password reset rotates credentials and privacy export/delete are scoped", async () => {
+  const unique = Date.now();
+  const email = `privacy-${unique}@example.com`;
+  const athlete = await register("Privacy Athlete", email, "athlete");
+  const client = asUser(athlete.token);
+
+  const workout = await client.post("/api/workouts").send({
+    focus: "Privacy test session",
+    sets: 3,
+    reps: 8,
+    durationMinutes: 30,
+    loggedAt: new Date().toISOString(),
+  });
+  assert.equal(workout.status, 201);
+
+  const exported = await client.get("/api/profile/me/export");
+  assert.equal(exported.status, 200);
+  assert.equal(exported.body.account.email, email);
+  assert.equal(exported.body.records.workouts.length, 1);
+  assert.ok(Array.isArray(exported.body.coachConsentHistory));
+
+  const resetRequest = await request(app).post("/api/auth/password-reset/request").send({ email });
+  assert.equal(resetRequest.status, 202);
+  assert.ok(resetRequest.body.resetToken);
+  const resetConfirm = await request(app).post("/api/auth/password-reset/confirm").send({
+    token: resetRequest.body.resetToken,
+    password: "new-password-456",
+  });
+  assert.equal(resetConfirm.status, 200);
+  const login = await request(app).post("/api/auth/login").send({ email, password: "new-password-456", role: "athlete" });
+  assert.equal(login.status, 200);
+
+  const deleted = await client.delete("/api/profile/me").send({ confirmation: "DELETE" });
+  assert.equal(deleted.status, 204);
+  const missing = await client.get("/api/profile/me");
+  assert.equal(missing.status, 404);
 });

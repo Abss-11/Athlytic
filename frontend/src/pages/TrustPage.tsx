@@ -41,7 +41,7 @@ const pageContent: Record<TrustPageKind, { eyebrow: string; title: string; intro
     intro: "Support is currently handled by email. Include the account email, page, and a short description of the issue. Do not email passwords or database connection strings.",
     sections: [
       { heading: "Account help", body: "For access, profile, or data questions, email support@athlytic.app from the address associated with your account." },
-      { heading: "Password recovery", body: "Automated password-reset email is not enabled in this release. Contact support to request a secure reset process; the app will never ask you to send your password." },
+      { heading: "Password recovery", body: "Use the Forgot password flow to request a time-limited reset link. If email delivery is unavailable, contact support; Athlytic will never ask you to send your password." },
       { heading: "Health information", body: "For urgent symptoms or medical decisions, contact a qualified clinician or local emergency service rather than relying on Athlytic." },
     ],
   },

@@ -38,7 +38,7 @@ function getApiError(error: unknown, fallback: string) {
 export default function CoachInvitePanel() {
   const { pushToast } = useToast();
   const [athleteEmail, setAthleteEmail] = useState("");
-  const [permissions, setPermissions] = useState<Permissions>({ performance: true, nutrition: true, biomarkers: false, medicalNotes: false });
+  const [permissions, setPermissions] = useState<Permissions>({ performance: true, nutrition: false, biomarkers: false, medicalNotes: false });
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);

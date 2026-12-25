@@ -74,7 +74,7 @@ npm run start
 
 Notes:
 
-- If `MONGODB_URI` is not set, the API starts with seeded in-memory demo data.
+- If `MONGODB_URI` is not set, the API starts with empty in-memory fallback storage. Create accounts through the real signup flow.
 - If `MONGODB_URI` is set, auth and tracker reads/writes use MongoDB collections.
 - The app keeps the seeded fallback path so the platform still runs locally without a database.
 
@@ -148,7 +148,11 @@ RESEND_API_KEY=your-resend-api-key
 RESEND_FROM_EMAIL="Athlytic <invites@your-verified-domain.com>"
 ```
 
-Coach invite email delivery uses Resend when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set. SMTP can be used instead with `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. Invite records are still persisted when mail is unavailable; the API returns `emailDelivery.status` as `sent`, `not_configured`, or `failed` so the UI never reports a false success.
+Coach invite and password-reset email delivery use Resend when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set. SMTP can be used instead with `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. Invite records are still persisted when mail is unavailable; the API returns `emailDelivery.status` as `sent`, `not_configured`, or `failed` so the UI never reports a false success. Password reset tokens are hashed at rest and expire after 30 minutes.
+
+### Privacy controls
+
+Authenticated users can download a JSON export from `GET /api/profile/me/export` and permanently delete their account and owned records with `DELETE /api/profile/me` and `{ "confirmation": "DELETE" }`. Biomarker reports may be reviewed with a patient name in the browser, but the API strips `patientName` before persistence and responses.
 
 ### What gets deployed
 

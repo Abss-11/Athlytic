@@ -1,39 +1,6 @@
-const bcrypt = require("bcryptjs");
-
-const sampleUsers = [
-  {
-    id: "ath-1",
-    name: "Jordan Lee",
-    email: "demo@athlytic.app",
-    passwordHash: bcrypt.hashSync("password123", 10),
-    role: "athlete",
-    profile: {
-      sport: "Hybrid athlete",
-      age: 27,
-      weight: 78,
-      height: 181,
-      sex: "male",
-      activityLevel: "moderate",
-      goalType: "maintenance",
-      dietaryPreference: "none",
-      allergies: [],
-      recentIllness: "",
-      recentInjuries: "",
-      goalsSummary: "Build pace and maintain strength output.",
-    },
-  },
-  {
-    id: "coach-1",
-    name: "Coach Riley",
-    email: "coach@athlytic.app",
-    passwordHash: bcrypt.hashSync("password123", 10),
-    role: "coach",
-    profile: {
-      sport: "Performance coaching",
-      goalsSummary: "Manage athlete readiness and programming.",
-    },
-  },
-];
+// No demo users are bundled. Development fallback storage starts empty and
+// only contains accounts created through the real registration flow.
+const sampleUsers = [];
 
 const workouts = [
 ];

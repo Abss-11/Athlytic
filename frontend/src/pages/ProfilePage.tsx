@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { profileApi } from "../api/api";
+import { privacyApi, profileApi } from "../api/api";
 import PageHeader from "../components/layout/PageHeader";
 import PricingCards from "../components/billing/PricingCards";
 import Card from "../components/ui/Card";
@@ -93,13 +93,15 @@ function parseOptionalNumber(value: string) {
 }
 
 export default function ProfilePage() {
-  const { user, replaceUser } = useAuth();
+  const { user, replaceUser, logout } = useAuth();
   const { pushToast } = useToast();
   const { plan, planId, isPro, setPlanId } = useBillingPlan();
   const [form, setForm] = useState<ProfileFormState>(() => toFormState((user as ProfileApiUser | null) ?? null));
   const [macroPlan, setMacroPlan] = useState<MacroPlan | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -191,6 +193,39 @@ export default function ProfilePage() {
       }
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleExport() {
+    setIsExporting(true);
+    try {
+      const response = await privacyApi.exportData();
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "athlytic-data-export.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      pushToast("Your data export is ready.", "success");
+    } catch {
+      pushToast("Could not export your data right now.", "error");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (!window.confirm("Delete your Athlytic account and all owned records? This cannot be undone.")) return;
+    setIsDeleting(true);
+    try {
+      await privacyApi.deleteAccount();
+      logout();
+      pushToast("Your account and owned records were deleted.", "success");
+    } catch {
+      pushToast("Could not delete your account right now.", "error");
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -381,6 +416,16 @@ export default function ProfilePage() {
                   pushToast("Free plan is active. Paid billing is coming soon and no charge was made.", "info");
                 }}
               />
+            </div>
+          </Card>
+
+          <Card className="editorial-card editorial-card--surface">
+            <p className="field-label">Privacy controls</p>
+            <h3 className="mt-2 text-xl font-semibold text-app-text">Manage your data</h3>
+            <p className="mt-2 text-sm leading-6 text-app-text-soft">Download the records Athlytic stores for your account, or permanently delete the account and its owned records.</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <Button type="button" variant="secondary" onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? "Preparing export..." : "Export my data"}</Button>
+              <Button type="button" variant="ghost" onClick={() => void handleDeleteAccount()} disabled={isDeleting}>{isDeleting ? "Deleting..." : "Delete account"}</Button>
             </div>
           </Card>
 
