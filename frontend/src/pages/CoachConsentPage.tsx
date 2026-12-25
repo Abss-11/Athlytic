@@ -94,7 +94,7 @@ export default function CoachConsentPage() {
       setError(`This invite is for ${normalizedInviteEmail}. Log out and log in or register with that email.`);
       logout();
       window.localStorage.setItem("athlytic-pending-coach-invite", code);
-      navigate("/login");
+      window.location.replace("/login");
     }
   }
 

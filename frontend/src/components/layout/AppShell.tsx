@@ -302,7 +302,7 @@ export default function AppShell() {
               className="mt-3 w-full"
               onClick={() => {
                 logout();
-                navigate("/login");
+                window.location.replace("/login");
               }}
             >
               Log out

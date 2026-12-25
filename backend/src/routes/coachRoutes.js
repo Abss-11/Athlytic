@@ -23,6 +23,7 @@ const {
   getStoredInviteCode,
   getActiveLink,
   getLinkForId,
+  ensureValidPendingInvite,
   isExpired,
   listCoachAccessAuditLogs,
   listLinks,
@@ -383,6 +384,8 @@ router.post("/links/:id/resend", async (req, res) => {
       invitedEmail: link.invitedEmail,
       permissions: link.requestedPermissions || link.permissions,
     });
+  } else {
+    link = await ensureValidPendingInvite(link);
   }
 
   const coach = await findUserById(req.user.sub);

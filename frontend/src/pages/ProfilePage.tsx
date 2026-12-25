@@ -223,6 +223,7 @@ export default function ProfilePage() {
     try {
       await privacyApi.deleteAccount();
       logout();
+      window.location.replace("/login");
       pushToast("Your account and owned records were deleted.", "success");
     } catch {
       pushToast("Could not delete your account right now.", "error");

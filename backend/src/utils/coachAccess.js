@@ -15,6 +15,7 @@ const DEFAULT_PERMISSIONS = Object.freeze({ performance: true, nutrition: false,
 const fallbackLinks = [];
 const fallbackAuditLogs = [];
 const inviteCreationLocks = new Map();
+const inviteRepairLocks = new Map();
 
 function getId(value) {
   return value?._id ? String(value._id) : String(value?.id || value || "");
@@ -63,6 +64,45 @@ function buildInviteLookupFields(inviteCode, existing = {}) {
     inviteCodeHash: existing?.inviteCodeHash || hashInviteCode(inviteCode),
     inviteCodeCiphertext: existing?.inviteCodeCiphertext || encryptInviteCode(inviteCode),
   };
+}
+
+function getValidatedInviteCode(link) {
+  if (!link?.inviteCodeHash || !link?.inviteCodeCiphertext) return "";
+  const decrypted = decryptInviteCode(link.inviteCodeCiphertext);
+  return decrypted && hashInviteCode(decrypted) === link.inviteCodeHash ? decrypted : "";
+}
+
+async function ensureValidPendingInvite(link, { renewExpired = false } = {}) {
+  if (!link || link.status !== "pending") return link;
+  const validatedCode = !isExpired(link) ? getValidatedInviteCode(link) : "";
+  if (validatedCode) return withInviteCode(link, validatedCode);
+  if (isExpired(link) && !renewExpired) return link;
+
+  const key = String(link.id);
+  const previous = (inviteRepairLocks.get(key) || Promise.resolve()).catch(() => undefined);
+  const current = previous.then(async () => {
+    const latest = await getLinkForId(link.id) || link;
+    if (latest.status !== "pending") return latest;
+    const currentCode = !isExpired(latest) ? getValidatedInviteCode(latest) : "";
+    if (currentCode) return withInviteCode(latest, currentCode);
+    if (isExpired(latest) && !renewExpired) return latest;
+
+    const inviteCode = crypto.randomBytes(24).toString("base64url");
+    const updated = await updateLink(latest.id, {
+      ...buildInviteLookupFields(inviteCode),
+      inviteExpiresAt: isExpired(latest) || !latest.inviteExpiresAt
+        ? new Date(Date.now() + INVITE_TTL_MS)
+        : latest.inviteExpiresAt,
+      $unset: { inviteCode: 1 },
+    });
+    return withInviteCode(updated, inviteCode);
+  });
+  inviteRepairLocks.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (inviteRepairLocks.get(key) === current) inviteRepairLocks.delete(key);
+  }
 }
 
 function withInviteCode(link, inviteCode) {
@@ -138,12 +178,15 @@ async function findLink(filter) {
 
 async function expirePendingLinks(links) {
   return Promise.all(links.map(async (link) => {
-    if (link.status !== "pending" || !isExpired(link)) return link;
-    return updateLink(link.id, {
-      status: "revoked",
-      permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
-      $unset: { inviteCode: 1, inviteCodeHash: 1, inviteCodeCiphertext: 1, inviteExpiresAt: 1 },
-    });
+    if (link.status !== "pending") return link;
+    if (isExpired(link)) {
+      return updateLink(link.id, {
+        status: "revoked",
+        permissions: { performance: false, nutrition: false, biomarkers: false, medicalNotes: false },
+        $unset: { inviteCode: 1, inviteCodeHash: 1, inviteCodeCiphertext: 1, inviteExpiresAt: 1 },
+      });
+    }
+    return ensureValidPendingInvite(link);
   }));
 }
 
@@ -211,14 +254,13 @@ async function createOrRefreshInviteUnlocked({ coachId, athleteId, invitedEmail,
     // Reuse a live pending token for duplicate submissions. Revoked links are
     // reactivated with a fresh token and seven-day expiry.
     if (existing.status === "pending") {
-      const existingCode = getStoredInviteCode(existing) || inviteCode;
-      const updated = await updateLink(existing.id, {
-        ...payload,
-        inviteCodeHash: existing.inviteCodeHash || hashInviteCode(existingCode),
-        inviteCodeCiphertext: existing.inviteCodeCiphertext || encryptInviteCode(existingCode),
-        inviteExpiresAt: existing.inviteExpiresAt && !isExpired(existing)
-          ? existing.inviteExpiresAt
-          : payload.inviteExpiresAt,
+      const repaired = await ensureValidPendingInvite(existing, { renewExpired: true });
+      const existingCode = repaired?.inviteCode || getValidatedInviteCode(repaired) || inviteCode;
+      const updated = await updateLink(repaired.id, {
+        requestedPermissions,
+        permissions: requestedPermissions,
+        inviteExpiresAt: repaired.inviteExpiresAt || payload.inviteExpiresAt,
+        ...buildInviteLookupFields(existingCode, repaired),
         $unset: { inviteCode: 1 },
       });
       return withInviteCode(updated, existingCode);
@@ -234,10 +276,14 @@ async function createOrRefreshInviteUnlocked({ coachId, athleteId, invitedEmail,
       if (error?.code !== 11000) throw error;
       const concurrent = await findLink({ coachId, invitedEmail: normalizedInvitedEmail, status: "pending" });
       if (!concurrent) throw error;
-      const existingCode = getStoredInviteCode(concurrent);
-      const updated = await updateLink(concurrent.id, {
+      const repaired = await ensureValidPendingInvite(concurrent, { renewExpired: true });
+      const existingCode = repaired?.inviteCode || getValidatedInviteCode(repaired) || inviteCode;
+      const updated = await updateLink(repaired.id, {
         requestedPermissions,
         permissions: requestedPermissions,
+        inviteExpiresAt: repaired.inviteExpiresAt || payload.inviteExpiresAt,
+        ...buildInviteLookupFields(existingCode, repaired),
+        $unset: { inviteCode: 1 },
       });
       return withInviteCode(updated, existingCode);
     }
@@ -459,6 +505,7 @@ module.exports = {
   getStoredInviteCode,
   getInviteLookupFields,
   buildInviteLookupFields,
+  ensureValidPendingInvite,
   recordCoachAccess,
   listCoachAccessAuditLogs,
   removeCoachAccessDataForUser,

@@ -392,6 +392,60 @@ test("legacy plaintext pending invite is repairable and remains idempotently acc
   assert.equal(repeated.body.link.status, "active");
 });
 
+test("pending invite code corruption rotates atomically before it is displayed", async () => {
+  const unique = Date.now();
+  const coach = await register("Invite Repair Coach", `repair-coach-${unique}@example.com`, "coach");
+  const athlete = await register("Invite Repair Athlete", `repair-athlete-${unique}@example.com`, "athlete");
+  const client = asUser(coach.token);
+  const athleteClient = asUser(athlete.token);
+  const { buildInviteLookupFields, updateLink } = require("../src/utils/coachAccess");
+
+  const mismatched = await client.post("/api/coach/invites").send({ athleteEmail: athlete.user.email });
+  const oldCode = mismatched.body.invite.inviteCode;
+  const other = await client.post("/api/coach/invites").send({ athleteEmail: `other-${unique}@example.com` });
+  const codeB = other.body.invite.inviteCode;
+  const codeAFields = buildInviteLookupFields(oldCode);
+  const codeBFields = buildInviteLookupFields(codeB);
+  await updateLink(mismatched.body.id, {
+    inviteCodeHash: codeAFields.inviteCodeHash,
+    inviteCodeCiphertext: codeBFields.inviteCodeCiphertext,
+  });
+
+  const repairedLinks = await client.get("/api/coach/links");
+  const repaired = repairedLinks.body.pending.find((link) => link.id === mismatched.body.id);
+  assert.ok(repaired?.inviteUrl);
+  const repairedCode = new URL(repaired.inviteUrl).searchParams.get("code");
+  assert.ok(repairedCode);
+  assert.notEqual(repairedCode, oldCode);
+  assert.equal((await request(app).get(`/api/coach/invites/${oldCode}`)).status, 404);
+  assert.equal((await request(app).get(`/api/coach/invites/${repairedCode}`)).status, 200);
+
+  const accepted = await athleteClient.post(`/api/coach/invites/${repairedCode}/respond`).send({ decision: "accept" });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.body.link.status, "active");
+
+  const undecryptable = await client.post("/api/coach/invites").send({ athleteEmail: `broken-${unique}@example.com` });
+  await updateLink(undecryptable.body.id, {
+    inviteCodeHash: buildInviteLookupFields(undecryptable.body.invite.inviteCode).inviteCodeHash,
+    inviteCodeCiphertext: "not-a-valid-ciphertext",
+  });
+  const afterBrokenCipher = await client.get("/api/coach/links");
+  const brokenRepair = afterBrokenCipher.body.pending.find((link) => link.id === undecryptable.body.id);
+  assert.ok(brokenRepair?.inviteUrl);
+  assert.notEqual(new URL(brokenRepair.inviteUrl).searchParams.get("code"), undecryptable.body.invite.inviteCode);
+
+  const plaintextOnly = await client.post("/api/coach/invites").send({ athleteEmail: `plaintext-${unique}@example.com` });
+  const plaintextCode = plaintextOnly.body.invite.inviteCode;
+  await updateLink(plaintextOnly.body.id, {
+    inviteCode: plaintextCode,
+    $unset: { inviteCodeHash: 1, inviteCodeCiphertext: 1 },
+  });
+  const afterPlaintext = await client.get("/api/coach/links");
+  const plaintextRepair = afterPlaintext.body.pending.find((link) => link.id === plaintextOnly.body.id);
+  assert.ok(plaintextRepair?.inviteUrl);
+  assert.notEqual(new URL(plaintextRepair.inviteUrl).searchParams.get("code"), plaintextCode);
+});
+
 test("saved pending invites can be resent and delivery failure never hides persistence", async () => {
   const unique = Date.now();
   const coach = await register("Invite Lifecycle Coach", `lifecycle-coach-${unique}@example.com`, "coach");
