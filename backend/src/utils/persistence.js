@@ -41,7 +41,7 @@ async function updateRecord({ model, fallback, id, payload }) {
       return null;
     }
 
-    const updated = await model.findByIdAndUpdate(id, payload, { new: true, runValidators: true }).lean();
+    const updated = await model.findByIdAndUpdate(id, payload, { returnDocument: "after", runValidators: true }).lean();
     return normalizeDocument(updated);
   }
 

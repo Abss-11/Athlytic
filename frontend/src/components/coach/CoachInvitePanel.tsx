@@ -50,10 +50,13 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
   const [isCreating, setIsCreating] = useState(false);
   const [busyLinkId, setBusyLinkId] = useState<string | null>(null);
 
-  const loadLinks = useCallback(async () => {
+  const loadLinks = useCallback(async (preserveLink?: LinkItem) => {
     try {
       const response = await coachApi.getLinks();
-      setLinks((response.data.links || []) as LinkItem[]);
+      const serverLinks = (response.data.links || []) as LinkItem[];
+      setLinks(preserveLink && !serverLinks.some((link) => link.id === preserveLink.id)
+        ? [preserveLink, ...serverLinks]
+        : serverLinks);
       return true;
     } catch (error) {
       pushToast(getApiError(error, "Could not load coach consent links."), "error");
@@ -98,7 +101,7 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
       setAthleteEmail("");
       const emailSent = response.data.emailSent ?? response.data.emailDelivery?.status === "sent";
       const emailReason = response.data.reason || response.data.emailDelivery?.message;
-      await loadLinks();
+      await loadLinks(createdLink);
       await onLinksChanged?.();
       if (emailSent) {
         pushToast(inviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");

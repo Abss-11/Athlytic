@@ -499,7 +499,7 @@ router.put("/athletes/:id/notes", async (req, res) => {
     const updated = await User.findByIdAndUpdate(
       req.params.id,
       { profile: { ...currentProfile, medicalNotes: notes } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
     return res.json({ message: "Notes updated successfully.", athlete: toPublicUser(normalizeDocument(updated), access.permissions) });
   }
@@ -521,7 +521,7 @@ router.put("/athletes/:id/feedback", async (req, res) => {
     const updated = await User.findByIdAndUpdate(
       req.params.id,
       { profile: { ...currentProfile, coachFeedback: feedback } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
     return res.json({ message: "Feedback updated successfully.", athlete: toPublicUser(normalizeDocument(updated), access.permissions) });
   }

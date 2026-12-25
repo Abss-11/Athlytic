@@ -49,7 +49,7 @@ function decryptInviteCode(ciphertext) {
 }
 
 function getStoredInviteCode(link) {
-  return link?.inviteCode || decryptInviteCode(link?.inviteCodeCiphertext);
+  return getValidatedInviteCode(link) || decryptInviteCode(link?.inviteCodeCiphertext) || link?.inviteCode || "";
 }
 
 function getInviteLookupFields(link) {
@@ -60,9 +60,12 @@ function getInviteLookupFields(link) {
 
 function buildInviteLookupFields(inviteCode, existing = {}) {
   if (!inviteCode) return {};
+  const inviteCodeHash = hashInviteCode(inviteCode);
+  const existingCode = decryptInviteCode(existing?.inviteCodeCiphertext);
+  const existingIsConsistent = existing?.inviteCodeHash === inviteCodeHash && existingCode === inviteCode;
   return {
-    inviteCodeHash: existing?.inviteCodeHash || hashInviteCode(inviteCode),
-    inviteCodeCiphertext: existing?.inviteCodeCiphertext || encryptInviteCode(inviteCode),
+    inviteCodeHash,
+    inviteCodeCiphertext: existingIsConsistent ? existing.inviteCodeCiphertext : encryptInviteCode(inviteCode),
   };
 }
 
@@ -203,7 +206,7 @@ async function updateLink(id, updates, { session } = {}) {
   if (isDatabaseConnected()) {
     const directUpdates = Object.fromEntries(Object.entries(updates).filter(([key]) => !key.startsWith("$")));
     const mongoUpdates = updates.$unset ? { $set: directUpdates, $unset: updates.$unset } : updates;
-    let query = CoachAthleteLink.findByIdAndUpdate(id, mongoUpdates, { new: true, runValidators: true });
+    let query = CoachAthleteLink.findByIdAndUpdate(id, mongoUpdates, { returnDocument: "after", runValidators: true });
     if (session) query = query.session(session);
     const updated = await query.lean();
     return normalizeDocument(updated);
@@ -322,7 +325,7 @@ async function claimPendingInvitesForAthlete(athlete) {
 
     return Promise.all(
       pendingLinks.map((link) =>
-        CoachAthleteLink.findByIdAndUpdate(link._id, { $set: { athleteId } }, { new: true, runValidators: true }).lean()
+        CoachAthleteLink.findByIdAndUpdate(link._id, { $set: { athleteId } }, { returnDocument: "after", runValidators: true }).lean()
           .then(normalizeDocument),
       ),
     );

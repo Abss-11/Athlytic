@@ -69,7 +69,7 @@ router.post("/register", async (req, res) => {
       updatedUser = await User.findByIdAndUpdate(
         existingUser._id,
         { $set: { roles: nextRoles } },
-        { new: true, runValidators: true },
+        { returnDocument: "after", runValidators: true },
       ).lean();
     } else {
       existingUser.roles = nextRoles;
