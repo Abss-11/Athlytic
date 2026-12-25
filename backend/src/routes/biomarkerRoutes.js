@@ -4,6 +4,7 @@ const BiomarkerLog = require("../models/BiomarkerLog");
 const { listRecords, createRecord, deleteRecord } = require("../utils/persistence");
 const { validateBiomarkerInput } = require("../utils/requestValidation");
 const { fallbackBiomarkers } = require("../data/fallbackData");
+const { biomarkerFingerprint, dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
 
 const router = express.Router();
 
@@ -15,7 +16,7 @@ function stripPatientName(record) {
 
 router.get("/", protect, async (req, res) => {
   const athleteId = req.user?.sub;
-  const athleteRecords = await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } });
+  const athleteRecords = dedupeBiomarkerRecords(await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } }));
   // Sort descending by date
   athleteRecords.sort((a, b) => new Date(b.date) - new Date(a.date));
   res.json(athleteRecords.map(stripPatientName));
@@ -29,10 +30,16 @@ router.post("/", protect, async (req, res) => {
   }
 
   const { patientName: _patientName, ...safeData } = validation.data;
+  const payload = { ...safeData, athleteId, date: safeData.date || new Date() };
+  const existingRecords = await listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } });
+  const duplicate = existingRecords.find((record) => biomarkerFingerprint(record) === biomarkerFingerprint(payload));
+  if (duplicate) {
+    return res.status(200).json({ ...stripPatientName(duplicate), duplicate: true, message: "This biomarker panel is already saved." });
+  }
   const newLog = await createRecord({
     model: BiomarkerLog,
     fallback: fallbackBiomarkers,
-    payload: { ...safeData, athleteId },
+    payload,
     transform: (payload, count) => ({ id: `bio-${count}`, ...payload, date: new Date().toISOString() }),
   });
   res.status(201).json(stripPatientName(newLog));

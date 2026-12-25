@@ -164,6 +164,21 @@ export default function CoachDashboardPage() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadData();
+      }
+    };
+
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [loadData]);
+
   // Load performance logs on athlete expand
   useEffect(() => {
     if (!expandedAthleteId) {
@@ -307,7 +322,7 @@ export default function CoachDashboardPage() {
         </Button>
       </div>
 
-      <CoachInvitePanel />
+      <CoachInvitePanel onLinksChanged={loadData} />
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Card className="editorial-card editorial-card--surface min-h-[520px]">

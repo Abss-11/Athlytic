@@ -26,6 +26,10 @@ type LinkItem = {
   emailReason?: string;
 };
 
+type CoachInvitePanelProps = {
+  onLinksChanged?: () => void | Promise<void>;
+};
+
 const permissionLabels: { key: keyof Permissions; label: string; description: string }[] = [
   { key: "performance", label: "Performance", description: "Workouts, running, sleep, and training goals" },
   { key: "nutrition", label: "Nutrition", description: "Meals, calories, macros, and hydration logs" },
@@ -37,7 +41,7 @@ function getApiError(error: unknown, fallback: string) {
   return axios.isAxiosError(error) ? error.response?.data?.message || fallback : fallback;
 }
 
-export default function CoachInvitePanel() {
+export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelProps) {
   const { pushToast } = useToast();
   const [athleteEmail, setAthleteEmail] = useState("");
   const [permissions, setPermissions] = useState<Permissions>({ performance: true, nutrition: false, biomarkers: false, medicalNotes: false });
@@ -95,6 +99,7 @@ export default function CoachInvitePanel() {
       const emailSent = response.data.emailSent ?? response.data.emailDelivery?.status === "sent";
       const emailReason = response.data.reason || response.data.emailDelivery?.message;
       await loadLinks();
+      await onLinksChanged?.();
       if (emailSent) {
         pushToast(inviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");
       } else {
@@ -112,6 +117,7 @@ export default function CoachInvitePanel() {
     try {
       const response = await coachApi.resendInvite(link.id);
       const linksLoaded = await loadLinks();
+      if (linksLoaded) await onLinksChanged?.();
       if (linksLoaded && response.data.emailDelivery?.status === "sent") {
         pushToast("Invite email sent again.", "success");
       } else if (linksLoaded) {
@@ -138,6 +144,7 @@ export default function CoachInvitePanel() {
       await coachApi.revokeLink(id);
       pushToast("Coach access revoked.", "success");
       await loadLinks();
+      await onLinksChanged?.();
     } catch (error) {
       pushToast(getApiError(error, "Could not revoke this link."), "error");
     }
@@ -227,6 +234,13 @@ export default function CoachInvitePanel() {
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" variant="ghost" onClick={() => void handleCopy(link.inviteUrl!)}>
                           Copy invite
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Athlytic coach invite: ${link.inviteUrl}`)}`, "_blank", "noopener,noreferrer")}
+                        >
+                          Share on WhatsApp
                         </Button>
                         {link.status === "pending" ? (
                           <Button type="button" variant="ghost" disabled={busyLinkId === link.id} onClick={() => void handleResend(link)}>

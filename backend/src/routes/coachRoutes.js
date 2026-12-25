@@ -31,6 +31,7 @@ const {
 } = require("../utils/coachAccess");
 const { hasUserRole } = require("../utils/userRoles");
 const { buildInviteUrl, sendCoachInviteEmail } = require("../utils/inviteEmail");
+const { dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
 
 const router = express.Router();
 
@@ -488,7 +489,7 @@ router.get("/athletes/:id/performance", async (req, res) => {
       nutritionList = await NutritionLog.find({ athleteId: req.params.id });
     }
     if (access.permissions.biomarkers) {
-      biomarkersList = await BiomarkerLog.find({ athleteId: req.params.id });
+      biomarkersList = dedupeBiomarkerRecords(await BiomarkerLog.find({ athleteId: req.params.id }));
     }
   } else {
     if (access.permissions.performance) {
@@ -501,7 +502,7 @@ router.get("/athletes/:id/performance", async (req, res) => {
       nutritionList = nutritionLogs.filter((entry) => entry.athleteId === req.params.id);
     }
     if (access.permissions.biomarkers) {
-      biomarkersList = fallbackBiomarkers.filter((entry) => entry.athleteId === req.params.id);
+      biomarkersList = dedupeBiomarkerRecords(fallbackBiomarkers.filter((entry) => entry.athleteId === req.params.id));
     }
   }
 

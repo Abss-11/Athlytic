@@ -277,8 +277,13 @@ async function recordCoachAccess({ coachId, athleteId, linkId, action, requestId
 }
 
 async function listCoachAccessAuditLogs(athleteId) {
+  const sensitiveViewActions = new Set(["view_biomarkers", "view_medical_notes"]);
+  const isVerifiedSensitiveView = (log) => !sensitiveViewActions.has(log.action) || log.details?.auditVersion === 2;
   if (isDatabaseConnected()) {
-    const logs = await CoachAccessAuditLog.find({ athleteId }).sort({ createdAt: -1 }).lean();
+    // Legacy sensitive-view rows did not record whether consent was granted.
+    // Keep them in storage for audit retention, but do not present unverifiable
+    // rows as trusted history after the authorization fix.
+    const logs = (await CoachAccessAuditLog.find({ athleteId }).sort({ createdAt: -1 }).lean()).filter(isVerifiedSensitiveView);
     return Promise.all(
       logs.map(async (log) => {
         const coach = await findUserById(log.coachId);
@@ -295,6 +300,7 @@ async function listCoachAccessAuditLogs(athleteId) {
 
   return fallbackAuditLogs
     .filter((entry) => String(entry.athleteId) === String(athleteId))
+    .filter(isVerifiedSensitiveView)
     .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
     .map((entry) => {
       const coach = sampleUsers.find((user) => String(user.id) === String(entry.coachId));

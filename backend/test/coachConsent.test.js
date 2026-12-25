@@ -100,6 +100,10 @@ test("coach access requires athlete consent and respects every permission toggle
   const biomarker = await athleteClient.post("/api/biomarkers").send({ hemoglobin: 13.4 });
   assert.equal(biomarker.status, 201);
 
+  const duplicateBiomarker = await athleteClient.post("/api/biomarkers").send({ hemoglobin: 13.4 });
+  assert.equal(duplicateBiomarker.status, 200);
+  assert.equal(duplicateBiomarker.body.duplicate, true);
+
   const linkedPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(linkedPerformance.status, 200);
   assert.equal(Object.hasOwn(linkedPerformance.body, "biomarkers"), false);
@@ -112,6 +116,9 @@ test("coach access requires athlete consent and respects every permission toggle
   const auditWhileSensitiveScopesAreOff = await athleteClient.get("/api/coach/athlete-access-audit");
   assert.equal(auditWhileSensitiveScopesAreOff.status, 200);
   assert.equal(auditWhileSensitiveScopesAreOff.body.logs.some((log) => ["view_biomarkers", "view_medical_notes"].includes(log.action)), false);
+
+  const legacyAudit = await athleteClient.get("/api/coach/athlete-access-audit");
+  assert.equal(legacyAudit.body.logs.some((log) => log.action === "view_medical_notes" && !log.details?.auditVersion), false);
 
   const blockedNotes = await coachClient.put(`/api/coach/athletes/${athlete.user.id}/notes`).send({ notes: "not allowed" });
   assert.equal(blockedNotes.status, 403);

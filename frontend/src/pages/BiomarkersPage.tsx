@@ -182,6 +182,7 @@ export default function BiomarkersPage() {
   const [isParsingReport, setIsParsingReport] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
   const [reportSource, setReportSource] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const reportInputRef = useRef<HTMLInputElement>(null);
   const { pushToast } = useToast();
 
@@ -204,6 +205,8 @@ export default function BiomarkersPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       const values = Object.fromEntries(
         BIOMARKER_FIELDS
@@ -219,7 +222,7 @@ export default function BiomarkersPage() {
         ? new Date(`${form.date}T${form.collectionTime}`).toISOString()
         : undefined;
 
-      await biomarkerApi.create({
+      const response = await biomarkerApi.create({
         ...values,
         units,
         date: form.date || undefined,
@@ -233,12 +236,14 @@ export default function BiomarkersPage() {
         markerFindings: form.markerFindings,
         notes: form.notes || undefined,
       });
-      pushToast("Lab results logged successfully", "success");
+      pushToast(response.data?.duplicate ? "This biomarker panel is already saved." : "Lab results logged successfully", response.data?.duplicate ? "info" : "success");
+      await fetchLogs();
       setIsModalOpen(false);
       setForm(createEmptyForm());
-      void fetchLogs();
     } catch {
       pushToast("Failed to log lab results", "error");
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -441,7 +446,7 @@ export default function BiomarkersPage() {
               <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Save Results</Button>
+              <Button type="submit" disabled={isSaving}>{isSaving ? "Saving..." : "Save Results"}</Button>
             </div>
           </form>
         </Card>

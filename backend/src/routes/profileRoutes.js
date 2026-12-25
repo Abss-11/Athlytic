@@ -16,6 +16,7 @@ const Achievement = require("../models/Achievement");
 const CommunityPost = require("../models/CommunityPost");
 const { sampleUsers, workouts, nutritionLogs, runningSessions, sleepLogs, goals, achievements, communityPosts } = require("../data/sampleData");
 const { fallbackBiomarkers } = require("../data/fallbackData");
+const { dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
 
 const router = express.Router();
 
@@ -160,7 +161,7 @@ router.get("/me/export", async (req, res) => {
     listRecords({ model: RunningData, fallback: runningSessions, filter: { athleteId } }),
     listRecords({ model: SleepLog, fallback: sleepLogs, filter: { athleteId } }),
     listRecords({ model: Goal, fallback: goals, filter: { athleteId } }),
-    listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } }),
+    listRecords({ model: BiomarkerLog, fallback: fallbackBiomarkers, filter: { athleteId } }).then(dedupeBiomarkerRecords),
     listRecords({ model: Achievement, fallback: achievements, filter: { athleteId } }),
     listRecords({ model: CommunityPost, fallback: communityPosts, filter: { athleteId } }),
   ]);

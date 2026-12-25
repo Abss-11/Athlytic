@@ -12,6 +12,7 @@ const { getCurrentUser } = require("../utils/currentUser");
 const { buildMacroPlan } = require("../utils/macroPlanner");
 const { listLinks, findUserById, normalizePermissions } = require("../utils/coachAccess");
 const { hasUserRole } = require("../utils/userRoles");
+const { dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
 const {
   filterRecordsForDay,
   sumNutrition,
@@ -47,7 +48,7 @@ router.get("/athlete", protect, async (req, res) => {
   const scopedRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions, filter: recordFilter });
   const scopedSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs, filter: recordFilter });
   const scopedWorkouts = await listRecords({ model: Workout, fallback: workouts, filter: recordFilter });
-  const scopedBiomarkers = (await listRecords({ model: BiomarkerLog, fallback: [], filter: recordFilter })).sort(
+  const scopedBiomarkers = dedupeBiomarkerRecords(await listRecords({ model: BiomarkerLog, fallback: [], filter: recordFilter })).sort(
     (a, b) => new Date(b.date) - new Date(a.date)
   );
   const todayNutritionLogs = filterRecordsForDay(scopedNutritionLogs, 0);
