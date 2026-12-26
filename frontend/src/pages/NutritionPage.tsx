@@ -27,6 +27,7 @@ type NutritionFormState = {
   protein: string;
   carbs: string;
   fats: string;
+  waterLiters: string;
 };
 
 const initialForm: NutritionFormState = {
@@ -35,6 +36,7 @@ const initialForm: NutritionFormState = {
   protein: "",
   carbs: "",
   fats: "",
+  waterLiters: "",
 };
 
 function toForm(entry: NutritionEntry): NutritionFormState {
@@ -44,6 +46,7 @@ function toForm(entry: NutritionEntry): NutritionFormState {
     protein: String(entry.protein ?? 0),
     carbs: String(entry.carbs ?? 0),
     fats: String(entry.fats ?? 0),
+    waterLiters: String(entry.waterLiters ?? 0),
   };
 }
 
@@ -165,7 +168,7 @@ export default function NutritionPage() {
         protein: parseNumber(form.protein),
         carbs: parseNumber(form.carbs),
         fats: parseNumber(form.fats),
-        waterLiters: editingId ? (nutritionLogs.find((e) => e.id === editingId)?.waterLiters ?? 0) : 0,
+        waterLiters: Math.max(0, parseNumber(form.waterLiters)),
       };
 
       let response;
@@ -312,6 +315,7 @@ export default function NutritionPage() {
                 onChange={(event) => setForm((current) => ({ ...current, fats: event.target.value }))}
               />
             </div>
+            <Input placeholder="Water (liters)" inputMode="decimal" value={form.waterLiters} onChange={(event)=>setForm((c)=>({...c,waterLiters:event.target.value}))} />
             <div className="flex flex-wrap gap-3">
               <Button variant="secondary" onClick={handleSubmit} type="button" disabled={isSubmitting}>
                 {isSubmitting ? "Saving..." : editingId ? "Update nutrition entry" : "Save nutrition entry"}

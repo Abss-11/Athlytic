@@ -172,7 +172,8 @@ test("coach access requires athlete consent and respects every permission toggle
   const medicalOnlyPerformance = await coachClient.get(`/api/coach/athletes/${athlete.user.id}/performance`);
   assert.equal(Object.hasOwn(medicalOnlyPerformance.body, "biomarkers"), false);
   assert.equal(Object.hasOwn(medicalOnlyPerformance.body, "nutrition"), false);
-  assert.equal(medicalOnlyPerformance.body.athlete.profile.medicalNotes, "shared note");
+  assert.equal(medicalOnlyPerformance.body.athlete.profile.medicalNotes, "private medical context");
+  assert.equal(medicalOnlyPerformance.body.athlete.profile.coachNotes, "shared note");
 
   const athleteRevoked = await athleteClient.post(`/api/coach/athlete-links/${linkId}/revoke`);
   assert.equal(athleteRevoked.status, 200);

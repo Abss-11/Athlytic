@@ -140,12 +140,9 @@ function withInviteCode(link, inviteCode) {
 }
 
 function normalizePermissions(value = {}, fallback = DEFAULT_PERMISSIONS) {
-  return {
-    performance: typeof value.performance === "boolean" ? value.performance : Boolean(fallback.performance),
-    nutrition: typeof value.nutrition === "boolean" ? value.nutrition : Boolean(fallback.nutrition),
-    biomarkers: typeof value.biomarkers === "boolean" ? value.biomarkers : Boolean(fallback.biomarkers),
-    medicalNotes: typeof value.medicalNotes === "boolean" ? value.medicalNotes : Boolean(fallback.medicalNotes),
-  };
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const pick = (key) => typeof source[key] === "boolean" ? source[key] : source[key] === "false" ? false : source[key] === "true" ? true : Boolean(fallback[key]);
+  return { performance: pick("performance"), nutrition: pick("nutrition"), biomarkers: pick("biomarkers"), medicalNotes: pick("medicalNotes") };
 }
 
 function matchesFilter(record, filter) {
@@ -488,12 +485,14 @@ async function removeCoachAccessDataForUser(userId) {
 }
 
 function sanitizeProfile(profile = {}, permissions = {}) {
-  const sanitized = { ...profile };
-  if (!permissions.medicalNotes) {
-    delete sanitized.medicalNotes;
-    delete sanitized.recentIllness;
-    delete sanitized.recentInjuries;
-    delete sanitized.allergies;
+  const sanitized = {};
+  if (profile.sport) sanitized.sport = profile.sport;
+  if (permissions.performance) {
+    for (const k of ["age","weight","height","bodyFatPercent","sex","activityLevel","goalType","goalsSummary","coachFeedback","coachNotes"]) if (profile[k] !== undefined) sanitized[k]=profile[k];
+  }
+  if (permissions.nutrition && profile.dietaryPreference) sanitized.dietaryPreference = profile.dietaryPreference;
+  if (permissions.medicalNotes) {
+    for (const k of ["medicalNotes","recentIllness","recentInjuries","allergies"]) if (profile[k] !== undefined) sanitized[k]=profile[k];
   }
   return sanitized;
 }
@@ -506,9 +505,6 @@ function toPublicUser(user, permissions = {}) {
     role: hasUserRole(user, "athlete") ? "athlete" : user.role,
     roles: Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role],
     profile: sanitizeProfile(user.profile || {}, permissions),
-    createdAt: user.createdAt,
-    lastLoginAt: user.lastLoginAt,
-    loginCount: user.loginCount || 0,
   };
 }
 

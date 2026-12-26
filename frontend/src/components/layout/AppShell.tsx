@@ -176,9 +176,9 @@ export default function AppShell() {
   const mobileNavItems =
     user?.role === "coach"
       ? [
-          { label: "Coach Portal", path: "/coach" },
-          { label: "Invite Pilot", path: "/coach/pilot" },
-          { label: "Profile", path: "/profile" },
+          { label: "Coach Portal", path: "/coach", icon: "◉" },
+          { label: "Invite Pilot", path: "/coach/pilot", icon: "◎" },
+          { label: "Profile", path: "/profile", icon: "○" },
         ]
       : navItems;
 
@@ -233,7 +233,7 @@ export default function AppShell() {
           </div>
 
           <nav className="-mx-1 flex gap-2 overflow-x-auto pb-1 lg:mx-0 lg:grid lg:overflow-visible lg:pb-0">
-            {navItems.map((item) => (
+            {mobileNavItems.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}

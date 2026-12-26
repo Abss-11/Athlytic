@@ -16,13 +16,15 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use((r)=>r,(error)=>{ if(error?.response?.status===401 && !String(error.config?.url||"").includes("/auth/login")){ window.localStorage.removeItem("athlytic-token"); window.localStorage.removeItem("athlytic-user"); if(window.location.pathname!=="/login") window.location.assign("/login"); } return Promise.reject(error); });
+
 export const authApi = {
   login: (payload: { email: string; password: string; role: string }) => api.post("/auth/login", { ...payload, email: payload.email.trim().toLowerCase() }),
   register: (payload: { name: string; email: string; password: string; role: string; sport?: string }) =>
     api.post("/auth/register", { ...payload, email: payload.email.trim().toLowerCase() }),
   switchRole: (role: string) => api.post("/auth/switch-role", { role }),
   demo: (role: string) => api.post("/auth/demo", { role }),
-  requestPasswordReset: (email: string) => api.post("/auth/password-reset/request", { email }),
+  requestPasswordReset: (email: string) => api.post("/auth/password-reset/request", { email: email.trim().toLowerCase() }),
   confirmPasswordReset: (payload: { token: string; password: string }) => api.post("/auth/password-reset/confirm", payload),
 };
 

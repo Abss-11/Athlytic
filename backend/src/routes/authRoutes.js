@@ -32,17 +32,20 @@ router.post("/register", async (req, res) => {
   const { name, email, password, role, sport } = req.body;
   const normalizedEmail = normalizeEmail(email);
   const normalizedRole = String(role || "").trim().toLowerCase();
-  const trimmedName = String(name || "").trim();
+  const trimmedName = typeof name === "string" ? name.trim() : "";
 
   if (!trimmedName) {
     return res.status(400).json({ message: "Name is required." });
   }
 
-  if (!normalizedEmail) {
-    return res.status(400).json({ message: "Email is required." });
+  if (!normalizedEmail || normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return res.status(400).json({ message: "A valid email is required." });
+  }
+  if (trimmedName.length > 100 || (sport !== undefined && (typeof sport !== "string" || sport.trim().length > 60))) {
+    return res.status(400).json({ message: "Name or sport is invalid." });
   }
 
-  if (!password || password.length < 8) {
+  if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password) > 72) {
     return res.status(400).json({ message: "Password must be at least 8 characters." });
   }
 
@@ -147,7 +150,7 @@ router.post("/login", async (req, res) => {
   const normalizedEmail = normalizeEmail(email);
   const normalizedRole = String(role || "").trim().toLowerCase();
 
-  if (!normalizedEmail || !password) {
+  if (!normalizedEmail || typeof password !== "string" || !password || Buffer.byteLength(password) > 72) {
     return res.status(400).json({ message: "Email and password are required." });
   }
 
@@ -172,15 +175,15 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
+  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+  if (!passwordMatches) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+
   if (!getUserRoles(user).includes(normalizedRole)) {
     return res.status(403).json({
       message: `This account is not enabled for the ${normalizedRole} workspace. Register once with the same email and password to add it.`,
     });
-  }
-
-  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-  if (!passwordMatches) {
-    return res.status(401).json({ message: "Invalid credentials" });
   }
 
   const loginAt = new Date();
@@ -239,12 +242,9 @@ router.post("/switch-role", protect, async (req, res) => {
     if (req.user?.sub && /^[a-f\d]{24}$/i.test(String(req.user.sub))) {
       user = await User.findById(req.user.sub).lean();
     }
-    if (!user && req.user?.email) {
-      user = await User.findOne({ email: emailMatcher(normalizeEmail(req.user.email)) }).lean();
-    }
   }
   if (!user) {
-    user = sampleUsers.find((entry) => String(entry.id) === String(req.user?.sub) || normalizeEmail(entry.email) === normalizeEmail(req.user?.email));
+    user = sampleUsers.find((entry) => String(entry.id) === String(req.user?.sub));
   }
   if (!user || !getUserRoles(user).includes(requestedRole)) {
     return res.status(403).json({ message: `This account is not enabled for the ${requestedRole} workspace.` });
@@ -293,8 +293,8 @@ router.post("/password-reset/request", async (req, res) => {
 
 router.post("/password-reset/confirm", async (req, res) => {
   const token = String(req.body?.token || "").trim();
-  const password = String(req.body?.password || "");
-  if (!token || password.length < 8) {
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!token || password.length < 8 || Buffer.byteLength(password) > 72) {
     return res.status(400).json({ message: "A valid reset token and a password of at least 8 characters are required." });
   }
 
@@ -309,7 +309,8 @@ router.post("/password-reset/confirm", async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
   if (isDatabaseConnected()) {
-    await User.updateOne({ _id: user._id }, { $set: { passwordHash }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } });
+    const claimed = await User.updateOne({ _id: user._id, passwordResetTokenHash: tokenHash }, { $set: { passwordHash }, $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } });
+    if (!claimed.modifiedCount) return res.status(400).json({ message: "This reset link is invalid or expired." });
   } else {
     user.passwordHash = passwordHash;
     delete user.passwordResetTokenHash;

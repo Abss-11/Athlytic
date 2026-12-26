@@ -36,6 +36,7 @@ const {
 const { hasUserRole } = require("../utils/userRoles");
 const { buildInviteUrl, sendCoachInviteEmail } = require("../utils/inviteEmail");
 const { dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
+const { validateGoalInput } = require("../utils/requestValidation");
 
 const router = express.Router();
 
@@ -496,18 +497,19 @@ router.put("/athletes/:id/notes", async (req, res) => {
   const targetUser = await getAthleteOrNotFound(req.params.id);
   if (!targetUser) return res.status(404).json({ message: "Athlete not found." });
 
-  const notes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
+  if (typeof req.body?.notes !== "string" || req.body.notes.trim().length > 2000) return res.status(400).json({ message: "Notes must be text up to 2000 characters." });
+  const notes = req.body.notes.trim();
   if (isDatabaseConnected()) {
     const currentProfile = targetUser.profile || {};
     const updated = await User.findByIdAndUpdate(
       req.params.id,
-      { profile: { ...currentProfile, medicalNotes: notes } },
+      { $set: { "profile.coachNotes": notes } },
       { returnDocument: "after", runValidators: true },
     );
     return res.json({ message: "Notes updated successfully.", athlete: toPublicUser(normalizeDocument(updated), access.permissions) });
   }
 
-  targetUser.profile = { ...(targetUser.profile || {}), medicalNotes: notes };
+  targetUser.profile = { ...(targetUser.profile || {}), coachNotes: notes };
   return res.json({ message: "Notes updated successfully.", athlete: toPublicUser(targetUser, access.permissions) });
 });
 
@@ -518,12 +520,13 @@ router.put("/athletes/:id/feedback", async (req, res) => {
   const targetUser = await getAthleteOrNotFound(req.params.id);
   if (!targetUser) return res.status(404).json({ message: "Athlete not found." });
 
-  const feedback = typeof req.body?.feedback === "string" ? req.body.feedback.trim() : "";
+  if (typeof req.body?.feedback !== "string" || req.body.feedback.trim().length > 2000) return res.status(400).json({ message: "Feedback must be text up to 2000 characters." });
+  const feedback = req.body.feedback.trim();
   if (isDatabaseConnected()) {
     const currentProfile = targetUser.profile || {};
     const updated = await User.findByIdAndUpdate(
       req.params.id,
-      { profile: { ...currentProfile, coachFeedback: feedback } },
+      { $set: { "profile.coachFeedback": feedback } },
       { returnDocument: "after", runValidators: true },
     );
     return res.json({ message: "Feedback updated successfully.", athlete: toPublicUser(normalizeDocument(updated), access.permissions) });
@@ -586,7 +589,7 @@ router.get("/athletes/:id/performance", async (req, res) => {
     response.nutrition = nutritionList.map(normalizeDocument);
   }
   if (access.permissions.biomarkers) {
-    response.biomarkers = biomarkersList.map(normalizeDocument);
+    response.biomarkers = biomarkersList.map((entry) => { const doc = normalizeDocument(entry); delete doc.patientName; delete doc.fingerprint; if (Array.isArray(doc.markerFindings)) doc.markerFindings = doc.markerFindings.map(({ sourceSnippet, ...rest }) => rest); return doc; });
   }
 
   const viewId = String(req.get("x-coach-view-id") || req.requestId);
@@ -635,7 +638,9 @@ router.post("/athletes/:id/goals", async (req, res) => {
   const athlete = await getAthleteOrNotFound(req.params.id);
   if (!athlete) return res.status(404).json({ message: "Athlete not found." });
 
-  const payload = { ...req.body, athleteId: req.params.id, source: "coach", assignedByCoachId: req.user.sub };
+  const validated = validateGoalInput(req.body || {});
+  if (validated.errors?.length) return res.status(400).json({ message: validated.errors[0].message || "Invalid goal." });
+  const payload = { ...validated.data, athleteId: req.params.id, source: "coach", assignedByCoachId: req.user.sub };
   const entry = await createRecord({
     model: Goal,
     fallback: goals,

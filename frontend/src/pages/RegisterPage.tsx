@@ -65,7 +65,7 @@ export default function RegisterPage() {
         sport: form.sport,
       });
       pushToast("Account created successfully.", "success");
-      const pendingInvite = window.localStorage.getItem("athlytic-pending-coach-invite") || inviteCode;
+      const pendingInvite = inviteCode || window.localStorage.getItem("athlytic-pending-coach-invite");
       if (pendingInvite && role === "athlete") {
         window.localStorage.removeItem("athlytic-pending-coach-invite");
         navigate(`/coach-consent?code=${encodeURIComponent(pendingInvite)}`);

@@ -17,6 +17,7 @@ const profileSchema = new mongoose.Schema(
     medicalNotes: String,
     goalsSummary: String,
     coachFeedback: String,
+    coachNotes: String,
   },
   { _id: false }
 );

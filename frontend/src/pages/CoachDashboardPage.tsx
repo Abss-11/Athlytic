@@ -43,6 +43,7 @@ type Athlete = {
     recentIllness?: string;
     recentInjuries?: string;
     medicalNotes?: string;
+    coachNotes?: string;
     coachFeedback?: string;
   };
   permissions?: Permissions;
@@ -156,11 +157,11 @@ export default function CoachDashboardPage() {
       const initialNotes: { [key: string]: string } = {};
       const initialFeedback: { [key: string]: string } = {};
       loadedAthletes.forEach((athlete) => {
-        initialNotes[athlete.id] = athlete.profile?.medicalNotes || "";
+        initialNotes[athlete.id] = athlete.profile?.coachNotes || "";
         initialFeedback[athlete.id] = athlete.profile?.coachFeedback || "";
       });
-      setEditingNotes(initialNotes);
-      setEditingFeedback(initialFeedback);
+      setEditingNotes((prev)=>({ ...initialNotes, ...prev }));
+      setEditingFeedback((prev)=>({ ...initialFeedback, ...prev }));
     } catch (error) {
       setLoadError("Coach data could not be loaded. Check your connection and retry.");
       if (!axios.isAxiosError(error)) {
@@ -201,19 +202,21 @@ export default function CoachDashboardPage() {
       return;
     }
 
+    let cancelled=false;
     async function fetchPerformance() {
       setIsLoadingPerformance(true);
       try {
         const res = await coachApi.getAthletePerformance(expandedAthleteId!, coachViewIdRef.current || undefined);
+        if(cancelled) return;
         setPerformanceData(res.data);
         if (res.data.athlete) {
           setEditingNotes((prev) => ({
             ...prev,
-            [expandedAthleteId!]: res.data.athlete.profile?.medicalNotes || "",
+            [expandedAthleteId!]: prev[expandedAthleteId!] ?? res.data.athlete.profile?.coachNotes ?? "",
           }));
           setEditingFeedback((prev) => ({
             ...prev,
-            [expandedAthleteId!]: res.data.athlete.profile?.coachFeedback || "",
+            [expandedAthleteId!]: prev[expandedAthleteId!] ?? res.data.athlete.profile?.coachFeedback ?? "",
           }));
         }
       } catch {
@@ -224,6 +227,7 @@ export default function CoachDashboardPage() {
     }
 
     void fetchPerformance();
+    return ()=>{cancelled=true;};
   }, [expandedAthleteId, pushToast]);
 
   const handleSaveNotes = async (athleteId: string) => {

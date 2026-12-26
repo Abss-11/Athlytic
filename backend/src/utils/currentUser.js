@@ -16,9 +16,6 @@ async function getCurrentUser(req) {
       user = await User.findById(userId);
     }
 
-    if (!user && userEmail) {
-      user = await User.findOne({ email: emailMatcher(userEmail) });
-    }
 
     if (user) {
       const normalizedUserEmail = normalizeEmail(user.email);
@@ -32,7 +29,7 @@ async function getCurrentUser(req) {
 
   return (
     sampleUsers.find(
-      (entry) => (userId && entry.id === userId) || (userEmail && normalizeEmail(entry.email) === userEmail)
+      (entry) => userId && entry.id === userId
     ) ||
     null
   );
@@ -49,9 +46,6 @@ async function saveCurrentUser(req, updates) {
       user = await User.findById(userId);
     }
 
-    if (!user && userEmail) {
-      user = await User.findOne({ email: emailMatcher(userEmail) });
-    }
 
     if (user) {
       if (updates.name !== undefined) {
@@ -72,7 +66,7 @@ async function saveCurrentUser(req, updates) {
   }
 
   const fallbackUser = sampleUsers.find(
-    (entry) => (userId && entry.id === userId) || (userEmail && normalizeEmail(entry.email) === userEmail)
+    (entry) => userId && entry.id === userId
   );
 
   if (!fallbackUser) {

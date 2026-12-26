@@ -124,6 +124,9 @@ export default function OnboardingPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step < 3) { handleNext(); return; }
+    const age=Number(form.age),weight=Number(form.weight),height=Number(form.height);
+    if(!form.sport.trim()||!(age>=5&&age<=100)||!(weight>=20&&weight<=400)||!(height>=80&&height<=250)){pushToast("Check sport, age (5-100), weight (20-400kg) and height (80-250cm).","error");return;}
     setIsSaving(true);
 
     try {

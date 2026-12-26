@@ -45,7 +45,7 @@ export default function LoginPage() {
         return;
       }
 
-      if (role === "coach") {
+      if (role === "coach") { window.localStorage.removeItem("athlytic-pending-coach-invite");
         navigate("/coach");
         return;
       }

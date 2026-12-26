@@ -1,5 +1,5 @@
 export function isValidEmail(email: string) {
-  return /\S+@\S+\.\S+/.test(email);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
 export function isPositiveNumber(value: string) {

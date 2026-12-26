@@ -65,7 +65,7 @@ export default function GoalsPage() {
       deadline: form.deadline,
     };
 
-    const response = await goalApi.create(payload);
+    let response; try { response = await goalApi.create(payload); } catch { pushToast("Could not create goal. Try again.","error"); return; }
     setItems((current) => [
       {
         id: response.data.id,
