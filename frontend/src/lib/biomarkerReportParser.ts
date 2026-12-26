@@ -224,14 +224,14 @@ const vitaminDPattern = new RegExp(
 const metricPatterns: Record<BiomarkerKey, RegExp> = {
   hemoglobin: makeMetricPattern("hemoglobin|haemoglobin|aemoglobin|hb"),
   hematocrit: makeMetricPattern("hematocrit|hct|packed cell\\s*,?\\s*volume|pcv"),
-  rbc: makeMetricPattern("red blood cell(?: count)?|rbc"),
+  rbc: makeMetricPattern("red blood cells?(?: count)?|rbc"),
   mcv: makeMetricPattern("mean corpuscular volume|mcv"),
   mch: makeMetricPattern("mch(?!c)"),
   mchc: makeMetricPattern("mchc"),
   mpv: makeMetricPattern("mpv"),
   rdw: makeMetricPattern("rdw"),
-  wbc: makeMetricPattern("white blood cell(?: count)?|total leucocyte count|total leukocyte count|wbc|tlc"),
-  platelets: makeMetricPattern("platelet(?: count)?|plt"),
+  wbc: makeMetricPattern("white blood cells?(?: count)?|total leucocyte count|total leukocyte count|wbc|tlc"),
+  platelets: makeMetricPattern("platelets?(?: count)?|plt"),
   neutrophils: makeMetricPattern("neutrophils?"),
   lymphocytes: makeMetricPattern("lymphocytes?"),
   monocytes: makeMetricPattern("monocytes?"),
@@ -469,7 +469,9 @@ async function preprocessImage(file: File): Promise<Blob | File> {
   if (typeof document === "undefined" || typeof createImageBitmap !== "function") return file;
 
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(3, 3000 / bitmap.width);
+  // Cap both dimensions: a tall phone screenshot must not allocate a
+  // multi-megapixel canvas that mobile Safari/Chrome can kill mid-OCR.
+  const scale = Math.min(3, 3000 / bitmap.width, 4200 / bitmap.height);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -516,6 +518,9 @@ export async function parseBiomarkerReport(file: File): Promise<ParsedBiomarkers
   }
 
   const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "heic" || extension === "heif" || /image\/hei[cf]/.test(file.type)) {
+    throw new Error("HEIC photos cannot be read reliably in the browser. Export or screenshot the report as JPG/PNG, or upload the lab PDF.");
+  }
   let text: string;
   let source: string;
   let imageOcr = false;

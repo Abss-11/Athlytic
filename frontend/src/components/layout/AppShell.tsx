@@ -42,6 +42,26 @@ export default function AppShell() {
 
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
+  const [isSlowConnection, setIsSlowConnection] = useState(false);
+
+  useEffect(() => {
+    const updateConnection = () => {
+      setIsOffline(!navigator.onLine);
+      const connection = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection;
+      setIsSlowConnection(Boolean(connection?.saveData || connection?.effectiveType === "2g" || connection?.effectiveType === "slow-2g"));
+    };
+    updateConnection();
+    window.addEventListener("online", updateConnection);
+    window.addEventListener("offline", updateConnection);
+    const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
+    connection?.addEventListener?.("change", updateConnection);
+    return () => {
+      window.removeEventListener("online", updateConnection);
+      window.removeEventListener("offline", updateConnection);
+      connection?.removeEventListener?.("change", updateConnection);
+    };
+  }, []);
   const [showQuickLog, setShowQuickLog] = useState(false);
   const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
   const [switchError, setSwitchError] = useState("");
@@ -401,6 +421,13 @@ export default function AppShell() {
               </nav>
             </div>
             <div className="bottom-safe px-4 py-5 sm:px-5 sm:py-6 md:px-8 lg:pb-8">
+              {isOffline || isSlowConnection ? (
+                <div role="status" className="mb-5 rounded-3xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                  {isOffline
+                    ? "You are offline. Athlytic will keep showing this screen; new data loads when the connection returns."
+                    : "Slow connection detected. Screens may take longer; Athlytic retries reads automatically."}
+                </div>
+              ) : null}
               {user?.isDemo ? (
                 <div role="status" className="mb-5 flex flex-col gap-3 rounded-3xl border border-app-primary/30 bg-app-primary/10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>

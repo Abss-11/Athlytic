@@ -4,6 +4,9 @@ const apiBaseUrl = import.meta.env.VITE_API_URL || "/api";
 
 const api = axios.create({
   baseURL: apiBaseUrl,
+  // Cold serverless starts on slow mobile data need headroom, but a request
+  // must still fail visibly instead of hanging a screen forever.
+  timeout: 20000,
 });
 
 api.interceptors.request.use((config) => {
@@ -16,7 +19,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-api.interceptors.response.use((r)=>r,(error)=>{ if(error?.response?.status===401 && !String(error.config?.url||"").includes("/auth/login")){ window.localStorage.removeItem("athlytic-token"); window.localStorage.removeItem("athlytic-user"); if(window.location.pathname!=="/login") window.location.assign("/login"); } return Promise.reject(error); });
+api.interceptors.response.use((r)=>r,async (error)=>{
+  const config = error?.config as (typeof error.config & { __athlyticRetried?: boolean }) | undefined;
+  const status = error?.response?.status as number | undefined;
+  const isGet = String(config?.method || "get").toLowerCase() === "get";
+  const transient = !error?.response || status === 502 || status === 503 || status === 504;
+  // Retry reads once on a dropped/slow connection. Mutations are never
+  // auto-retried: a goal/log POST may already have landed server-side.
+  if (config && isGet && transient && !config.__athlyticRetried && !String(config.url || "").includes("/auth/")) {
+    config.__athlyticRetried = true;
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
+    return api.request(config);
+  }
+  if(error?.response?.status===401 && !String(error.config?.url||"").includes("/auth/login")){ window.localStorage.removeItem("athlytic-token"); window.localStorage.removeItem("athlytic-user"); if(window.location.pathname!=="/login") window.location.assign("/login"); } return Promise.reject(error); });
 
 export const authApi = {
   login: (payload: { email: string; password: string; role: string }) => api.post("/auth/login", { ...payload, email: payload.email.trim().toLowerCase() }),

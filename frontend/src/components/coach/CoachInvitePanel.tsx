@@ -41,6 +41,28 @@ function getApiError(error: unknown, fallback: string) {
   return axios.isAxiosError(error) ? error.response?.data?.message || fallback : fallback;
 }
 
+function inviteMessage(link: LinkItem) {
+  const scopes = permissionLabels.filter((permission) => link.requestedPermissions?.[permission.key] ?? link.permissions?.[permission.key]).map((permission) => permission.label).join(", ") || "Performance";
+  const expiry = link.inviteExpiresAt ? ` It expires ${new Date(link.inviteExpiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.` : "";
+  return `Hi, I would like to coach you on Athlytic. Open this invite to review and choose exactly what I can see (${scopes}). Nothing is shared until you accept.${expiry}\n\n${link.inviteUrl}`;
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // In-app browsers / non-secure contexts may block the Clipboard API.
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try { return document.execCommand("copy"); } finally { textarea.remove(); }
+  }
+}
+
 export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelProps) {
   const { pushToast } = useToast();
   const [athleteEmail, setAthleteEmail] = useState("");
@@ -100,19 +122,18 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
       setLinks((current) => [createdLink, ...current.filter((link) => link.id !== createdLink.id)]);
       setAthleteEmail("");
       const emailSent = response.data.emailSent ?? response.data.emailDelivery?.status === "sent";
-      const emailReason = response.data.reason || response.data.emailDelivery?.message;
       // Copy only after reloading from the server, using the stored pending
       // link, so the clipboard can never hold a superseded creation code.
       const reloadedLinks = await loadLinks(createdLink);
       const storedInviteUrl = reloadedLinks?.find((link) => link.id === createdLink.id)?.inviteUrl || inviteUrl;
       if (storedInviteUrl) {
-        await navigator.clipboard?.writeText(storedInviteUrl).catch(() => undefined);
+        await copyText(storedInviteUrl);
       }
       await onLinksChanged?.();
       if (emailSent) {
         pushToast(storedInviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");
       } else {
-        pushToast(`Invite saved, but email was not sent${emailReason ? `: ${emailReason}` : ". Copy the visible link below."}`, "error");
+        pushToast("Invite ready and copied. Send the link by WhatsApp, email, or any app — no Athlytic email needed.", "success");
       }
     } catch (error) {
       pushToast(getApiError(error, "Could not create the coach invite."), "error");
@@ -130,7 +151,7 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
       if (linksLoaded && response.data.emailDelivery?.status === "sent") {
         pushToast("Invite email sent again.", "success");
       } else if (linksLoaded) {
-        pushToast("Invite is still saved, but email was not sent.", "error");
+        pushToast("Email sending is not set up yet. Copy or share the invite link below instead.", "info");
       }
     } catch (error) {
       pushToast(getApiError(error, "Could not resend this invite."), "error");
@@ -140,12 +161,22 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
   }
 
   async function handleCopy(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      pushToast("Invite link copied.", "success");
-    } catch {
-      pushToast("Copy failed. Open the invite and copy its URL manually.", "error");
+    const ok = await copyText(url);
+    pushToast(ok ? "Invite link copied." : "Copy failed. Long-press the visible link to copy it manually.", ok ? "success" : "error");
+  }
+
+  async function handleCopyMessage(link: LinkItem) {
+    const ok = await copyText(inviteMessage(link));
+    pushToast(ok ? "Ready-to-send invite message copied." : "Copy failed. Long-press the visible link to copy it manually.", ok ? "success" : "error");
+  }
+
+  async function handleShare(link: LinkItem) {
+    const text = inviteMessage(link);
+    if (navigator.share) {
+      try { await navigator.share({ title: "Athlytic coach invite", text, url: link.inviteUrl }); return; }
+      catch { /* user dismissed the sheet; fall through to copy */ return; }
     }
+    await handleCopyMessage(link);
   }
 
   async function handleRevoke(id: string) {
@@ -220,9 +251,12 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
                     <p className="mt-1 text-xs leading-5 text-app-text-soft">They can register with this email, then accept the invite.</p>
                   ) : null}
                   <p className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-app-text-soft">{link.status}</p>
+                  {link.status === "pending" && link.inviteExpiresAt ? (
+                    <p className="mt-1 text-xs text-app-text-soft">Expires {new Date(link.inviteExpiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+                  ) : null}
                   {link.status === "pending" && link.emailSent === false ? (
                     <p className="mt-1 text-xs leading-5 text-amber-600">
-                      Email not sent{link.emailReason ? `: ${link.emailReason}` : ". Copy the link below."}
+                      Share this link yourself (WhatsApp, email, or any app) — the athlete only shares data after accepting.
                     </p>
                   ) : null}
                   <p className="mt-2 text-xs leading-5 text-app-text-soft">
@@ -244,6 +278,21 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
                         <Button type="button" variant="ghost" onClick={() => void handleCopy(link.inviteUrl!)}>
                           Copy invite
                         </Button>
+                        <Button type="button" variant="ghost" onClick={() => void handleShare(link)}>
+                          Share invite
+                        </Button>
+                        <Button type="button" variant="ghost" onClick={() => void handleCopyMessage(link)}>
+                          Copy message
+                        </Button>
+                        {link.invitedEmail ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => { window.location.href = `mailto:${encodeURIComponent(link.invitedEmail!)}?subject=${encodeURIComponent("Athlytic coach invite")}&body=${encodeURIComponent(inviteMessage(link))}`; }}
+                          >
+                            Email from my app
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
                           variant="ghost"

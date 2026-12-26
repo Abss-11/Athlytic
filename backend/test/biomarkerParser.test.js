@@ -213,3 +213,37 @@ test("import source persists, duplicate re-imports are blocked, edit and confirm
   assert.equal(afterDelete.body.length, 1);
   assert.equal(afterDelete.body[0].id, laterPanel.body.id);
 });
+
+test("synthetic sample lab report extracts every printed marker", async () => {
+  const parser = await import("../../frontend/src/lib/biomarkerReportParser.ts");
+  const fixture = fs.readFileSync(path.join(__dirname, "..", "..", "sample-biomarker-report.txt"), "utf8");
+  const parsed = parser.parseBiomarkerText(fixture, "Synthetic sample", false);
+  // 22 markers are printed in the synthetic report; none may silently drop
+  // (plural labels such as "Platelets:" previously extracted nothing).
+  assert.equal(parsed.detected, 22);
+  assert.equal(parsed.values.platelets, "247");
+  assert.equal(parsed.values.hemoglobin, "14.2");
+  assert.equal(parsed.values.testosterone, "580");
+  assert.equal(parsed.metadata.date, "2026-12-23");
+  assert.equal(parsed.metadata.fasting, "true");
+  Object.values(parsed.markerFindings).forEach((finding) => {
+    assert.equal(finding.confidence, "high");
+    assert.equal(finding.reviewRequired, false);
+  });
+});
+
+test("synthetic OCR-noise report stays review-required, never silently repaired", async () => {
+  const parser = await import("../../frontend/src/lib/biomarkerReportParser.ts");
+  const parsed = parser.parseBiomarkerText(
+    "Hemoglobin: 14.2 g/dL\nPlatelets: 247 10^3/uL\nRed blood cells: 4.9 10^12/L\nWhite blood cells: 6.4 10^3/uL\nFerritin: 42 ng/mL",
+    "Synthetic OCR",
+    true,
+  );
+  assert.equal(parsed.values.platelets, "247");
+  assert.equal(parsed.values.rbc, "4.9");
+  assert.equal(parsed.values.wbc, "6.4");
+  Object.values(parsed.markerFindings).forEach((finding) => {
+    assert.equal(finding.confidence, "medium");
+    assert.equal(finding.reviewRequired, true);
+  });
+});
