@@ -147,7 +147,9 @@ export default function AthleteDashboardPage() {
       setTrainingLoad(loggedTrainingLoad);
       setBodyBatteryScore(bodyBattery);
       setSleepConsistencyScore(sleepScore);
-      setHasAnyActivity(Boolean(metrics.coverage?.hasAny));
+      const ctx = data.aiContext || {};
+      setHasAnyActivity(Boolean(metrics.hasAnyActivity ?? metrics.coverage?.hasAny)
+        || (ctx.workouts + ctx.meals + ctx.sleep + ctx.goals + ctx.biomarkerPanels) > 0);
       setAiDisclaimer(data.aiDisclaimer || "Athlytic provides performance context, not medical diagnosis. Review biomarkers and health concerns with a qualified clinician.");
       setTodayWorkoutCount(dailyStats.workouts?.today || 0);
       setRunningDistanceToday(dailyStats.runningDistance?.today || 0);
@@ -680,12 +682,14 @@ export default function AthleteDashboardPage() {
                 <div className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
                   No sleep logs yet. Add your first sleep entry above.
                 </div>
-              ) : sleepDayInfo.today === 0 ? (
-                <div className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
-                  No sleep logged today. Yesterday&apos;s {sleepDayInfo.yesterday}h entry is shown in the comparison above.
-                </div>
               ) : (
-                sleepLogs.slice(0, 6).map((entry) => (
+                <>
+                {sleepDayInfo.today === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
+                    No sleep logged today yet. Your recorded history is below.
+                  </div>
+                ) : null}
+                {[...sleepLogs].sort((a, b) => new Date(b.loggedAt || b.createdAt || 0).getTime() - new Date(a.loggedAt || a.createdAt || 0).getTime()).slice(0, 6).map((entry) => (
                   <div key={entry.id} className="surface-tile">
                     <div className="flex items-center justify-between gap-3">
                       <div>
@@ -702,7 +706,8 @@ export default function AthleteDashboardPage() {
                       </div>
                     </div>
                   </div>
-                ))
+                ))}
+                </>
               )}
             </div>
           </Card>

@@ -69,13 +69,23 @@ function filterRecordsForWeek(records, weekOffset = 0, baseDate = new Date()) {
   return filterRecordsForWindow(records, getWeekWindow(weekOffset, baseDate));
 }
 
+// Canonical meal calories: when macros are recorded, calories are derived
+// from them (4/4/9) so every surface reconciles. The stored calories field
+// can drift from macros (e.g. 921 kcal stored vs 2,044 kcal of P+C), which
+// made Reports contradict the dashboard macro trends. Stored calories are
+// only a fallback for macro-less entries.
+function nutritionCalories(record) {
+  const macroCalories = (record.protein || 0) * 4 + (record.carbs || 0) * 4 + (record.fats || 0) * 9;
+  return macroCalories > 0 ? macroCalories : (record.calories || 0);
+}
+
 function sumNutrition(records) {
   return records.reduce(
     (accumulator, record) => ({
       protein: accumulator.protein + (record.protein || 0),
       carbs: accumulator.carbs + (record.carbs || 0),
       fats: accumulator.fats + (record.fats || 0),
-      calories: accumulator.calories + (record.calories || 0),
+      calories: accumulator.calories + nutritionCalories(record),
       waterLiters: accumulator.waterLiters + (record.waterLiters || 0),
     }),
     { protein: 0, carbs: 0, fats: 0, calories: 0, waterLiters: 0 }
@@ -340,6 +350,7 @@ module.exports = {
   filterRecordsForDay,
   filterRecordsForWeek,
   sumNutrition,
+  nutritionCalories,
   sumRunningDistance,
   sumWorkoutDuration,
   calculateAverageSetWeight,

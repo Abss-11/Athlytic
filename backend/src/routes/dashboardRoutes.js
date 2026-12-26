@@ -16,6 +16,7 @@ const { dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
 const {
   filterRecordsForDay,
   sumNutrition,
+  nutritionCalories,
   sumRunningDistance,
   sumSleepHours,
   sumWorkoutDuration,
@@ -113,9 +114,14 @@ router.get("/athlete", protect, async (req, res) => {
   if (scopedBiomarkers.length > 0) {
     aiInsights.push(`${scopedBiomarkers.length} biomarker panel${scopedBiomarkers.length === 1 ? " is" : "s are"} saved as context. Review the lab reference ranges with a qualified clinician; Athlytic does not diagnose conditions.`);
   }
-  if (!unifiedState.coverage.hasAny) {
+  const hasAnyActivity = scopedWorkouts.length + scopedNutritionLogs.length + scopedRunningSessions.length
+    + scopedSleepLogs.length + scopedGoals.length + scopedBiomarkers.length > 0;
+  if (!hasAnyActivity) {
     aiInsights.push(unifiedState.message);
   } else {
+    if (!unifiedState.coverage.hasAny) {
+      aiInsights.push("Nothing logged today yet, but your earlier activity this week is on record — recommendations below use that logged data, not a blank slate.");
+    }
     if (currentUser?.profile?.coachFeedback) {
       aiInsights.push(`💬 Coach Note: "${currentUser.profile.coachFeedback}"`);
     }
@@ -150,7 +156,7 @@ router.get("/athlete", protect, async (req, res) => {
     readinessScore: unifiedState.readinessScore,
     performanceScore: todayScore,
     performanceDelta: todayScore === null || yesterdayScore === null ? null : todayScore - yesterdayScore,
-    metrics: unifiedState,
+    metrics: { ...unifiedState, hasAnyActivity },
     aiDisclaimer: "Athlytic provides performance context, not medical diagnosis. Review biomarkers and health concerns with a qualified clinician.",
     sleepHours: todaySleepHours,
     dailyStats: {
@@ -267,7 +273,7 @@ router.get("/athlete", protect, async (req, res) => {
     },
     goals: scopedGoals,
     workouts: todayWorkouts,
-    nutritionLogs: todayNutritionLogs,
+    nutritionLogs: todayNutritionLogs.map((r) => ({ ...r, calories: round(nutritionCalories(r)) })),
     runningSessions: todayRunningSessions,
     sleepLogs: todaySleepLogs,
   });

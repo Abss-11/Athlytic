@@ -36,7 +36,7 @@ export const profileApi = {
 };
 
 export const dashboardApi = {
-  getAthleteDashboard: () => api.get("/dashboard/athlete"),
+  getAthleteDashboard: () => api.get("/dashboard/athlete", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   getCoachDashboard: () => api.get("/dashboard/coach"),
   getNotifications: () => api.get("/dashboard/notifications"),
 };
@@ -85,7 +85,7 @@ export const communityApi = {
 };
 
 export const reportsApi = {
-  getWeeklyReports: () => api.get("/reports/weekly"),
+  getWeeklyReports: () => api.get("/reports/weekly", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   downloadWeeklyPdf: () => api.get("/reports/weekly/pdf", { responseType: "blob" }),
 };
 

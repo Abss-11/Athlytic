@@ -145,14 +145,16 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
     : 7;
   // Averages are per logged day/night so kcal and macros reconcile with the
   // meals actually recorded instead of being diluted by unlogged days.
-  const loggedNutritionDays = new Set(weekData.map((r) => new Date(r.loggedAt || r.createdAt).toISOString().slice(0, 10))).size;
-  const loggedSleepNights = new Set(sleepData.map((r) => new Date(r.loggedAt || r.createdAt).toISOString().slice(0, 10))).size;
+  const istDay = (r) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(r.loggedAt || r.createdAt));
+  const loggedNutritionDays = new Set(weekData.map(istDay)).size;
+  const loggedSleepNights = new Set(sleepData.map(istDay)).size;
   const nutritionDivisor = Math.max(1, loggedNutritionDays);
   const avgProtein = round(weekNutrition.protein / nutritionDivisor);
   const avgCarbs = round(weekNutrition.carbs / nutritionDivisor);
   const avgFats = round(weekNutrition.fats / nutritionDivisor);
-  const macroCalories = weekNutrition.protein * 4 + weekNutrition.carbs * 4 + weekNutrition.fats * 9;
-  const avgCalories = round((weekNutrition.calories > 0 ? weekNutrition.calories : macroCalories) / nutritionDivisor);
+  // sumNutrition calories are already macro-derived, so this reconciles
+  // exactly with avgProtein/avgCarbs/avgFats above.
+  const avgCalories = round(weekNutrition.calories / nutritionDivisor);
   const avgSleep = loggedSleepNights ? round(totalSleepHours / loggedSleepNights) : 0;
 
   // Historical weeks must use that week's inputs only. Previously the week

@@ -6,7 +6,7 @@ const { createRecord, deleteRecord, listRecords, updateRecord } = require("../ut
 const { getCurrentUser } = require("../utils/currentUser");
 const { buildMacroPlan } = require("../utils/macroPlanner");
 const { validateNutritionInput } = require("../utils/requestValidation");
-const { filterRecordsForDay, sumNutrition, round } = require("../utils/dailyMetrics");
+const { filterRecordsForDay, sumNutrition, nutritionCalories, round } = require("../utils/dailyMetrics");
 
 const router = express.Router();
 
@@ -27,7 +27,7 @@ async function findOwnedNutritionEntry({ id, athleteId }) {
 
 router.get("/", async (req, res) => {
   const records = await listRecords({ model: NutritionLog, fallback: nutritionLogs, filter: { athleteId: req.user.sub } });
-  res.json(records);
+  res.json(records.map((r) => ({ ...r, calories: round(nutritionCalories(r)) })));
 });
 
 router.get("/summary", async (req, res) => {

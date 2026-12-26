@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { buildUnifiedState, filterRecordsForDay, getWeekWindow } = require("../src/utils/dailyMetrics");
+const { buildUnifiedState, filterRecordsForDay, getWeekWindow, sumNutrition, nutritionCalories } = require("../src/utils/dailyMetrics");
 
 test("daily windows use the IST calendar day at Vercel UTC boundaries", () => {
   const base = new Date("2026-12-25T00:30:00+05:30");
@@ -32,4 +32,17 @@ test("historical readiness requires that period's own inputs", () => {
   // empty inputs would fabricate 0, so reportRoutes checks lengths first.
   assert.equal([].length > 0 && [].length > 0, false);
   assert.equal(typeof calculateReadinessScore({ recentSleepLogs: [{ hours: 8 }], recentWorkouts: [{ durationMinutes: 45 }], windowDays: 1 }), "number");
+});
+
+test("meal calories reconcile with macros, ignoring drifted stored field", () => {
+  // Production case: stored 921 kcal vs protein+carbs alone = 2,044 kcal.
+  const meals = [
+    { calories: 500, protein: 45, carbs: 345, fats: 0 },
+    { calories: 421, protein: 32, carbs: 89, fats: 0 },
+  ];
+  const totals = sumNutrition(meals);
+  assert.equal(totals.protein, 77);
+  assert.equal(totals.carbs, 434);
+  assert.equal(totals.calories, 77 * 4 + 434 * 4);
+  assert.equal(nutritionCalories({ calories: 300, protein: 0, carbs: 0, fats: 0 }), 300);
 });

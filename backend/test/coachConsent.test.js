@@ -734,7 +734,7 @@ test("nutrition, profile, and goal data stay validated and scoped to the saved a
 
   const nutritionSummary = await client.get("/api/nutrition/summary");
   assert.equal(nutritionSummary.status, 200);
-  assert.equal(nutritionSummary.body.today.calories, 500);
+  assert.equal(nutritionSummary.body.today.calories, 415); // macro-derived: 30P/40C/15F, not drifted stored 500
 
   const dashboard = await client.get("/api/dashboard/athlete");
   assert.equal(dashboard.status, 200);
