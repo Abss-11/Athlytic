@@ -20,7 +20,7 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use((r)=>r,async (error)=>{
-  const config = error?.config as (typeof error.config & { __athlyticRetried?: boolean }) | undefined;
+  const config = error?.config as (typeof error.config & { __athlyticRetried?: boolean; __athlyticRoleRetries?: number }) | undefined;
   const status = error?.response?.status as number | undefined;
   const isGet = String(config?.method || "get").toLowerCase() === "get";
   const transient = !error?.response || status === 502 || status === 503 || status === 504;
@@ -29,6 +29,14 @@ api.interceptors.response.use((r)=>r,async (error)=>{
   if (config && isGet && transient && !config.__athlyticRetried && !String(config.url || "").includes("/auth/")) {
     config.__athlyticRetried = true;
     await new Promise((resolve) => window.setTimeout(resolve, 900));
+    return api.request(config);
+  }
+  // Workspace switch flips the UI immediately while switch-role refreshes
+  // the token; data reads in that window (or with a pre-roles-claim token)
+  // can 403 briefly. Retry reads twice before surfacing the error.
+  if (config && isGet && status === 403 && (config.__athlyticRoleRetries || 0) < 2) {
+    config.__athlyticRoleRetries = (config.__athlyticRoleRetries || 0) + 1;
+    await new Promise((resolve) => window.setTimeout(resolve, config.__athlyticRoleRetries * 1400));
     return api.request(config);
   }
   if(error?.response?.status===401 && !String(error.config?.url||"").includes("/auth/login")){ window.localStorage.removeItem("athlytic-token"); window.localStorage.removeItem("athlytic-user"); if(window.location.pathname!=="/login") window.location.assign("/login"); } return Promise.reject(error); });
