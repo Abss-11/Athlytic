@@ -172,9 +172,17 @@ export default function AppShell() {
     const nextRole = user?.role === "coach" ? "athlete" : "coach";
     setIsSwitchingWorkspace(true);
     setSwitchError("");
-    void switchRole(nextRole)
-      .then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"))
-      .catch(() => setSwitchError("Could not switch workspace. Please try again."))
+    // switchRole flips an entitled dual-role account synchronously, so
+    // navigate immediately; waiting for the token-refresh round-trip made
+    // the button look dead on cold starts. On failure the context reverts
+    // the role and the route guard returns here with the error shown.
+    const switching = switchRole(nextRole);
+    navigate(nextRole === "coach" ? "/coach" : "/dashboard");
+    void switching
+      .catch((error: unknown) => {
+        const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+        setSwitchError(message || "Could not switch workspace. Please try again.");
+      })
       .finally(() => setIsSwitchingWorkspace(false));
   };
 

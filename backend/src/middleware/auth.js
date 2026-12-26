@@ -28,7 +28,8 @@ function protect(req, res, next) {
 
 function requireRole(...allowedRoles) {
   return (req, res, next) => {
-    if (!req.user || !allowedRoles.includes(req.user.role)) {
+    const entitledRoles = Array.isArray(req.user?.roles) ? req.user.roles : [req.user?.role];
+    if (!req.user || !allowedRoles.some((role) => entitledRoles.includes(role))) {
       return res.status(403).json({ message: "You do not have permission to access this resource." });
     }
 

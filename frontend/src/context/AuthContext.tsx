@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
 import { authApi } from "../api/api";
 import type { UserRole } from "../types";
@@ -122,14 +123,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const switchRole = useCallback(async (role: UserRole) => {
-    const response = await authApi.switchRole(role);
-    const nextUser = response.data.user as AuthUser;
-    const nextToken = response.data.token as string;
-    setUser(nextUser);
-    setToken(nextToken);
-    window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
-    window.localStorage.setItem("athlytic-token", nextToken);
-  }, []);
+    const previousUser = user;
+    const previousToken = token;
+    // Dual-role accounts are already entitled to both workspaces, so flip
+    // the active workspace synchronously: the caller can navigate at once
+    // instead of appearing dead while a cold serverless switch-role call
+    // (and its token refresh) completes. flushSync commits the role before
+    // navigation, so WorkspaceGuard cannot bounce back to the old route.
+    const entitled = Boolean(previousUser && (previousUser.roles?.includes(role) || previousUser.role === role));
+    if (entitled && previousUser && previousUser.role !== role) {
+      const optimisticUser = { ...previousUser, role };
+      flushSync(() => setUser(optimisticUser));
+      window.localStorage.setItem("athlytic-user", JSON.stringify(optimisticUser));
+    }
+    try {
+      let response;
+      try {
+        response = await authApi.switchRole(role);
+      } catch (error) {
+        // Switch-role is idempotent; retry once on a cold-start/transient
+        // failure instead of leaving the user on the old workspace.
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status && status < 500) throw error;
+        await new Promise((resolve) => window.setTimeout(resolve, 800));
+        response = await authApi.switchRole(role);
+      }
+      const nextUser = response.data.user as AuthUser;
+      const nextToken = response.data.token as string;
+      flushSync(() => {
+        setUser(nextUser);
+        setToken(nextToken);
+      });
+      window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
+      window.localStorage.setItem("athlytic-token", nextToken);
+    } catch (error) {
+      // Revert the optimistic flip; the route guard returns the user to
+      // the workspace their session actually holds.
+      if (previousUser) {
+        flushSync(() => {
+          setUser(previousUser);
+          setToken(previousToken);
+        });
+        window.localStorage.setItem("athlytic-user", JSON.stringify(previousUser));
+        if (previousToken) window.localStorage.setItem("athlytic-token", previousToken);
+      }
+      throw error;
+    }
+  }, [token, user]);
 
   const replaceUser = useCallback((nextUser: AuthUser) => {
     // Never let a partial profile payload strip demo identity (banner loss).

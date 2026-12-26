@@ -600,6 +600,23 @@ test("email identity is normalized across registration, login, and workspace swi
   const switched = await asUser(athlete.token).post("/api/auth/switch-role").send({ role: "coach" });
   assert.equal(switched.status, 200);
   assert.equal(switched.body.user.role, "coach");
+
+  // A token issued before the coach workspace existed stays athlete-only.
+  const staleTokenRoster = await asUser(athlete.token).get("/api/coach/athletes");
+  assert.equal(staleTokenRoster.status, 403);
+
+  // A fresh dual-role athlete session carries both entitled workspaces, so
+  // opening the coach workspace works immediately while switch-role
+  // refreshes the active role (no dead switch button on cold starts).
+  const dualLogin = await request(app).post("/api/auth/login").send({
+    email: mixedEmail.toLowerCase(),
+    password: "password123",
+    role: "athlete",
+  });
+  assert.equal(dualLogin.status, 200);
+  assert.deepEqual(dualLogin.body.user.roles.sort(), ["athlete", "coach"]);
+  const immediateRoster = await asUser(dualLogin.body.token).get("/api/coach/athletes");
+  assert.equal(immediateRoster.status, 200);
 });
 
 test("invites default to performance-only consent", async () => {
