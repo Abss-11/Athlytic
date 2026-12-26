@@ -794,25 +794,25 @@ export default function WorkoutPage() {
           <p className="field-label">Training intelligence</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Workout analytics</h3>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="surface-tile">
+            <div className="surface-tile" aria-busy={isLoading}>
               <p className="field-label">Today sessions</p>
-              <p className="mt-2 text-2xl font-bold text-app-text">{summary.today.sessions}</p>
-              <p className="mt-1 text-xs text-app-text-soft">{summary.deltas.sessions}</p>
+              <p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : summary.today.sessions}</p>
+              <p className="mt-1 text-xs text-app-text-soft">{isLoading ? "Loading..." : summary.deltas.sessions}</p>
             </div>
-            <div className="surface-tile">
+            <div className="surface-tile" aria-busy={isLoading}>
               <p className="field-label">Today avg set weight</p>
               <p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : `${summary.today.avgSetWeightKg} kg/set`}</p>
-              <p className="mt-1 text-xs text-app-text-soft">{summary.deltas.avgSetWeightKg}</p>
+              <p className="mt-1 text-xs text-app-text-soft">{isLoading ? "Loading..." : summary.deltas.avgSetWeightKg}</p>
             </div>
-            <div className="surface-tile">
+            <div className="surface-tile" aria-busy={isLoading}>
               <p className="field-label">This week sets</p>
-              <p className="mt-2 text-2xl font-bold text-app-text">{summary.thisWeek.sets}</p>
-              <p className="mt-1 text-xs text-app-text-soft">Across {isLoading ? "..." : summary.thisWeek.exercises} exercises</p>
+              <p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : summary.thisWeek.sets}</p>
+              <p className="mt-1 text-xs text-app-text-soft">{isLoading ? "Loading..." : `Across ${summary.thisWeek.exercises} exercises`}</p>
             </div>
-            <div className="surface-tile">
+            <div className="surface-tile" aria-busy={isLoading}>
               <p className="field-label">This week duration</p>
               <p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : `${summary.thisWeek.durationMinutes} min`}</p>
-              <p className="mt-1 text-xs text-app-text-soft">{summary.deltas.duration}</p>
+              <p className="mt-1 text-xs text-app-text-soft">{isLoading ? "Loading..." : summary.deltas.duration}</p>
             </div>
           </div>
 
