@@ -1,10 +1,13 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Badge from "../components/ui/Badge";
 import { buttonClassName } from "../components/ui/buttonStyles";
 import Card from "../components/ui/Card";
 import PricingCards from "../components/billing/PricingCards";
 import SiteFooter from "../components/layout/SiteFooter";
 import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../context/AuthContext";
+import type { UserRole } from "../types";
 
 const proofMetrics = [
   { label: "Weekly load", value: "+18%", detail: "controlled progression" },
@@ -36,6 +39,23 @@ const workflow = [
 
 export default function LandingPage() {
   const { theme, toggleTheme } = useTheme();
+  const { demoLogin } = useAuth();
+  const navigate = useNavigate();
+  const [demoRole, setDemoRole] = useState<UserRole | null>(null);
+  const [demoError, setDemoError] = useState("");
+
+  async function handleDemo(role: UserRole) {
+    setDemoError("");
+    setDemoRole(role);
+    try {
+      await demoLogin(role);
+      navigate(role === "coach" ? "/coach" : "/dashboard");
+    } catch {
+      setDemoError("Demo workspace could not be loaded right now. Please try again.");
+    } finally {
+      setDemoRole(null);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-app px-4 py-4 md:px-6">
@@ -76,7 +96,12 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <Link to="/signup?plan=free" className={buttonClassName("secondary", "px-6")}>Create workspace</Link>
-              <Link to="/dashboard" className={buttonClassName("ghost", "border-white/20 bg-white/10 px-6 text-white ring-white/20 hover:bg-white/15")}>View dashboard</Link>
+              <button type="button" disabled={demoRole !== null} onClick={() => void handleDemo("athlete")} className={buttonClassName("ghost", "border-white/20 bg-white/10 px-6 text-white ring-white/20 hover:bg-white/15")}>
+                {demoRole === "athlete" ? "Loading demo..." : "Try athlete demo"}
+              </button>
+              <button type="button" disabled={demoRole !== null} onClick={() => void handleDemo("coach")} className={buttonClassName("ghost", "border-white/20 bg-white/10 px-6 text-white ring-white/20 hover:bg-white/15")}>
+                {demoRole === "coach" ? "Loading demo..." : "Try coach demo"}
+              </button>
             </div>
 
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
@@ -88,7 +113,8 @@ export default function LandingPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-5 text-xs leading-5 text-white/60">Sample interface values shown for illustration. Your dashboard uses only your logged records.</p>
+            <p className="mt-5 text-xs leading-5 text-white/60">Demo workspaces use rich, clearly labelled sample data and are read-only. Your real dashboard uses only your logged records.</p>
+            {demoError ? <p role="alert" className="mt-2 text-sm font-semibold text-white">{demoError}</p> : null}
           </div>
 
           <div className="grid gap-5">

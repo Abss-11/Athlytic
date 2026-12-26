@@ -21,6 +21,7 @@ export const authApi = {
   register: (payload: { name: string; email: string; password: string; role: string; sport?: string }) =>
     api.post("/auth/register", { ...payload, email: payload.email.trim().toLowerCase() }),
   switchRole: (role: string) => api.post("/auth/switch-role", { role }),
+  demo: (role: string) => api.post("/auth/demo", { role }),
   requestPasswordReset: (email: string) => api.post("/auth/password-reset/request", { email }),
   confirmPasswordReset: (payload: { token: string; password: string }) => api.post("/auth/password-reset/confirm", payload),
 };

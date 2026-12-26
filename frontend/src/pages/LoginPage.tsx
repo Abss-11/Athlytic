@@ -14,7 +14,7 @@ import type { UserRole } from "../types";
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   const { pushToast } = useToast();
   const [role, setRole] = useState<UserRole>("athlete");
   const [email, setEmail] = useState("");
@@ -22,6 +22,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [demoRole, setDemoRole] = useState<UserRole | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +67,20 @@ export default function LoginPage() {
       }
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleDemo(nextRole: UserRole) {
+    setError("");
+    setDemoRole(nextRole);
+    try {
+      await demoLogin(nextRole);
+      pushToast("Demo workspace ready — sample data, read-only.", "success");
+      navigate(nextRole === "coach" ? "/coach" : "/dashboard");
+    } catch {
+      setError("Demo workspace could not be loaded right now. Please try again.");
+    } finally {
+      setDemoRole(null);
     }
   }
 
@@ -139,6 +154,19 @@ export default function LoginPage() {
             Forgot password?
           </Link>
           </form>
+
+          <div className="mt-6 rounded-3xl border border-app-primary/25 bg-app-primary/8 p-4">
+            <p className="text-sm font-bold text-app-text">Explore with rich sample data</p>
+            <p className="mt-1 text-xs leading-5 text-app-text-soft">One click, no signup. Demo data is clearly labelled, read-only, and resets on entry.</p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Button type="button" variant="secondary" disabled={demoRole !== null} onClick={() => void handleDemo("athlete")}>
+                {demoRole === "athlete" ? "Loading..." : "Athlete demo"}
+              </Button>
+              <Button type="button" variant="secondary" disabled={demoRole !== null} onClick={() => void handleDemo("coach")}>
+                {demoRole === "coach" ? "Loading..." : "Coach demo"}
+              </Button>
+            </div>
+          </div>
 
           <p className="mt-6 text-sm text-app-text-soft">
             New to Athlytic?{" "}

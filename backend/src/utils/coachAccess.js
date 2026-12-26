@@ -556,4 +556,6 @@ module.exports = {
   serializeLink,
   toPublicUser,
   updateLink,
+  fallbackLinks,
+  fallbackAuditLogs,
 };

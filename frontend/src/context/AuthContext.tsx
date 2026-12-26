@@ -9,6 +9,7 @@ interface AuthUser {
   role: UserRole;
   roles?: UserRole[];
   email: string;
+  isDemo?: boolean;
   profile?: {
     sport?: string;
     age?: number;
@@ -32,6 +33,7 @@ interface AuthContextValue {
   token: string | null;
   isAuthenticated: boolean;
   login: (email: string, password: string, role: UserRole) => Promise<void>;
+  demoLogin: (role: UserRole) => Promise<void>;
   register: (payload: { name: string; email: string; password: string; role: UserRole; sport?: string }) => Promise<void>;
   switchRole: (role: UserRole) => Promise<void>;
   replaceUser: (nextUser: AuthUser) => void;
@@ -77,6 +79,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const nextUser = response.data.user as AuthUser;
     const nextToken = response.data.token as string;
 
+    setUser(nextUser);
+    setToken(nextToken);
+    window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
+    window.localStorage.setItem("athlytic-token", nextToken);
+  }, []);
+
+  const demoLogin = useCallback(async (role: UserRole) => {
+    const response = await authApi.demo(role);
+    const nextUser = response.data.user as AuthUser;
+    const nextToken = response.data.token as string;
     setUser(nextUser);
     setToken(nextToken);
     window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
@@ -131,12 +143,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       isAuthenticated: Boolean(token && user),
       login,
+      demoLogin,
       register,
       switchRole,
       replaceUser,
       logout,
     }),
-    [login, logout, register, replaceUser, switchRole, token, user]
+    [demoLogin, login, logout, register, replaceUser, switchRole, token, user]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

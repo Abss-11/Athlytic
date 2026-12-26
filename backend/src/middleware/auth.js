@@ -15,6 +15,11 @@ function protect(req, res, next) {
   try {
     const token = authHeader.split(" ")[1];
     req.user = jwt.verify(token, config.jwtSecret);
+    const isRead = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+    const isWorkspaceSwitch = req.originalUrl?.split("?")[0].endsWith("/auth/switch-role");
+    if (req.user.isDemo && !isRead && !isWorkspaceSwitch) {
+      return res.status(403).json({ message: "Demo workspace is read-only. Create a free account to log your own data." });
+    }
     return next();
   } catch (error) {
     return res.status(401).json({ message: "Invalid authentication token" });

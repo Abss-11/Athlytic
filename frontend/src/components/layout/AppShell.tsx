@@ -30,7 +30,7 @@ type RunningReportRun = {
 
 export default function AppShell() {
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout, switchRole } = useAuth();
+  const { user, isAuthenticated, logout, switchRole, demoLogin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { plan, isPro } = useBillingPlan();
   const greeting = getIndiaGreeting();
@@ -150,6 +150,17 @@ export default function AppShell() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const handleDemoSwitch = () => {
+    if (isSwitchingWorkspace || !user?.isDemo) return;
+    const nextRole = user.role === "coach" ? "athlete" : "coach";
+    setIsSwitchingWorkspace(true);
+    setSwitchError("");
+    void demoLogin(nextRole)
+      .then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"))
+      .catch(() => setSwitchError("Could not load the other demo workspace. Please try again."))
+      .finally(() => setIsSwitchingWorkspace(false));
+  };
 
   const handleSwitchWorkspace = () => {
     if (isSwitchingWorkspace) return;
@@ -415,6 +426,21 @@ export default function AppShell() {
               </nav>
             </div>
             <div className="bottom-safe px-4 py-5 sm:px-5 sm:py-6 md:px-8 lg:pb-8">
+              {user?.isDemo ? (
+                <div role="status" className="mb-5 flex flex-col gap-3 rounded-3xl border border-app-primary/30 bg-app-primary/10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-black text-app-text">Demo data — {user.role} workspace</p>
+                    <p className="mt-1 text-xs leading-5 text-app-text-soft">Rich sample records for exploration. Read-only; resets fresh every time you enter demo.</p>
+                    {switchError ? <p role="alert" className="mt-1 text-xs font-semibold text-app-danger">{switchError}</p> : null}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button type="button" variant="secondary" disabled={isSwitchingWorkspace} onClick={handleDemoSwitch}>
+                      {isSwitchingWorkspace ? "Loading..." : user.role === "coach" ? "Athlete demo" : "Coach demo"}
+                    </Button>
+                    <Button type="button" onClick={() => { logout(); navigate("/signup?plan=free"); }}>Create free account</Button>
+                  </div>
+                </div>
+              ) : null}
               <Outlet />
               <SiteFooter />
             </div>
@@ -462,7 +488,7 @@ export default function AppShell() {
         )}
       </nav>
 
-      <QuickLog isOpen={showQuickLog} onOpen={() => setShowQuickLog(true)} onClose={() => setShowQuickLog(false)} />
+      {!user?.isDemo ? <QuickLog isOpen={showQuickLog} onOpen={() => setShowQuickLog(true)} onClose={() => setShowQuickLog(false)} /> : null}
 
       {/* Weekly Performance Report Modal */}
       {showReportModal && (

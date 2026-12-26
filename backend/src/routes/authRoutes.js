@@ -10,6 +10,7 @@ const { claimPendingInvitesForAthlete } = require("../utils/coachAccess");
 const { buildPasswordResetUrl, sendPasswordResetEmail } = require("../utils/inviteEmail");
 const { protect } = require("../middleware/auth");
 const { emailMatcher, normalizeEmail } = require("../utils/identity");
+const { ensureDemoData, isDemoEmail } = require("../utils/demoSeed");
 
 const router = express.Router();
 const supportedRoles = new Set(SUPPORTED_ROLES);
@@ -22,6 +23,7 @@ function toPublicUser(user, activeRole = user.role) {
     email: user.email,
     role: activeRole,
     roles: getUserRoles(user),
+    isDemo: Boolean(user.isDemo),
     profile: user.profile,
   };
 }
@@ -46,6 +48,9 @@ router.post("/register", async (req, res) => {
 
   if (!supportedRoles.has(normalizedRole)) {
     return res.status(400).json({ message: "Role must be athlete or coach." });
+  }
+  if (isDemoEmail(normalizedEmail)) {
+    return res.status(403).json({ message: "Demo accounts cannot be registered. Use the demo buttons on the login page." });
   }
 
   const existingDatabaseUser = isDatabaseConnected() ? await User.findOne({ email: emailMatcher(normalizedEmail) }) : null;
@@ -149,6 +154,9 @@ router.post("/login", async (req, res) => {
   if (!supportedRoles.has(normalizedRole)) {
     return res.status(400).json({ message: "Role must be athlete or coach." });
   }
+  if (isDemoEmail(normalizedEmail)) {
+    return res.status(403).json({ message: "Use the demo buttons on the login page to enter the sample workspace." });
+  }
 
   let user = null;
 
@@ -206,6 +214,20 @@ router.post("/login", async (req, res) => {
   });
 });
 
+router.post("/demo", async (req, res) => {
+  const normalizedRole = String(req.body?.role || "").trim().toLowerCase();
+  if (!supportedRoles.has(normalizedRole)) {
+    return res.status(400).json({ message: "Role must be athlete or coach." });
+  }
+  const users = await ensureDemoData();
+  const user = normalizedRole === "coach" ? users.coach : users.athlete;
+  return res.json({
+    message: "Demo workspace ready. Sample data is read-only and resets on entry.",
+    token: generateToken(user, normalizedRole),
+    user: toPublicUser(user, normalizedRole),
+  });
+});
+
 router.post("/switch-role", protect, async (req, res) => {
   const requestedRole = String(req.body?.role || "").trim().toLowerCase();
   if (!supportedRoles.has(requestedRole)) {
@@ -249,7 +271,7 @@ router.post("/password-reset/request", async (req, res) => {
   }
 
   const response = { message: "If an Athlytic account exists for that email, a reset link will be sent shortly." };
-  if (!user) return res.status(202).json(response);
+  if (!user || user.isDemo || isDemoEmail(normalizedEmail)) return res.status(202).json(response);
 
   const token = crypto.randomBytes(32).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
