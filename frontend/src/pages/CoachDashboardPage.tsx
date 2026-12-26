@@ -18,6 +18,7 @@ import ProgressBar from "../components/ui/ProgressBar";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import { extractApiErrorMessage } from "../lib/validation";
 import CoachInvitePanel from "../components/coach/CoachInvitePanel";
 import { useAuth } from "../context/AuthContext";
 
@@ -238,8 +239,8 @@ export default function CoachDashboardPage() {
       await coachApi.updateNotes(athleteId, notesToSave);
       pushToast("Athlete notes updated securely.", "success");
       void loadData();
-    } catch {
-      pushToast("Failed to update notes.", "error");
+    } catch (error) {
+      pushToast(extractApiErrorMessage(error, "Failed to update notes."), "error");
     }
   };
 
@@ -249,8 +250,8 @@ export default function CoachDashboardPage() {
       await coachApi.updateFeedback(athleteId, feedbackToSave);
       pushToast("Coach feedback sent to athlete dashboard.", "success");
       void loadData();
-    } catch {
-      pushToast("Failed to send feedback.", "error");
+    } catch (error) {
+      pushToast(extractApiErrorMessage(error, "Failed to send feedback."), "error");
     }
   };
 
@@ -285,8 +286,8 @@ export default function CoachDashboardPage() {
         deadline: "",
       });
       void loadData();
-    } catch {
-      pushToast("Failed to assign goal.", "error");
+    } catch (error) {
+      pushToast(extractApiErrorMessage(error, "Failed to assign goal."), "error");
     }
   };
 

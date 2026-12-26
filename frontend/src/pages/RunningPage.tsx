@@ -97,6 +97,8 @@ export default function RunningPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletedSession, setDeletedSession] = useState<RunningLog | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingRuns, setIsLoadingRuns] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [isUndoing, setIsUndoing] = useState(false);
 
   const loadRuns = useCallback(async () => {
@@ -116,18 +118,51 @@ export default function RunningPage() {
     );
   }, []);
 
-  useEffect(() => {
-    async function load() {
+  const loadWithRetry = useCallback(async () => {
+    setIsLoadingRuns(true);
+    setLoadError("");
+    // First load can hit a cold backend; retry once before showing an error
+    // instead of silently rendering a false "no runs" empty state.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         await loadRuns();
+        setIsLoadingRuns(false);
+        return;
       } catch (error) {
-        if (!axios.isAxiosError(error)) {
-          console.error(error);
+        if (attempt === 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, 600));
+          continue;
+        }
+        if (!axios.isAxiosError(error)) console.error(error);
+        setLoadError(extractApiErrorMessage(error, "Could not load your runs. Check your connection and retry."));
+        setIsLoadingRuns(false);
+      }
+    }
+  }, [loadRuns]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      for (let attempt = 0; attempt < 2 && !cancelled; attempt += 1) {
+        try {
+          await loadRuns();
+          if (!cancelled) setIsLoadingRuns(false);
+          return;
+        } catch (error) {
+          if (attempt === 0) {
+            await new Promise((resolve) => window.setTimeout(resolve, 600));
+            continue;
+          }
+          if (!cancelled) {
+            if (!axios.isAxiosError(error)) console.error(error);
+            setLoadError(extractApiErrorMessage(error, "Could not load your runs. Check your connection and retry."));
+            setIsLoadingRuns(false);
+          }
         }
       }
     }
-
     void load();
+    return () => { cancelled = true; };
   }, [loadRuns]);
 
   async function handleSubmit() {
@@ -231,6 +266,13 @@ export default function RunningPage() {
         description="Use weekly running progress graphs to spot consistency gains, efficiency improvements, and race-readiness trends."
         badge={editingId ? "Editing run" : "Edit + delete enabled"}
       />
+
+      {loadError ? (
+        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-app-danger/30 bg-app-danger/10 p-4 text-sm text-app-danger">
+          <span>{loadError}</span>
+          <Button type="button" variant="secondary" onClick={() => void loadWithRetry()}>Retry</Button>
+        </div>
+      ) : null}
 
       <PageSummaryCard
         eyebrow="Running overview"
@@ -343,9 +385,11 @@ export default function RunningPage() {
           <p className="field-label">Progression</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Running history</h3>
           <div className="mt-5 grid gap-4">
-            {sessions.length === 0 ? (
+            {isLoadingRuns ? (
+              <div className="skeleton h-24" aria-label="Loading runs" />
+            ) : sessions.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
-                No runs logged yet. Start with your first session to build your performance history.
+                {loadError ? "Runs could not be loaded yet. Use Retry above." : "No runs logged yet. Start with your first session to build your performance history."}
               </div>
             ) : (
               sessions.map((session) => (

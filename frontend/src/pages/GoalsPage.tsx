@@ -8,7 +8,7 @@ import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
-import { isPositiveNumber } from "../lib/validation";
+import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 
 export default function GoalsPage() {
   const { pushToast } = useToast();
@@ -65,7 +65,7 @@ export default function GoalsPage() {
       deadline: form.deadline,
     };
 
-    let response; try { response = await goalApi.create(payload); } catch { pushToast("Could not create goal. Try again.","error"); return; }
+    let response; try { response = await goalApi.create(payload); } catch (error) { pushToast(extractApiErrorMessage(error, "Could not create goal. Try again."),"error"); return; }
     setItems((current) => [
       {
         id: response.data.id,

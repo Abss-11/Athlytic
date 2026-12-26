@@ -1,31 +1,56 @@
 import { Suspense, lazy, useEffect } from "react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./components/layout/AppShell";
 import { useAuth } from "./context/AuthContext";
 import type { UserRole } from "./types";
 
-const LandingPage = lazy(() => import("./pages/LandingPage"));
-const LoginPage = lazy(() => import("./pages/LoginPage"));
-const RegisterPage = lazy(() => import("./pages/RegisterPage"));
-const AthleteDashboardPage = lazy(() => import("./pages/AthleteDashboardPage"));
-const CoachDashboardPage = lazy(() => import("./pages/CoachDashboardPage"));
-const NutritionPage = lazy(() => import("./pages/NutritionPage"));
-const WorkoutPage = lazy(() => import("./pages/WorkoutPage"));
-const RunningPage = lazy(() => import("./pages/RunningPage"));
-const GoalsPage = lazy(() => import("./pages/GoalsPage"));
-const ProfilePage = lazy(() => import("./pages/ProfilePage"));
-const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
-const ReportsPage = lazy(() => import("./pages/ReportsPage"));
-const IntegrationsPage = lazy(() => import("./pages/IntegrationsPage"));
-const BiomarkersPage = lazy(() => import("./pages/BiomarkersPage"));
-const CoachConsentPage = lazy(() => import("./pages/CoachConsentPage"));
-const CoachPilotPage = lazy(() => import("./pages/CoachPilotPage"));
-const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
-const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
-const TrustPage = lazy(() => import("./pages/TrustPage"));
-const HelpPage = lazy(() => import("./pages/HelpPage"));
-const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
+// Lazy chunks can 404 on first navigation after a deploy (stale index.html
+// referencing old hashed chunks) or fail on a cold/slow network. Retry the
+// import, then reload once to fetch the fresh index instead of erroring.
+function lazyWithRetry<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const mod = await load();
+        window.sessionStorage.removeItem("athlytic-chunk-reload");
+        return mod;
+      } catch (error) {
+        lastError = error;
+        await new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
+      }
+    }
+    if (!window.sessionStorage.getItem("athlytic-chunk-reload")) {
+      window.sessionStorage.setItem("athlytic-chunk-reload", "1");
+      window.location.reload();
+      return new Promise<{ default: ComponentType<P> }>(() => {});
+    }
+    throw lastError;
+  });
+}
+
+const LandingPage = lazyWithRetry(() => import("./pages/LandingPage"));
+const LoginPage = lazyWithRetry(() => import("./pages/LoginPage"));
+const RegisterPage = lazyWithRetry(() => import("./pages/RegisterPage"));
+const AthleteDashboardPage = lazyWithRetry(() => import("./pages/AthleteDashboardPage"));
+const CoachDashboardPage = lazyWithRetry(() => import("./pages/CoachDashboardPage"));
+const NutritionPage = lazyWithRetry(() => import("./pages/NutritionPage"));
+const WorkoutPage = lazyWithRetry(() => import("./pages/WorkoutPage"));
+const RunningPage = lazyWithRetry(() => import("./pages/RunningPage"));
+const GoalsPage = lazyWithRetry(() => import("./pages/GoalsPage"));
+const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage"));
+const OnboardingPage = lazyWithRetry(() => import("./pages/OnboardingPage"));
+const ReportsPage = lazyWithRetry(() => import("./pages/ReportsPage"));
+const IntegrationsPage = lazyWithRetry(() => import("./pages/IntegrationsPage"));
+const BiomarkersPage = lazyWithRetry(() => import("./pages/BiomarkersPage"));
+const CoachConsentPage = lazyWithRetry(() => import("./pages/CoachConsentPage"));
+const CoachPilotPage = lazyWithRetry(() => import("./pages/CoachPilotPage"));
+const ForgotPasswordPage = lazyWithRetry(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage"));
+const TrustPage = lazyWithRetry(() => import("./pages/TrustPage"));
+const HelpPage = lazyWithRetry(() => import("./pages/HelpPage"));
+const ChangelogPage = lazyWithRetry(() => import("./pages/ChangelogPage"));
 
 function DocumentTitle({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {

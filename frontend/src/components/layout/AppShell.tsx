@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import { dashboardApi, runningApi } from "../../api/api";
 import { useAuth } from "../../context/AuthContext";
@@ -30,6 +30,9 @@ type RunningReportRun = {
 
 export default function AppShell() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Exact-match highlight: /coach must not light up on /coach/pilot (and vice versa).
+  const isNavActive = (path: string) => pathname === path;
   const { user, isAuthenticated, logout, switchRole, demoLogin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { plan, isPro } = useBillingPlan();
@@ -238,19 +241,19 @@ export default function AppShell() {
                 key={item.path}
                 to={item.path}
                 end={item.path === "/coach"}
-                className={({ isActive }) =>
+                className={() =>
                   `group flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
-                    isActive
+                    isNavActive(item.path)
                       ? "bg-app-primary/14 text-app-text ring-1 ring-inset ring-app-primary/35"
                       : "text-app-text-soft hover:translate-x-1 hover:bg-app-surface-strong hover:text-app-text"
                   }`
                 }
               >
-                {({ isActive }) => (
+                {() => (
                   <>
                     <span
                       className={`grid h-7 w-7 place-items-center rounded-xl text-xs transition ${
-                        isActive ? "bg-app-primary text-white" : "bg-app-surface-strong text-app-text-soft group-hover:text-app-primary"
+                        isNavActive(item.path) ? "bg-app-primary text-white" : "bg-app-surface-strong text-app-text-soft group-hover:text-app-primary"
                       }`}
                     >
                       {item.icon}
@@ -384,9 +387,9 @@ export default function AppShell() {
                     key={item.path}
                     to={item.path}
                     end={item.path === "/coach"}
-                    className={({ isActive }) =>
+                    className={() =>
                       `focus-ring shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
-                        isActive
+                        isNavActive(item.path)
                           ? "bg-app-primary/14 text-app-text ring-1 ring-inset ring-app-primary/35"
                           : "bg-app-surface-strong/70 text-app-text-soft hover:text-app-text"
                       }`
@@ -449,9 +452,9 @@ export default function AppShell() {
               key={item.label}
               to={item.path}
               end={item.path === "/coach"}
-              className={({ isActive }) =>
+              className={() =>
                 `focus-ring flex min-h-11 min-w-0 items-center justify-center truncate rounded-2xl px-1 py-3 text-center text-[11px] font-semibold transition ${
-                  isActive ? "bg-app-primary/14 text-app-primary" : "text-app-text-soft"
+                  isNavActive(item.path) ? "bg-app-primary/14 text-app-primary" : "text-app-text-soft"
                 }`
               }
             >

@@ -8,6 +8,7 @@ import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
 import { parseBiomarkerReport } from "../lib/biomarkerReportParser";
 import type { BiomarkerFinding, BiomarkerKey } from "../lib/biomarkerReportParser";
+import { extractApiErrorMessage } from "../lib/validation";
 
 interface BiomarkerLog {
   _id?: string;
@@ -281,8 +282,7 @@ export default function BiomarkersPage() {
       setEditingId(null);
       setForm(createEmptyForm());
     } catch (error) {
-      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      pushToast(message || "Failed to save lab results", "error");
+      pushToast(extractApiErrorMessage(error, "Failed to save lab results"), "error");
     } finally {
       setIsSaving(false);
     }
@@ -365,8 +365,8 @@ export default function BiomarkersPage() {
       setDeleteTarget(null);
       await fetchLogs();
       pushToast("Lab panel deleted", "success");
-    } catch {
-      pushToast("Failed to delete lab panel", "error");
+    } catch (error) {
+      pushToast(extractApiErrorMessage(error, "Failed to delete lab panel"), "error");
     } finally {
       setIsDeleting(false);
     }

@@ -20,7 +20,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const pushToast = useCallback((message: string, tone: ToastTone = "info") => {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, message, tone }]);
+    // Dedupe: repeated identical toasts (e.g. demo read-only on every save
+    // attempt) refresh the existing one instead of stacking copies. Cap at 3.
+    setToasts((current) =>
+      [...current.filter((toast) => !(toast.message === message && toast.tone === tone)), { id, message, tone }].slice(-3),
+    );
 
     window.setTimeout(() => {
       setToasts((current) => current.filter((toast) => toast.id !== id));
