@@ -399,7 +399,7 @@ export default function ProfilePage() {
               onChange={(event) => setForm((current) => ({ ...current, medicalNotes: event.target.value }))}
             />
 
-            <Button type="button" onClick={handleSave} disabled={isSaving}>
+            <Button type="button" onClick={handleSave} disabled={isSaving || isLoading}>
               {isSaving ? "Saving profile..." : "Save profile and update macro plan"}
             </Button>
           </div>

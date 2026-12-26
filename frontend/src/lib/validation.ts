@@ -3,7 +3,7 @@ export function isValidEmail(email: string) {
 }
 
 export function isPositiveNumber(value: string) {
-  return Number(value) > 0;
+  const n = Number(value); return Number.isFinite(n) && n > 0;
 }
 
 export function extractApiErrorMessage(error: unknown, fallback = "Something went wrong.") {

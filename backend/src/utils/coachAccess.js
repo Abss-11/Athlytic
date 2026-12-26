@@ -180,7 +180,7 @@ async function findAthleteByEmail(email) {
   if (!normalizedEmail) return null;
 
   if (isDatabaseConnected()) {
-    const user = normalizeDocument(await User.findOne({ email: normalizedEmail }));
+    const user = normalizeDocument(await User.findOne({ email: { $regex: `^${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" } }));
     return hasUserRole(user, "athlete") ? user : null;
   }
 

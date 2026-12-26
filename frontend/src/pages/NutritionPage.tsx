@@ -152,7 +152,7 @@ export default function NutritionPage() {
   }, [loadNutritionData]);
 
   async function handleSubmit() {
-    if (!form.mealName.trim() || !isPositiveNumber(form.calories) || !isPositiveNumber(form.protein)) {
+    if (!form.mealName.trim() || !isPositiveNumber(form.calories) || !isPositiveNumber(form.protein) || [form.carbs, form.fats].some((v) => v.trim() && (!Number.isFinite(Number(v)) || Number(v) < 0))) {
       pushToast("Add a meal name plus valid calorie and protein values.", "error");
       return;
     }
@@ -165,7 +165,7 @@ export default function NutritionPage() {
         protein: parseNumber(form.protein),
         carbs: parseNumber(form.carbs),
         fats: parseNumber(form.fats),
-        waterLiters: 0,
+        waterLiters: editingId ? (nutritionLogs.find((e) => e.id === editingId)?.waterLiters ?? 0) : 0,
       };
 
       let response;

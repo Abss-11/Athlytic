@@ -90,8 +90,8 @@ export default function RunningPage() {
     
     const paceDecimal = t / d;
     const mins = Math.floor(paceDecimal);
-    const secs = Math.round((paceDecimal - mins) * 60);
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    let secs = Math.round((paceDecimal - mins) * 60); const carry = Math.floor(secs / 60); secs -= carry * 60; const totalMins = mins + carry;
+    return `${totalMins}:${secs < 10 ? "0" : ""}${secs}`;
   };
   const [sessions, setSessions] = useState<RunningLog[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -143,7 +143,7 @@ export default function RunningPage() {
         durationMinutes: parseOptionalNumber(form.durationMinutes),
         pace: form.pace.trim(),
         vo2Max: parseOptionalNumber(form.vo2Max),
-        personalRecord: false,
+        personalRecord: editingId ? Boolean(sessions.find((s) => s.id === editingId)?.personalRecord) : false,
       };
 
       if (editingId) {

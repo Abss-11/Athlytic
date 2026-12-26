@@ -187,7 +187,7 @@ router.post("/invites/:code/respond", protect, requireRole("athlete"), async (re
     }
 
     const requestedPermissions = normalizePermissions(normalizedLink.requestedPermissions || normalizedLink.permissions);
-    const selectedPermissions = normalizePermissions(req.body?.permissions || requestedPermissions, requestedPermissions);
+    const selectedPermissions = normalizePermissions(req.body?.permissions || {}, { performance: requestedPermissions.performance, nutrition: false, biomarkers: false, medicalNotes: false });
     const updated = await updateLink(normalizedLink.id, {
       ...(normalizedLink.athleteId ? {} : { athleteId: req.user.sub }),
       status: "active",

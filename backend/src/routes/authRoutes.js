@@ -265,7 +265,7 @@ router.post("/password-reset/request", async (req, res) => {
   if (delivery.status !== "sent") {
     console.error({ event: "password_reset_email_not_sent", email: normalizedEmail, status: delivery.status, message: delivery.message });
   }
-  if (process.env.NODE_ENV === "test") response.resetToken = token;
+  if (process.env.NODE_ENV === "test" && process.env.VERCEL !== "1") response.resetToken = token;
   return res.status(202).json(response);
 });
 

@@ -57,11 +57,11 @@ export default function GoalsPage() {
     }
 
     const payload = {
-      title: form.title,
-      category: "strength",
+      title: form.title.trim(),
+      category: /run|km|distance/i.test(form.title) ? "running" : /protein|calorie|nutrition/i.test(form.title) ? "nutrition" : "strength",
       targetValue: Number(form.targetValue),
       currentValue: 0,
-      unit: "kg",
+      unit: /run|km|distance/i.test(form.title) ? "km" : /protein/i.test(form.title) ? "g" : /calorie/i.test(form.title) ? "kcal" : "kg",
       deadline: form.deadline,
     };
 
@@ -86,7 +86,7 @@ export default function GoalsPage() {
   }
 
   async function handleProgressUpdate(goalId: string) {
-    const nextValue = Number(progressDrafts[goalId]);
+    const draft = progressDrafts[goalId]; if (!draft?.trim()) { pushToast("Enter a valid progress value.", "error"); return; } const nextValue = Number(draft);
     if (!Number.isFinite(nextValue) || nextValue < 0) {
       pushToast("Enter a valid progress value.", "error");
       return;
