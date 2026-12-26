@@ -118,7 +118,8 @@ export const coachApi = {
 export const biomarkerApi = {
   list: () => api.get("/biomarkers"),
   create: (payload: Record<string, unknown>) => api.post("/biomarkers", payload),
-  remove: (id: string) => api.delete(`/biomarkers/${id}`),
+  update: (id: string, payload: Record<string, unknown>) => api.put(`/biomarkers/${id}`, payload),
+  remove: (id: string) => api.delete(`/biomarkers/${id}`, { data: { confirmation: "DELETE" } }),
 };
 
 export default api;

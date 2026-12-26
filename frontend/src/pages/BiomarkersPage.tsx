@@ -56,6 +56,8 @@ interface BiomarkerLog {
   patientName?: string;
   labName?: string;
   source?: string;
+  importSource?: string;
+  notes?: string;
   sampleType?: string;
   referenceRangeNotes?: string;
   markerFindings?: Record<string, BiomarkerFinding>;
@@ -65,6 +67,25 @@ function confidencePercent(finding: BiomarkerFinding) {
   return finding.confidencePercent ?? (finding.confidence === "high" ? 95 : finding.confidence === "medium" ? 70 : 35);
 }
 
+function sourceBadge(log: BiomarkerLog) {
+  if (log.importSource) return log.importSource;
+  return log.markerFindings && Object.keys(log.markerFindings).length > 0 ? "Report import" : "Manual entry";
+}
+
+function confidenceBadge(log: BiomarkerLog) {
+  const findings = Object.values(log.markerFindings ?? {}).filter(Boolean) as BiomarkerFinding[];
+  if (findings.length === 0) return null;
+  const lowest = Math.min(...findings.map(confidencePercent));
+  const reviewCount = findings.filter((finding) => finding.reviewRequired).length;
+  return reviewCount > 0
+    ? `OCR confidence from ${lowest}% · ${reviewCount} to review`
+    : `OCR confidence from ${lowest}% · ${findings.length} checked`;
+}
+
+function panelId(log: BiomarkerLog) {
+  return String(log.id || log._id || "");
+}
+
 type BiomarkerForm = Record<BiomarkerKey, string> & {
   date: string;
   collectionTime: string;
@@ -72,6 +93,7 @@ type BiomarkerForm = Record<BiomarkerKey, string> & {
   patientName: string;
   labName: string;
   source: string;
+  importSource: string;
   sampleType: string;
   referenceRangeNotes: string;
   notes: string;
@@ -167,6 +189,7 @@ function createEmptyForm(
     patientName: "",
     labName: "",
     source: "",
+    importSource: "",
     sampleType: "",
     referenceRangeNotes: "",
     notes: "",
@@ -183,6 +206,9 @@ export default function BiomarkersPage() {
   const [reportMessage, setReportMessage] = useState("");
   const [reportSource, setReportSource] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BiomarkerLog | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const reportInputRef = useRef<HTMLInputElement>(null);
   const { pushToast } = useToast();
 
@@ -222,26 +248,39 @@ export default function BiomarkersPage() {
         ? new Date(`${form.date}T${form.collectionTime}`).toISOString()
         : undefined;
 
-      const response = await biomarkerApi.create({
+      const payload = {
         ...values,
         units,
         date: form.date || undefined,
         collectionTime,
         fasting: form.fasting === "true" ? true : form.fasting === "false" ? false : undefined,
         patientName: form.patientName || undefined,
-        labName: form.labName || undefined,
-        source: form.source || undefined,
-        sampleType: form.sampleType || undefined,
-        referenceRangeNotes: form.referenceRangeNotes || undefined,
+        labName: form.labName,
+        source: form.source,
+        importSource: form.importSource || (Object.keys(form.markerFindings).length > 0 ? "Report import" : "Manual entry"),
+        sampleType: form.sampleType,
+        referenceRangeNotes: form.referenceRangeNotes,
         markerFindings: form.markerFindings,
-        notes: form.notes || undefined,
-      });
-      pushToast(response.data?.duplicate ? "This biomarker panel is already saved." : "Lab results logged successfully", response.data?.duplicate ? "info" : "success");
+        notes: form.notes,
+      };
+      const response = editingId
+        ? await biomarkerApi.update(editingId, payload)
+        : await biomarkerApi.create(payload);
+      pushToast(
+        response.data?.duplicate
+          ? "This biomarker panel is already saved."
+          : editingId
+            ? "Lab panel updated"
+            : "Lab results logged successfully",
+        response.data?.duplicate ? "info" : "success",
+      );
       await fetchLogs();
       setIsModalOpen(false);
+      setEditingId(null);
       setForm(createEmptyForm());
-    } catch {
-      pushToast("Failed to log lab results", "error");
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      pushToast(message || "Failed to save lab results", "error");
     } finally {
       setIsSaving(false);
     }
@@ -256,10 +295,12 @@ export default function BiomarkersPage() {
     setIsParsingReport(true);
     try {
       const parsed = await parseBiomarkerReport(file);
+      setEditingId(null);
       setForm({
         ...createEmptyForm(parsed.values, parsed.units, parsed.markerFindings),
         ...parsed.metadata,
-        source: parsed.metadata.labName || file.name,
+        source: file.name,
+        importSource: parsed.source,
       });
       setReportSource(parsed.source);
       setIsModalOpen(true);
@@ -273,7 +314,60 @@ export default function BiomarkersPage() {
   }
 
   function updateFormValue(key: BiomarkerKey, value: string) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      // A hand-corrected value no longer matches the OCR evidence, so its
+      // confidence finding must not keep vouching for it.
+      const markerFindings = { ...current.markerFindings };
+      delete markerFindings[key];
+      return { ...current, [key]: value, markerFindings };
+    });
+  }
+
+  function handleEdit(log: BiomarkerLog) {
+    const values = Object.fromEntries(
+      BIOMARKER_FIELDS.map((field) => [field.key, log[field.key] != null ? String(log[field.key]) : ""]),
+    ) as Record<BiomarkerKey, string>;
+    const date = log.date ? new Date(log.date) : null;
+    const collection = log.collectionTime ? new Date(log.collectionTime) : null;
+    setEditingId(panelId(log));
+    setForm({
+      ...createEmptyForm(values, log.units ?? {}, log.markerFindings ?? {}),
+      date: date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : "",
+      collectionTime: collection && !Number.isNaN(collection.getTime())
+        ? collection.toTimeString().slice(0, 5)
+        : "",
+      fasting: log.fasting === undefined ? "" : String(log.fasting),
+      labName: log.labName ?? "",
+      source: log.source ?? "",
+      importSource: sourceBadge(log),
+      sampleType: log.sampleType ?? "",
+      referenceRangeNotes: log.referenceRangeNotes ?? "",
+      notes: log.notes ?? "",
+    });
+    setReportMessage("");
+    setIsModalOpen(true);
+  }
+
+  function closeForm() {
+    setIsModalOpen(false);
+    setEditingId(null);
+    setForm(createEmptyForm());
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await biomarkerApi.remove(panelId(deleteTarget));
+      if (editingId === panelId(deleteTarget)) closeForm();
+      setDeleteTarget(null);
+      await fetchLogs();
+      pushToast("Lab panel deleted", "success");
+    } catch {
+      pushToast("Failed to delete lab panel", "error");
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
   return (
@@ -315,7 +409,7 @@ export default function BiomarkersPage() {
       </Card>
 
       <div className="mb-6 flex justify-end">
-        <Button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2">
+        <Button onClick={() => { setEditingId(null); setForm(createEmptyForm()); setIsModalOpen(true); }} className="flex items-center gap-2">
           <span className="text-lg leading-none">+</span>
           Log lab results
         </Button>
@@ -323,7 +417,7 @@ export default function BiomarkersPage() {
 
       {isModalOpen && (
         <Card className="editorial-card editorial-card--surface border-app-primary/20 shadow-xl">
-          <h2 className="text-xl font-bold text-app-text mb-2">Add Lab Results</h2>
+          <h2 className="text-xl font-bold text-app-text mb-2">{editingId ? "Edit Lab Panel" : "Add Lab Results"}</h2>
           <p className="mb-6 text-sm leading-6 text-app-text-soft">Use the reference ranges printed on your report. Athlytic stores the values as context and does not diagnose conditions from a single result.</p>
           <form onSubmit={handleSubmit} className="space-y-4">
             {Object.keys(form.markerFindings).length > 0 ? (
@@ -443,10 +537,10 @@ export default function BiomarkersPage() {
               <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional context for this panel" />
             </div>
             <div className="flex justify-end gap-3 mt-4">
-              <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
+              <Button type="button" variant="secondary" onClick={closeForm}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSaving}>{isSaving ? "Saving..." : "Save Results"}</Button>
+              <Button type="submit" disabled={isSaving}>{isSaving ? "Saving..." : editingId ? "Save changes" : "Save Results"}</Button>
             </div>
           </form>
         </Card>
@@ -477,6 +571,16 @@ export default function BiomarkersPage() {
                     {new Date(log.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                   </p>
                   <h3 className="text-lg font-bold text-app-text">Lab Panel</h3>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <span className="rounded-full border border-app-border bg-app-surface-strong px-2.5 py-1 text-[11px] font-bold text-app-text-soft">
+                      {sourceBadge(log)}
+                    </span>
+                    {confidenceBadge(log) ? (
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                        {confidenceBadge(log)}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="space-y-3">
                   {BIOMARKER_FIELDS.map((field) => {
@@ -485,7 +589,16 @@ export default function BiomarkersPage() {
                     return (
                       <div key={field.key} className="flex justify-between items-center border-b border-app-border/40 pb-2">
                         <span className="text-sm text-app-text-soft">{field.label}</span>
-                        <span className="text-sm font-bold text-app-text">{value} {log.units?.[field.key] || field.unit}</span>
+                        <span className="flex items-center gap-2">
+                          {log.markerFindings?.[field.key] ? (
+                            <span className={log.markerFindings[field.key]?.reviewRequired
+                              ? "rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                              : "rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800"}>
+                              {confidencePercent(log.markerFindings[field.key] as BiomarkerFinding)}%
+                            </span>
+                          ) : null}
+                          <span className="text-sm font-bold text-app-text">{value} {log.units?.[field.key] || field.unit}</span>
+                        </span>
                       </div>
                     );
                   })}
@@ -505,12 +618,36 @@ export default function BiomarkersPage() {
                   {log.source ? <p className="pt-2 text-xs text-app-text-soft">Source: {log.source}</p> : null}
                   {log.fasting !== undefined ? <p className="text-xs text-app-text-soft">Fasting: {log.fasting ? "Yes" : "No"}</p> : null}
                   {log.referenceRangeNotes ? <p className="text-xs leading-5 text-app-text-soft">Lab ranges: {log.referenceRangeNotes}</p> : null}
+                  <div className="flex gap-2 pt-3">
+                    <Button type="button" variant="secondary" onClick={() => handleEdit(log)}>Edit panel</Button>
+                    <Button type="button" variant="ghost" onClick={() => setDeleteTarget(log)}>Delete</Button>
+                  </div>
                 </div>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      {deleteTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Confirm biomarker panel deletion">
+          <Card className="editorial-card editorial-card--surface w-full max-w-md">
+            <h2 className="text-lg font-bold text-app-text">Delete this lab panel?</h2>
+            <p className="mt-2 text-sm leading-6 text-app-text-soft">
+              The panel dated {new Date(deleteTarget.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {deleteTarget.labName ? ` from ${deleteTarget.labName}` : ""} and its OCR evidence will be permanently removed. This cannot be undone.
+            </p>
+            <div className="mt-5 flex justify-end gap-3">
+              <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
+                Keep panel
+              </Button>
+              <Button type="button" onClick={() => void handleDelete()} disabled={isDeleting}>
+                {isDeleting ? "Deleting..." : "Delete permanently"}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      ) : null}
     </div>
   );
 }

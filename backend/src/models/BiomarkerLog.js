@@ -50,6 +50,13 @@ const biomarkerLogSchema = new mongoose.Schema(
     patientName: { type: String },
     labName: { type: String },
     source: { type: String },
+    // How the panel entered Athlytic (e.g. "On-device image OCR",
+    // "PDF text extraction", "Manual entry") so the saved card can show an
+    // honest source badge long after import.
+    importSource: { type: String },
+    // Hash of panel date + values; unique per athlete to stop duplicate
+    // imports even under concurrent submits.
+    fingerprint: { type: String },
     sampleType: { type: String },
     units: { type: Object, default: {} },
     markerFindings: { type: Object, default: {} },
@@ -60,5 +67,6 @@ const biomarkerLogSchema = new mongoose.Schema(
 );
 
 biomarkerLogSchema.index({ athleteId: 1, date: -1 });
+biomarkerLogSchema.index({ athleteId: 1, fingerprint: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.models.BiomarkerLog || mongoose.model("BiomarkerLog", biomarkerLogSchema);

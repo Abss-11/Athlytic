@@ -124,3 +124,92 @@ test("biomarker evidence is persisted and malformed evidence is rejected", async
   assert.equal(invalid.status, 400);
   assert.match(JSON.stringify(invalid.body.errors), /confidence/);
 });
+
+test("import source persists, duplicate re-imports are blocked, edit and confirmed delete work", async () => {
+  const unique = Date.now() + 1;
+  const registration = await request(app).post("/api/auth/register").send({
+    name: "Step3 Athlete",
+    email: `step3-${unique}@example.com`,
+    password: "password123",
+    role: "athlete",
+    sport: "Football",
+  });
+  assert.equal(registration.status, 201);
+  const authorization = { Authorization: `Bearer ${registration.body.token}` };
+  const finding = {
+    value: "14.2",
+    unit: "g/dL",
+    observedUnit: "g/dL",
+    sourceSnippet: "Hemoglobin 14.2 g/dL",
+    confidence: "medium",
+    confidencePercent: 70,
+    plausibility: "within_range",
+    reviewRequired: true,
+    reason: "Image OCR requires manual review.",
+  };
+  const panel = {
+    hemoglobin: 14.2,
+    ferritin: 42,
+    date: "2026-12-20",
+    labName: "City Lab",
+    source: "report.png",
+    importSource: "On-device image OCR",
+    markerFindings: { hemoglobin: finding },
+  };
+
+  const saved = await request(app).post("/api/biomarkers").set(authorization).send(panel);
+  assert.equal(saved.status, 201);
+  assert.equal(saved.body.importSource, "On-device image OCR");
+  assert.equal(saved.body.markerFindings.hemoglobin.confidencePercent, 70);
+  assert.equal(Object.hasOwn(saved.body, "fingerprint"), false);
+  const panelId = saved.body.id;
+
+  // Same report re-imported: different lab wording must not create a copy.
+  const reimport = await request(app).post("/api/biomarkers").set(authorization)
+    .send({ ...panel, labName: "City Laboratory Ltd", source: "report-copy.png" });
+  assert.equal(reimport.status, 200);
+  assert.equal(reimport.body.duplicate, true);
+
+  // Same report re-imported with no readable panel date: still a duplicate.
+  const { date: _date, ...dateless } = panel;
+  const datelessReimport = await request(app).post("/api/biomarkers").set(authorization).send(dateless);
+  assert.equal(datelessReimport.status, 200);
+  assert.equal(datelessReimport.body.duplicate, true);
+
+  // Identical values on a genuinely different date are a new panel.
+  const laterPanel = await request(app).post("/api/biomarkers").set(authorization)
+    .send({ ...panel, date: "2026-12-27" });
+  assert.equal(laterPanel.status, 201);
+
+  const listed = await request(app).get("/api/biomarkers").set(authorization);
+  assert.equal(listed.body.length, 2);
+  assert.equal(listed.body[0].importSource, "On-device image OCR");
+
+  // Edit corrects a value and clears a field; OCR source badge survives.
+  const edited = await request(app).put(`/api/biomarkers/${panelId}`).set(authorization)
+    .send({ ...panel, hemoglobin: 14.4, labName: "", markerFindings: {} });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.hemoglobin, 14.4);
+  assert.equal(edited.body.labName, "");
+  assert.equal(edited.body.importSource, "On-device image OCR");
+  assert.deepEqual(edited.body.markerFindings, {});
+
+  // Editing one panel into another panel's date+values is a conflict.
+  const conflict = await request(app).put(`/api/biomarkers/${panelId}`).set(authorization)
+    .send({ ...panel, date: "2026-12-27" });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.body.duplicate, true);
+
+  // Delete requires explicit confirmation.
+  const unconfirmed = await request(app).delete(`/api/biomarkers/${panelId}`).set(authorization);
+  assert.equal(unconfirmed.status, 400);
+  const stillThere = await request(app).get("/api/biomarkers").set(authorization);
+  assert.equal(stillThere.body.length, 2);
+
+  const deleted = await request(app).delete(`/api/biomarkers/${panelId}`).set(authorization)
+    .send({ confirmation: "DELETE" });
+  assert.equal(deleted.status, 204);
+  const afterDelete = await request(app).get("/api/biomarkers").set(authorization);
+  assert.equal(afterDelete.body.length, 1);
+  assert.equal(afterDelete.body[0].id, laterPanel.body.id);
+});
