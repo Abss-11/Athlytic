@@ -41,16 +41,22 @@ function filterByAthlete(records, athleteId) {
 
 router.get("/athlete", protect, async (req, res) => {
   const athleteId = req.user?.sub;
-  const currentUser = await getCurrentUser(req);
+  const recordFilter = { athleteId };
+  // One parallel batch instead of seven sequential round-trips: on a cold
+  // serverless start each awaited query added a full DB latency hop.
+  const [currentUser, scopedGoals, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, biomarkerRecords] =
+    await Promise.all([
+      getCurrentUser(req),
+      listRecords({ model: Goal, fallback: goals, filter: recordFilter }),
+      listRecords({ model: NutritionLog, fallback: nutritionLogs, filter: recordFilter }),
+      listRecords({ model: RunningData, fallback: runningSessions, filter: recordFilter }),
+      listRecords({ model: SleepLog, fallback: sleepLogs, filter: recordFilter }),
+      listRecords({ model: Workout, fallback: workouts, filter: recordFilter }),
+      listRecords({ model: BiomarkerLog, fallback: [], filter: recordFilter }),
+    ]);
   const macroPlan = buildMacroPlan(currentUser?.profile || {});
   const targets = macroPlan.dailyTargets;
-  const recordFilter = { athleteId };
-  const scopedGoals = await listRecords({ model: Goal, fallback: goals, filter: recordFilter });
-  const scopedNutritionLogs = await listRecords({ model: NutritionLog, fallback: nutritionLogs, filter: recordFilter });
-  const scopedRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions, filter: recordFilter });
-  const scopedSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs, filter: recordFilter });
-  const scopedWorkouts = await listRecords({ model: Workout, fallback: workouts, filter: recordFilter });
-  const scopedBiomarkers = dedupeBiomarkerRecords(await listRecords({ model: BiomarkerLog, fallback: [], filter: recordFilter })).sort(
+  const scopedBiomarkers = dedupeBiomarkerRecords(biomarkerRecords).sort(
     (a, b) => new Date(b.date) - new Date(a.date)
   );
   const todayNutritionLogs = filterRecordsForDay(scopedNutritionLogs, 0);
@@ -282,19 +288,19 @@ router.get("/athlete", protect, async (req, res) => {
 
 router.get("/notifications", protect, async (req, res) => {
   const athleteId = req.user?.sub;
-  const currentUser = await getCurrentUser(req);
+  const recordFilter = { athleteId };
+  // Scope in the query (was: load every user's records, filter in memory)
+  // and run the batch in parallel.
+  const [currentUser, scopedSleepLogs, scopedWorkouts, scopedRunningSessions, scopedNutritionLogs, scopedGoals] =
+    await Promise.all([
+      getCurrentUser(req),
+      listRecords({ model: SleepLog, fallback: sleepLogs, filter: recordFilter }),
+      listRecords({ model: Workout, fallback: workouts, filter: recordFilter }),
+      listRecords({ model: RunningData, fallback: runningSessions, filter: recordFilter }),
+      listRecords({ model: NutritionLog, fallback: nutritionLogs, filter: recordFilter }),
+      listRecords({ model: Goal, fallback: goals, filter: recordFilter }),
+    ]);
   const targets = buildMacroPlan(currentUser?.profile || {}).dailyTargets;
-  const liveSleepLogs = await listRecords({ model: SleepLog, fallback: sleepLogs });
-  const liveWorkouts = await listRecords({ model: Workout, fallback: workouts });
-  const liveRunningSessions = await listRecords({ model: RunningData, fallback: runningSessions });
-  const liveNutritionLogs = await listRecords({ model: NutritionLog, fallback: nutritionLogs });
-  const liveGoals = await listRecords({ model: Goal, fallback: goals });
-  
-  const scopedSleepLogs = filterByAthlete(liveSleepLogs, athleteId);
-  const scopedWorkouts = filterByAthlete(liveWorkouts, athleteId);
-  const scopedRunningSessions = filterByAthlete(liveRunningSessions, athleteId);
-  const scopedNutritionLogs = filterByAthlete(liveNutritionLogs, athleteId);
-  const scopedGoals = filterByAthlete(liveGoals, athleteId);
   
   const todaySleepLogs = filterRecordsForDay(scopedSleepLogs, 0);
   const yesterdaySleepLogs = filterRecordsForDay(scopedSleepLogs, -1);
@@ -413,10 +419,16 @@ router.get("/coach", protect, requireRole("coach"), async (req, res) => {
   if (linkedAthletes.length > 0) {
     const { isDatabaseConnected } = require("../config/db");
     if (isDatabaseConnected()) {
-    workoutsList = await Workout.find();
-    runningList = await RunningData.find();
-    sleepList = await SleepLog.find();
-    goalsList = await Goal.find();
+    // Only linked athletes' records, in parallel, lean (was: four
+    // sequential full-collection scans of every user).
+    const athleteIds = linkedAthletes.map(({ athlete }) => String(athlete._id || athlete.id));
+    const scoped = { athleteId: { $in: athleteIds } };
+    [workoutsList, runningList, sleepList, goalsList] = await Promise.all([
+      Workout.find(scoped).lean(),
+      RunningData.find(scoped).lean(),
+      SleepLog.find(scoped).lean(),
+      Goal.find(scoped).lean(),
+    ]);
     } else {
     workoutsList = workouts;
     runningList = runningSessions;

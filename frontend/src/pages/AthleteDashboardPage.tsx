@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { dashboardApi, sleepApi } from "../api/api";
-import BarChartCard from "../components/charts/BarChartCard";
-import LineChartCard from "../components/charts/LineChartCard";
+// Chart.js is the heaviest dashboard dependency; load it after first paint
+// so metrics/readiness render without waiting for chart code.
+const BarChartCard = lazy(() => import("../components/charts/BarChartCard"));
+const LineChartCard = lazy(() => import("../components/charts/LineChartCard"));
+const chartFallback = (
+  <div role="status" aria-label="Loading chart" className="min-h-[320px] animate-pulse rounded-3xl border border-app-border/60 bg-app-surface-soft/70" />
+);
 import {
   AIInsightCard,
   AchievementStrip,
@@ -544,32 +549,32 @@ export default function AthleteDashboardPage() {
       {!isLoading && !dashboardLoadError ? (
       <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="grid gap-6">
-          <LineChartCard
+          <Suspense fallback={chartFallback}><LineChartCard
             title="Weekly workout progress"
             subtitle="Training load across your current seven-day block."
             data={workoutChartData}
             emptyMessage="No workouts logged yet. Log sessions from the Workouts page to see your weekly progress."
-          />
+          /></Suspense>
           <div className="grid gap-6 lg:grid-cols-2">
-            <BarChartCard
+            <Suspense fallback={chartFallback}><BarChartCard
               title="Nutrition trends"
               subtitle="Protein and carb intake through the week."
               data={nutritionChartData}
               emptyMessage="No nutrition data yet. Log meals to populate your macro trends."
-            />
-            <LineChartCard
+            /></Suspense>
+            <Suspense fallback={chartFallback}><LineChartCard
               title="Running performance"
               subtitle="Logged running distance, last seven days."
               data={runningChartData}
               emptyMessage="No runs logged yet. Add a running session to begin tracking performance."
-            />
+            /></Suspense>
           </div>
-          <BarChartCard
+          <Suspense fallback={chartFallback}><BarChartCard
             title="Logged training volume"
             subtitle="Weight lifted in logged workouts, last seven days."
             data={strengthChartData}
             emptyMessage="No strength entries yet. Log workouts with weight lifted to see logged volume."
-          />
+          /></Suspense>
         </div>
 
         <div className="grid gap-6">

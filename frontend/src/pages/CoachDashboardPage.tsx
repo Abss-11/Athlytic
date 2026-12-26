@@ -1,15 +1,9 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { Suspense, lazy, useEffect, useState, useCallback, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import axios from "axios";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
+// Recharts only renders inside an expanded athlete's performance tab; keep
+// it out of the coach page's initial download.
+const CoachRunningChart = lazy(() => import("../components/charts/CoachRunningChart"));
 import { dashboardApi, coachApi } from "../api/api";
 import { useToast } from "../context/ToastContext";
 import PageHeader from "../components/layout/PageHeader";
@@ -538,21 +532,7 @@ export default function CoachDashboardPage() {
                                   <p className="text-xs text-app-text-soft italic">No running sessions recorded.</p>
                                 ) : (
                                   <div className="h-[140px] bg-slate-950/20 p-2 rounded-2xl border border-app-border/30">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                      <BarChart
-                                        data={performanceData.running.map((r, idx) => ({
-                                          name: r.loggedAt ? new Date(r.loggedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : `Run ${idx + 1}`,
-                                          km: r.distanceKm,
-                                        }))}
-                                        margin={{ top: 5, right: 5, left: -25, bottom: 5 }}
-                                      >
-                                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.05)" vertical={false} />
-                                        <XAxis dataKey="name" tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} />
-                                        <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} tickLine={false} />
-                                        <Tooltip />
-                                        <Bar dataKey="km" fill="#4c80ff" radius={[4, 4, 0, 0]} />
-                                      </BarChart>
-                                    </ResponsiveContainer>
+                                    <Suspense fallback={<div role="status" aria-label="Loading chart" className="h-full animate-pulse rounded-xl bg-app-surface-soft/70" />}><CoachRunningChart runs={performanceData.running} /></Suspense>
                                   </div>
                                 )}
                               </div>

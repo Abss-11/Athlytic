@@ -22,6 +22,7 @@ const biomarkerRoutes = require("./routes/biomarkerRoutes");
 
 const app = express();
 app.disable("x-powered-by");
+app.set("etag", "strong");
 // Vercel terminates the request before it reaches Express. Trust its single
 // proxy hop so rate limiting can safely derive the client IP from forwarded headers.
 app.set("trust proxy", 1);
@@ -48,6 +49,12 @@ app.use(
   })
 );
 app.use(express.json({ limit: "1mb" }));
+// Authenticated reads: private + revalidate lets browsers use ETag 304s
+// instead of re-downloading unchanged payloads; never shared-cached.
+app.use("/api", (req, res, next) => {
+  if (req.method === "GET") res.setHeader("Cache-Control", "private, no-cache");
+  next();
+});
 app.use(express.urlencoded({ extended: false }));
 
 const authLimiter = rateLimit({

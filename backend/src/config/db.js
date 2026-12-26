@@ -87,9 +87,15 @@ async function connectDatabase() {
       minPoolSize: 0,
       serverApi: { version: "1" },
     })
-    .then(async () => {
+    .then(() => {
       console.log("Connected to MongoDB");
-      await ensureIndexes();
+      // Index creation is maintenance, not request work: awaiting it made
+      // every cold start pay 11 createIndexes round-trips before the first
+      // response. Indexes already exist in production; ensure them in the
+      // background so the first request only pays the connection itself.
+      ensureIndexes().catch((error) => {
+        console.error(`Background index check failed: ${error.message || error}`);
+      });
       return true;
     })
     .catch((error) => {

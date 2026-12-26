@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { runningApi } from "../api/api";
 import PageHeader from "../components/layout/PageHeader";
@@ -10,11 +10,19 @@ import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
-import {
-  RechartsDistanceCard,
-  RechartsPaceCard,
-  RechartsSpeedCard,
-} from "../components/charts/RechartsRunningCharts";
+// Recharts is ~370KB; the run list/summary must paint before it downloads.
+const RechartsDistanceCard = lazy(() =>
+  import("../components/charts/RechartsRunningCharts").then((m) => ({ default: m.RechartsDistanceCard }))
+);
+const RechartsPaceCard = lazy(() =>
+  import("../components/charts/RechartsRunningCharts").then((m) => ({ default: m.RechartsPaceCard }))
+);
+const RechartsSpeedCard = lazy(() =>
+  import("../components/charts/RechartsRunningCharts").then((m) => ({ default: m.RechartsSpeedCard }))
+);
+const runningChartFallback = (
+  <div role="status" aria-label="Loading chart" className="min-h-[280px] animate-pulse rounded-3xl border border-app-border/60 bg-app-surface-soft/70" />
+);
 
 type RunningLog = {
   id: string;
@@ -428,9 +436,9 @@ export default function RunningPage() {
 
       {/* Progress Charts Section */}
       {isLoadingRuns ? <SectionSkeleton label="Loading running charts" className="mt-6" /> : <section className="mt-6 grid gap-6 md:grid-cols-3">
-        <RechartsDistanceCard sessions={sessions} />
-        <RechartsPaceCard sessions={sessions} />
-        <RechartsSpeedCard sessions={sessions} />
+        <Suspense fallback={runningChartFallback}><RechartsDistanceCard sessions={sessions} /></Suspense>
+        <Suspense fallback={runningChartFallback}><RechartsPaceCard sessions={sessions} /></Suspense>
+        <Suspense fallback={runningChartFallback}><RechartsSpeedCard sessions={sessions} /></Suspense>
       </section>}
     </div>
   );

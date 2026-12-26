@@ -1,5 +1,4 @@
 const express = require("express");
-const PDFDocument = require("pdfkit");
 const { protect } = require("../middleware/auth");
 const NutritionLog = require("../models/NutritionLog");
 const RunningData = require("../models/RunningData");
@@ -300,17 +299,13 @@ async function buildWeeklyReportPayload(req) {
   const macroPlan = buildMacroPlan(currentUser?.profile || {});
   const targets = macroPlan.dailyTargets;
 
-  const [liveNutritionLogs, liveRunningSessions, liveSleepLogs, liveWorkouts] = await Promise.all([
-    listRecords({ model: NutritionLog, fallback: nutritionLogs }),
-    listRecords({ model: RunningData, fallback: runningSessions }),
-    listRecords({ model: SleepLog, fallback: sleepLogs }),
-    listRecords({ model: Workout, fallback: workouts }),
+  const recordFilter = { athleteId };
+  const [scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts] = await Promise.all([
+    listRecords({ model: NutritionLog, fallback: nutritionLogs, filter: recordFilter }),
+    listRecords({ model: RunningData, fallback: runningSessions, filter: recordFilter }),
+    listRecords({ model: SleepLog, fallback: sleepLogs, filter: recordFilter }),
+    listRecords({ model: Workout, fallback: workouts, filter: recordFilter }),
   ]);
-
-  const scopedNutritionLogs = filterByAthlete(liveNutritionLogs, athleteId);
-  const scopedRunningSessions = filterByAthlete(liveRunningSessions, athleteId);
-  const scopedSleepLogs = filterByAthlete(liveSleepLogs, athleteId);
-  const scopedWorkouts = filterByAthlete(liveWorkouts, athleteId);
 
   const weekOffsets = [0, -1, -2, -3];
   const weeklyReports = weekOffsets.map((offset) =>
@@ -562,6 +557,9 @@ router.get("/weekly/pdf", protect, async (req, res) => {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="athlytic-weekly-report-${fileDate}.pdf"`);
 
+    // Lazy: pdfkit is heavy and only the PDF download needs it; keeping it
+    // out of module load trims every cold start.
+    const PDFDocument = require("pdfkit");
     const doc = new PDFDocument({ size: "A4", margin: 44 });
     doc.pipe(res);
 

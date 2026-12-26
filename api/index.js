@@ -12,7 +12,8 @@ module.exports = async (req, res) => {
     req.url = req.url === "/" ? "/api" : `/api${req.url}`;
   }
 
-  if (!connectDatabase.isDatabaseConnected()) {
+  const isRootProbe = req.method === "GET" && (req.url === "/api" || req.url === "/api/");
+  if (!isRootProbe && !connectDatabase.isDatabaseConnected()) {
     await connectDatabase();
   }
   return app(req, res);

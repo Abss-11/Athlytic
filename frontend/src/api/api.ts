@@ -41,6 +41,56 @@ api.interceptors.response.use((r)=>r,async (error)=>{
   }
   if(error?.response?.status===401 && !String(error.config?.url||"").includes("/auth/login")){ window.localStorage.removeItem("athlytic-token"); window.localStorage.removeItem("athlytic-user"); if(window.location.pathname!=="/login") window.location.assign("/login"); } return Promise.reject(error); });
 
+
+// --- Read cache -----------------------------------------------------------
+// Navigating between sections remounted pages that refetched identical data,
+// and shell + page often requested the same endpoint together. Cache GETs
+// briefly, dedupe in-flight duplicates, and drop everything on any mutation
+// so writes are never followed by stale reads. Short TTLs on coach/goal
+// surfaces keep externally-assigned goals appearing within seconds.
+type CachedRead = { expiresAt: number; data: unknown; status: number; headers: unknown };
+const readCache = new Map<string, CachedRead>();
+const inFlightReads = new Map<string, Promise<unknown>>();
+
+export function clearApiReadCache() {
+  readCache.clear();
+  inFlightReads.clear();
+}
+
+function readTtlMs(url: string): number {
+  if (url.startsWith("/auth/") || url.includes("/export") || url.includes("/pdf") || url.includes("/coach/invites/")) return 0;
+  if (url.startsWith("/dashboard/notifications")) return 30000;
+  if (url.startsWith("/dashboard") || url.startsWith("/coach") || url.startsWith("/goals")) return 5000;
+  return 20000;
+}
+
+const rawGet = api.get.bind(api);
+api.get = ((url: string, config?: Record<string, unknown>) => {
+  const ttl = readTtlMs(url);
+  const isBlob = (config as { responseType?: string } | undefined)?.responseType === "blob";
+  if (!ttl || isBlob) return rawGet(url, config as never);
+  const token = window.localStorage.getItem("athlytic-token") || "";
+  const key = `${token.slice(-24)}|${url}|${JSON.stringify(config?.params || {})}|${JSON.stringify(config?.headers || {})}`;
+  const hit = readCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) {
+    return Promise.resolve({ data: structuredClone(hit.data), status: hit.status, headers: hit.headers, config, statusText: "OK" });
+  }
+  const pending = inFlightReads.get(key);
+  if (pending) return pending.then((r) => { const res = r as { data: unknown }; return { ...(r as object), data: structuredClone(res.data) }; });
+  const request = rawGet(url, config as never).then((response) => {
+    readCache.set(key, { expiresAt: Date.now() + ttl, data: structuredClone(response.data), status: response.status, headers: response.headers });
+    return response;
+  }).finally(() => inFlightReads.delete(key));
+  inFlightReads.set(key, request as Promise<unknown>);
+  return request;
+}) as typeof api.get;
+
+for (const method of ["post", "put", "patch", "delete"] as const) {
+  const raw = api[method].bind(api) as (...args: unknown[]) => Promise<unknown>;
+  (api as unknown as Record<string, unknown>)[method] = (...args: unknown[]) =>
+    raw(...args).then((response) => { clearApiReadCache(); return response; });
+}
+
 export const authApi = {
   login: (payload: { email: string; password: string; role: string }) => api.post("/auth/login", { ...payload, email: payload.email.trim().toLowerCase() }),
   register: (payload: { name: string; email: string; password: string; role: string; sport?: string }) =>
@@ -62,8 +112,8 @@ export const profileApi = {
 };
 
 export const dashboardApi = {
-  getAthleteDashboard: () => api.get("/dashboard/athlete", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
-  getCoachDashboard: () => api.get("/dashboard/coach", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
+  getAthleteDashboard: () => api.get("/dashboard/athlete"),
+  getCoachDashboard: () => api.get("/dashboard/coach"),
   getNotifications: () => api.get("/dashboard/notifications"),
 };
 
@@ -100,7 +150,7 @@ export const sleepApi = {
 };
 
 export const goalApi = {
-  list: () => api.get("/goals", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
+  list: () => api.get("/goals"),
   create: (payload: Record<string, unknown>) => api.post("/goals", payload),
   updateProgress: (id: string, currentValue: number) => api.put(`/goals/${id}/progress`, { currentValue }),
 };
@@ -111,7 +161,7 @@ export const communityApi = {
 };
 
 export const reportsApi = {
-  getWeeklyReports: () => api.get("/reports/weekly", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
+  getWeeklyReports: () => api.get("/reports/weekly"),
   downloadWeeklyPdf: () => api.get("/reports/weekly/pdf", { responseType: "blob" }),
 };
 
@@ -120,8 +170,8 @@ export const integrationApi = {
 };
 
 export const coachApi = {
-  getAthletes: () => api.get("/coach/athletes", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
-  getLinks: () => api.get("/coach/links", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
+  getAthletes: () => api.get("/coach/athletes"),
+  getLinks: () => api.get("/coach/links"),
   createInvite: (payload: { athleteEmail: string; permissions: Record<string, boolean> }) => api.post("/coach/invites", payload),
   resendInvite: (linkId: string) => api.post(`/coach/links/${linkId}/resend`),
   revokeLink: (linkId: string) => api.post(`/coach/links/${linkId}/revoke`),
@@ -135,8 +185,7 @@ export const coachApi = {
   revokeAthleteLink: (linkId: string) => api.post(`/coach/athlete-links/${linkId}/revoke`),
   updateNotes: (athleteId: string, notes: string) => api.put(`/coach/athletes/${athleteId}/notes`, { notes }),
   getAthletePerformance: (athleteId: string, viewId?: string) => api.get(`/coach/athletes/${athleteId}/performance`, {
-    params: { _ts: Date.now() },
-    headers: { "Cache-Control": "no-cache", ...(viewId ? { "X-Coach-View-Id": viewId } : {}) },
+    headers: { ...(viewId ? { "X-Coach-View-Id": viewId } : {}) },
   }),
   assignGoal: (athleteId: string, goalPayload: Record<string, unknown>) => api.post(`/coach/athletes/${athleteId}/goals`, goalPayload),
   updateFeedback: (athleteId: string, feedback: string) => api.put(`/coach/athletes/${athleteId}/feedback`, { feedback }),
