@@ -7,3 +7,8 @@ backend/.env
 npm-debug.log*
 .vercel
 .env*.local
+
+# Database backups contain user/health data - never commit
+*.archive
+*.archive.gz
+athlytic-backups/
