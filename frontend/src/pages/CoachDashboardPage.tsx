@@ -62,9 +62,11 @@ type PerformanceRun = {
 type PerformanceWorkout = {
   id?: string;
   _id?: string;
-  name: string;
+  focus?: string;
+  name?: string;
+  bodyRegion?: string;
+  category?: string;
   durationMinutes: number;
-  category: string;
 };
 
 type PerformanceNutrition = {
@@ -560,10 +562,10 @@ export default function CoachDashboardPage() {
                                       {performanceData.workouts.slice(-3).map((w) => (
                                         <div key={w._id || w.id} className="bg-slate-950/20 p-2 rounded-xl border border-app-border/20 text-xs">
                                           <div className="flex justify-between font-semibold">
-                                            <span>{w.name}</span>
+                                            <span>{w.focus || w.name || "Workout"}</span>
                                             <span className="text-app-primary">{w.durationMinutes} min</span>
                                           </div>
-                                          <p className="text-app-text-soft text-[10px] mt-1 capitalize">Category: {w.category}</p>
+                                          <p className="text-app-text-soft text-[10px] mt-1 capitalize">Category: {w.bodyRegion || w.category || "General"}</p>
                                         </div>
                                       ))}
                                     </div>

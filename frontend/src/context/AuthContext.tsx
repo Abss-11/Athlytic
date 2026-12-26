@@ -62,7 +62,11 @@ function readStoredUser() {
   }
 
   try {
-    return JSON.parse(storedUser) as AuthUser;
+    const parsed = JSON.parse(storedUser) as AuthUser;
+    // Recover sessions stored before profile responses carried isDemo:
+    // reserved demo emails must keep the banner across nav/reload.
+    if (parsed.isDemo === undefined && /@athlytic\.demo$/i.test(parsed.email || "")) parsed.isDemo = true;
+    return parsed;
   } catch {
     window.localStorage.removeItem("athlytic-user");
     window.localStorage.removeItem("athlytic-token");
@@ -86,6 +90,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const demoLogin = useCallback(async (role: UserRole) => {
+    // Re-entering the demo already open needs no reseed POST (which could
+    // rate-limit/error); the existing read-only session is still valid.
+    if (user?.isDemo && user.role === role && token) {
+      try {
+        const payload = JSON.parse(window.atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        if (!payload.exp || payload.exp * 1000 > Date.now() + 30000) return;
+      } catch { /* fall through to fresh demo entry */ }
+    }
     const response = await authApi.demo(role);
     const nextUser = response.data.user as AuthUser;
     const nextToken = response.data.token as string;
@@ -93,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(nextToken);
     window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
     window.localStorage.setItem("athlytic-token", nextToken);
-  }, []);
+  }, [token, user]);
 
   const register = useCallback(
     async (payload: { name: string; email: string; password: string; role: UserRole; sport?: string }) => {
@@ -120,8 +132,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const replaceUser = useCallback((nextUser: AuthUser) => {
-    setUser(nextUser);
-    window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
+    // Never let a partial profile payload strip demo identity (banner loss).
+    const merged = nextUser.isDemo === undefined && /@athlytic\.demo$/i.test(nextUser.email || "")
+      ? { ...nextUser, isDemo: true }
+      : nextUser;
+    setUser(merged);
+    window.localStorage.setItem("athlytic-user", JSON.stringify(merged));
   }, []);
 
   const logout = useCallback(() => {

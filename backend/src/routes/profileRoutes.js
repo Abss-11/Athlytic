@@ -94,6 +94,7 @@ function toPublicUser(user, activeRole = user.role) {
     email: user.email,
     role: activeRole,
     roles: Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role],
+    isDemo: Boolean(user.isDemo),
     profile: user.profile || {},
     createdAt: user.createdAt,
     lastLoginAt: user.lastLoginAt,

@@ -237,6 +237,7 @@ export default function AppShell() {
               <NavLink
                 key={item.path}
                 to={item.path}
+                end={item.path === "/coach"}
                 className={({ isActive }) =>
                   `group flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
                     isActive
@@ -382,6 +383,7 @@ export default function AppShell() {
                   <NavLink
                     key={item.path}
                     to={item.path}
+                    end={item.path === "/coach"}
                     className={({ isActive }) =>
                       `focus-ring shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
                         isActive
@@ -446,6 +448,7 @@ export default function AppShell() {
             <NavLink
               key={item.label}
               to={item.path}
+              end={item.path === "/coach"}
               className={({ isActive }) =>
                 `focus-ring flex min-h-11 min-w-0 items-center justify-center truncate rounded-2xl px-1 py-3 text-center text-[11px] font-semibold transition ${
                   isActive ? "bg-app-primary/14 text-app-primary" : "text-app-text-soft"

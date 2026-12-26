@@ -53,6 +53,9 @@ test("demo athlete and coach are rich, read-only and reset-safe", async () => {
   assert.equal(biomarkers.body.length, 2);
   assert.equal(reports.status, 200);
 
+  const profile = await athlete.get("/api/profile/me");
+  assert.equal(profile.status, 200);
+  assert.equal(profile.body.user.isDemo, true);
   const blockedWrite = await athlete.post("/api/nutrition").send({ mealName: "Should not save", protein: 10, carbs: 10, fats: 5 });
   assert.equal(blockedWrite.status, 403);
   assert.match(blockedWrite.body.message, /read-only/);
@@ -80,6 +83,7 @@ test("demo athlete and coach are rich, read-only and reset-safe", async () => {
   const fullPerformance = await coach.get(`/api/coach/athletes/${mainAthlete.id}/performance`);
   assert.equal(fullPerformance.status, 200);
   assert.ok(fullPerformance.body.workouts.length >= 8);
+  assert.ok(fullPerformance.body.workouts.every((w) => w.focus && w.bodyRegion));
   assert.ok(fullPerformance.body.nutrition.length >= 42);
   assert.equal(fullPerformance.body.biomarkers.length, 2);
   assert.match(fullPerformance.body.athlete.profile.medicalNotes, /Demo medical note/);
