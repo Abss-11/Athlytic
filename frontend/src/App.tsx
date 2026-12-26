@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./components/layout/AppShell";
+import { useAuth } from "./context/AuthContext";
+import type { UserRole } from "./types";
 
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -33,6 +35,14 @@ function DocumentTitle({ title, children }: { title: string; children: ReactNode
   return children;
 }
 
+
+function WorkspaceGuard({ role, children }: { role: UserRole; children: ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
+  if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
+  if (user.role !== role) return <Navigate to={user.role === "coach" ? "/coach" : "/dashboard"} replace />;
+  return children;
+}
+
 export default function App() {
   return (
     <Suspense
@@ -57,18 +67,18 @@ export default function App() {
         <Route path="/coach-consent" element={<DocumentTitle title="Coach consent | Athlytic"><CoachConsentPage /></DocumentTitle>} />
 
         <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<DocumentTitle title="Dashboard | Athlytic"><AthleteDashboardPage /></DocumentTitle>} />
-          <Route path="/onboarding" element={<DocumentTitle title="Onboarding | Athlytic"><OnboardingPage /></DocumentTitle>} />
-          <Route path="/coach" element={<DocumentTitle title="Coach portal | Athlytic"><CoachDashboardPage /></DocumentTitle>} />
-          <Route path="/coach/pilot" element={<DocumentTitle title="Coach Invite Pilot | Athlytic"><CoachPilotPage /></DocumentTitle>} />
-          <Route path="/nutrition" element={<DocumentTitle title="Nutrition | Athlytic"><NutritionPage /></DocumentTitle>} />
-          <Route path="/workouts" element={<DocumentTitle title="Workouts | Athlytic"><WorkoutPage /></DocumentTitle>} />
-          <Route path="/running" element={<DocumentTitle title="Running | Athlytic"><RunningPage /></DocumentTitle>} />
-          <Route path="/goals" element={<DocumentTitle title="Goals | Athlytic"><GoalsPage /></DocumentTitle>} />
+          <Route path="/dashboard" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Dashboard | Athlytic"><AthleteDashboardPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/onboarding" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Onboarding | Athlytic"><OnboardingPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/coach" element={<WorkspaceGuard role="coach"><DocumentTitle title="Coach portal | Athlytic"><CoachDashboardPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/coach/pilot" element={<WorkspaceGuard role="coach"><DocumentTitle title="Coach Invite Pilot | Athlytic"><CoachPilotPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/nutrition" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Nutrition | Athlytic"><NutritionPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/workouts" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Workouts | Athlytic"><WorkoutPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/running" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Running | Athlytic"><RunningPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/goals" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Goals | Athlytic"><GoalsPage /></DocumentTitle></WorkspaceGuard>} />
           <Route path="/profile" element={<DocumentTitle title="Profile | Athlytic"><ProfilePage /></DocumentTitle>} />
-          <Route path="/reports" element={<DocumentTitle title="Reports | Athlytic"><ReportsPage /></DocumentTitle>} />
-          <Route path="/integrations" element={<DocumentTitle title="Integrations | Athlytic"><IntegrationsPage /></DocumentTitle>} />
-          <Route path="/biomarkers" element={<DocumentTitle title="Biomarkers | Athlytic"><BiomarkersPage /></DocumentTitle>} />
+          <Route path="/reports" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Reports | Athlytic"><ReportsPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/integrations" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Integrations | Athlytic"><IntegrationsPage /></DocumentTitle></WorkspaceGuard>} />
+          <Route path="/biomarkers" element={<WorkspaceGuard role="athlete"><DocumentTitle title="Biomarkers | Athlytic"><BiomarkersPage /></DocumentTitle></WorkspaceGuard>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -40,6 +40,8 @@ export default function AppShell() {
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showQuickLog, setShowQuickLog] = useState(false);
+  const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
+  const [switchError, setSwitchError] = useState("");
   const notifRef = useRef<HTMLDivElement>(null);
 
   const [showReportModal, setShowReportModal] = useState(false);
@@ -259,16 +261,26 @@ export default function AppShell() {
           </nav>
 
           {hasCoachWorkspace && hasAthleteWorkspace ? (
+            <div>
             <Button
               variant="secondary"
               className="w-full"
+              disabled={isSwitchingWorkspace}
               onClick={() => {
+                if (isSwitchingWorkspace) return;
                 const nextRole = user?.role === "coach" ? "athlete" : "coach";
-                void switchRole(nextRole).then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"));
+                setIsSwitchingWorkspace(true);
+                setSwitchError("");
+                void switchRole(nextRole)
+                  .then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"))
+                  .catch(() => setSwitchError("Could not switch workspace. Please try again."))
+                  .finally(() => setIsSwitchingWorkspace(false));
               }}
             >
-              {user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
+              {isSwitchingWorkspace ? "Switching workspace..." : user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
             </Button>
+            {switchError ? <p role="alert" className="mt-2 text-sm text-app-danger">{switchError}</p> : null}
+            </div>
           ) : null}
 
           <div className="mt-auto rounded-3xl border border-app-border/70 bg-app-surface-strong/80 p-5">

@@ -100,12 +100,12 @@ export default function LoginPage() {
           <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-app-text">Email address</label>
-              <Input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+              <Input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => { setEmail(event.target.value); setError(""); }} />
             </div>
             <div>
               <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-app-text">Password</label>
               <div className="relative">
-                <Input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} className="pr-20" />
+                <Input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => { setPassword(event.target.value); setError(""); }} className="pr-20" />
                 <button type="button" onClick={() => setShowPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-app-primary">
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -114,7 +114,7 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-3 rounded-3xl bg-app-surface-strong/70 p-1.5">
             <button
               type="button"
-              onClick={() => setRole("athlete")}
+              onClick={() => { setRole("athlete"); setError(""); }}
               className={`focus-ring rounded-2xl px-4 py-3 text-sm font-semibold transition ${
                 role === "athlete" ? "bg-app-primary text-white shadow-lift" : "text-app-text-soft hover:text-app-text"
               }`}
@@ -123,7 +123,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => setRole("coach")}
+              onClick={() => { setRole("coach"); setError(""); }}
               className={`focus-ring rounded-2xl px-4 py-3 text-sm font-semibold transition ${
                 role === "coach" ? "bg-app-accent text-slate-950 shadow-lift" : "text-app-text-soft hover:text-app-text"
               }`}
@@ -131,7 +131,7 @@ export default function LoginPage() {
               Coach
             </button>
           </div>
-          {error ? <p className="text-sm text-app-danger">{error}</p> : null}
+          {error ? <p role="alert" className="text-sm text-app-danger">{error}</p> : null}
           <Button className="w-full" disabled={isSubmitting}>
             {isSubmitting ? "Logging in..." : "Log in"}
           </Button>
