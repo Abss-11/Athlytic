@@ -46,6 +46,14 @@ test("demo athlete and coach are rich, read-only and reset-safe", async () => {
   ]);
   assert.ok(nutrition.body.length >= 42);
   assert.ok(workouts.body.length >= 8);
+  for (const workout of workouts.body) {
+    const sets = workout.exercises.reduce((sum, e) => sum + e.sets, 0);
+    const setWeight = workout.exercises.reduce((sum, e) => sum + e.sets * e.weightLifted, 0);
+    assert.equal(workout.averageSetWeightKg, Math.round((setWeight / sets) * 100) / 100);
+  }
+  const workoutSummary = await athlete.get("/api/workouts/summary");
+  const latestWorkout = [...workouts.body].sort((a, b) => new Date(b.loggedAt) - new Date(a.loggedAt))[0];
+  assert.equal(workoutSummary.body.today.avgSetWeightKg, latestWorkout.averageSetWeightKg);
   assert.ok(running.body.length >= 8);
   assert.ok(sleep.body.length >= 14);
   assert.ok(goals.body.goals.length >= 4);

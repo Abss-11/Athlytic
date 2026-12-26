@@ -6,6 +6,7 @@ import Input from "../components/ui/Input";
 import PageHeader from "../components/layout/PageHeader";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { parseBiomarkerReport } from "../lib/biomarkerReportParser";
 import type { BiomarkerFinding, BiomarkerKey } from "../lib/biomarkerReportParser";
 import { extractApiErrorMessage } from "../lib/validation";
@@ -212,6 +213,8 @@ export default function BiomarkersPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const reportInputRef = useRef<HTMLInputElement>(null);
   const { pushToast } = useToast();
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
 
   const [form, setForm] = useState<BiomarkerForm>(() => createEmptyForm());
 
@@ -620,10 +623,12 @@ export default function BiomarkersPage() {
                   {log.source ? <p className="pt-2 text-xs text-app-text-soft">Source: {log.source}</p> : null}
                   {log.fasting !== undefined ? <p className="text-xs text-app-text-soft">Fasting: {log.fasting ? "Yes" : "No"}</p> : null}
                   {log.referenceRangeNotes ? <p className="text-xs leading-5 text-app-text-soft">Lab ranges: {log.referenceRangeNotes}</p> : null}
+                  {!isDemo ? (
                   <div className="flex gap-2 pt-3">
                     <Button type="button" variant="secondary" onClick={() => handleEdit(log)}>Edit panel</Button>
                     <Button type="button" variant="ghost" onClick={() => setDeleteTarget(log)}>Delete</Button>
                   </div>
+                  ) : null}
                 </div>
               </div>
             </Card>

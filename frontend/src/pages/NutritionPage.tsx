@@ -8,6 +8,7 @@ import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 
 type NutritionEntry = {
@@ -71,6 +72,8 @@ function isSameIndiaDay(value: string | undefined, reference = new Date()) {
 
 export default function NutritionPage() {
   const { pushToast } = useToast();
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const [form, setForm] = useState<NutritionFormState>(initialForm);
   const [entries, setEntries] = useState<Array<{ label: string; consumed: number; target: number; yesterday: number; unit: string }>>([]);
   const [nutritionLogs, setNutritionLogs] = useState<NutritionEntry[]>([]);
@@ -386,6 +389,7 @@ export default function NutritionPage() {
                         {entry.calories} kcal · {entry.protein}P / {entry.carbs}C / {entry.fats}F
                       </p>
                     </div>
+                    {!isDemo ? (
                     <div className="flex gap-2">
                       <Button type="button" variant="ghost" onClick={() => handleEdit(entry)}>
                         Edit
@@ -394,6 +398,7 @@ export default function NutritionPage() {
                         Delete
                       </Button>
                     </div>
+                    ) : null}
                   </div>
                 </div>
               ))

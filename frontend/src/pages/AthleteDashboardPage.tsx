@@ -41,6 +41,7 @@ type SleepEntry = {
 export default function AthleteDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { pushToast } = useToast();
   const [stats, setStats] = useState<StatCardData[]>([
     { label: "Protein intake", value: "0g / target not set", delta: "Complete your profile to set a target", tone: "neutral" },
@@ -696,6 +697,7 @@ export default function AthleteDashboardPage() {
                         <p className="font-semibold text-app-text">{entry.hours} hrs</p>
                         <p className="text-xs text-app-text-soft">{entry.loggedAt || entry.createdAt ? new Date(entry.loggedAt || entry.createdAt || "").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " · " : ""}{entry.note || "No note"}</p>
                       </div>
+                      {!isDemo ? (
                       <div className="flex gap-2">
                         <Button type="button" variant="ghost" onClick={() => handleEditSleep(entry)}>
                           Edit
@@ -704,6 +706,7 @@ export default function AthleteDashboardPage() {
                           Delete
                         </Button>
                       </div>
+                      ) : null}
                     </div>
                   </div>
                 ))}

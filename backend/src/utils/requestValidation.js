@@ -443,6 +443,7 @@ function validateWorkoutInput(raw = {}, { partial = false } = {}) {
           return Math.max(maxValue, entry.weightLifted);
         }, 0);
         const totalSetWeightKg = exercises.reduce((sum, entry) => sum + entry.sets * entry.weightLifted, 0);
+        const totalLoadKg = exercises.reduce((sum, entry) => sum + (Array.isArray(entry.setLogs) && entry.setLogs.length > 0 ? entry.setLogs.reduce((setSum, setLog) => setSum + setLog.reps * setLog.weightLifted, 0) : entry.sets * entry.reps * entry.weightLifted), 0);
         const averageSetWeightKg = totalSets > 0 ? totalSetWeightKg / totalSets : 0;
         const uniqueRegions = [...new Set(exercises.map((entry) => entry.bodyRegion).filter(Boolean))];
 
@@ -450,7 +451,7 @@ function validateWorkoutInput(raw = {}, { partial = false } = {}) {
         data.sets = totalSets;
         data.reps = Math.round((totalReps + Number.EPSILON) * 100) / 100;
         data.weightLifted = Math.round((heaviestLift + Number.EPSILON) * 100) / 100;
-        data.totalLoadKg = Math.round((averageSetWeightKg + Number.EPSILON) * 100) / 100;
+        data.totalLoadKg = Math.round((totalLoadKg + Number.EPSILON) * 100) / 100;
         data.averageSetWeightKg = Math.round((averageSetWeightKg + Number.EPSILON) * 100) / 100;
 
         if (data.bodyRegion === undefined) {
@@ -493,7 +494,7 @@ function validateWorkoutInput(raw = {}, { partial = false } = {}) {
   }
 
   if (!hasExercises && data.weightLifted !== undefined && data.sets !== undefined && data.reps !== undefined) {
-    data.totalLoadKg = Math.round((data.weightLifted + Number.EPSILON) * 100) / 100;
+    data.totalLoadKg = Math.round((data.sets * data.reps * data.weightLifted + Number.EPSILON) * 100) / 100;
     data.averageSetWeightKg = Math.round((data.weightLifted + Number.EPSILON) * 100) / 100;
   }
 

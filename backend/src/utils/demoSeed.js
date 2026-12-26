@@ -237,7 +237,7 @@ function buildAthleteRecords(athlete, coachId, variant = 0) {
       reps: exerciseRecords[0].reps,
       weightLifted: Math.max(...exerciseRecords.map((exercise) => exercise.weightLifted)),
       totalLoadKg,
-      averageSetWeightKg: Math.round(totalLoadKg / Math.max(1, exerciseRecords.reduce((sum, exercise) => sum + exercise.sets * exercise.reps, 0))),
+      averageSetWeightKg: Math.round((exerciseRecords.reduce((sum, exercise) => sum + exercise.sets * exercise.weightLifted, 0) / Math.max(1, exerciseRecords.reduce((sum, exercise) => sum + exercise.sets, 0))) * 100) / 100,
       durationMinutes,
       intensity,
       exercises: exerciseRecords,

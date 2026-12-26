@@ -8,6 +8,7 @@ import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 import {
   RechartsDistanceCard,
@@ -82,6 +83,8 @@ function parsePaceToDecimal(paceStr: string): number {
 
 export default function RunningPage() {
   const { pushToast } = useToast();
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const [form, setForm] = useState<RunningForm>(initialForm);
 
   const autoCalculatePace = (distanceVal: string, durationVal: string) => {
@@ -403,6 +406,7 @@ export default function RunningPage() {
                         Pace {session.pace} · Speed {calculateSpeed(session.distanceKm, session.durationMinutes)} km/h · VO2 max {session.vo2Max}
                       </p>
                     </div>
+                    {!isDemo ? (
                     <div className="flex gap-2">
                       <Button type="button" variant="ghost" onClick={() => handleEdit(session)}>
                         Edit
@@ -411,6 +415,7 @@ export default function RunningPage() {
                         Delete
                       </Button>
                     </div>
+                    ) : null}
                   </div>
                 </div>
               ))

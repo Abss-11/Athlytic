@@ -437,7 +437,7 @@ export default function ProfilePage() {
             <p className="mt-2 text-sm leading-6 text-app-text-soft">Download the records Athlytic stores for your account, or permanently delete the account and its owned records.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <Button type="button" variant="secondary" onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? "Preparing export..." : "Export my data"}</Button>
-              <Button type="button" variant="ghost" onClick={() => void handleDeleteAccount()} disabled={isDeleting}>{isDeleting ? "Deleting..." : "Delete account"}</Button>
+              {!user?.isDemo ? <Button type="button" variant="ghost" onClick={() => void handleDeleteAccount()} disabled={isDeleting}>{isDeleting ? "Deleting..." : "Delete account"}</Button> : null}
             </div>
           </Card>
 

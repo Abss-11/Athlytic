@@ -9,6 +9,7 @@ import ProgressBar from "../components/ui/ProgressBar";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage } from "../lib/validation";
 
 type WorkoutIntensity = "Low" | "Medium" | "High" | "Max";
@@ -245,7 +246,10 @@ function getExerciseDerivedStats(exercise: WorkoutExercise) {
 }
 
 function getSessionAverageSetWeightKg(workout: WorkoutLog) {
-  if (typeof workout.averageSetWeightKg === "number" && workout.averageSetWeightKg >= 0) {
+  // Canonical avg = sum(set weights)/sets, matching backend summary.
+  // Stored averageSetWeightKg can be stale/rep-weighted (old demo seed), so
+  // only trust it when there are no exercises to recompute from.
+  if ((!Array.isArray(workout.exercises) || workout.exercises.length === 0) && typeof workout.averageSetWeightKg === "number" && workout.averageSetWeightKg >= 0) {
     return round(workout.averageSetWeightKg);
   }
 
@@ -311,6 +315,8 @@ function getIntensityPillClass(intensity: string) {
 
 export default function WorkoutPage() {
   const { pushToast } = useToast();
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const [form, setForm] = useState<WorkoutForm>(initialForm);
   const [items, setItems] = useState<WorkoutLog[]>([]);
   const [summary, setSummary] = useState<WorkoutSummary>(emptySummary);
@@ -658,7 +664,8 @@ export default function WorkoutPage() {
         <Card className="editorial-card editorial-card--surface min-h-[520px]">
           <p className="field-label">Session builder</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">{editingId ? "Edit session" : "Create session"}</h3>
-          <div className="mt-5 grid gap-4">
+          {isDemo ? <p className="mt-2 text-xs text-app-text-soft">Demo is read-only — builder disabled.</p> : null}
+          <fieldset disabled={isLoading || isSubmitting || isDemo} aria-busy={isLoading} className="mt-5 grid gap-4 disabled:opacity-60">
             <Input
               placeholder="Session title (e.g. Upper Body Strength)"
               value={form.focus}
@@ -779,7 +786,7 @@ export default function WorkoutPage() {
 
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={handleSubmit} disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : editingId ? "Update workout session" : "Log workout session"}
+                {isLoading ? "Loading..." : isSubmitting ? "Saving..." : editingId ? "Update workout session" : "Log workout session"}
               </Button>
               {editingId ? (
                 <Button type="button" variant="ghost" onClick={handleCancelEdit}>
@@ -787,7 +794,7 @@ export default function WorkoutPage() {
                 </Button>
               ) : null}
             </div>
-          </div>
+          </fieldset>
         </Card>
 
         <Card className="editorial-card editorial-card--surface min-h-[520px]">
@@ -931,6 +938,7 @@ export default function WorkoutPage() {
                           {exercises.length > 4 ? " • ..." : ""}
                         </p>
                       </div>
+                      {!isDemo ? (
                       <div className="flex gap-2">
                         <Button type="button" variant="ghost" onClick={() => handleEdit(workout)}>
                           Edit
@@ -939,6 +947,7 @@ export default function WorkoutPage() {
                           Delete
                         </Button>
                       </div>
+                      ) : null}
                     </div>
                   </div>
                 );
