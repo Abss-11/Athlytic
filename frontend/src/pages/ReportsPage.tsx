@@ -24,6 +24,10 @@ interface WeeklyReport {
   totalRunningDistance: number;
   avgProtein: number;
   avgCalories: number;
+  avgCarbs?: number;
+  avgFats?: number;
+  loggedNutritionDays?: number;
+  loggedSleepNights?: number;
   avgSleep: number;
   performanceScore: number | null;
   performanceExplanation: string;
@@ -224,7 +228,7 @@ export default function ReportsPage() {
       <PageHeader
         eyebrow="Weekly Reports"
         title="Weekly Performance Breakdown"
-        description="Clean trend intelligence, score diagnostics, and downloadable weekly reporting for athletes and coaches."
+        description="Logged weekly totals and comparisons. A single period is not presented as a trend."
         badge={isLoading ? undefined : "Auto Report"}
       />
 
@@ -245,6 +249,7 @@ export default function ReportsPage() {
         onAction={isPro ? handleDownloadPdf : undefined}
       />}
 
+      {!isLoading ? (<>
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card className="editorial-card editorial-card--surface min-h-[190px] p-5 md:p-6">
           <p className="text-xs uppercase tracking-[0.18em] text-app-text-soft">Report Snapshot</p>
@@ -284,7 +289,8 @@ export default function ReportsPage() {
         </Card>
       </div>
 
-      {!isPro ? (
+      </>) : null}
+      {!isPro && !isLoading ? (
         <div className="mb-6">
           <ProFeatureLock
             title="PDF exports are available on Athlytic Pro"

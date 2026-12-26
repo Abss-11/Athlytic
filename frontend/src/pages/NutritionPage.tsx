@@ -366,7 +366,9 @@ export default function NutritionPage() {
         <Card className="editorial-card editorial-card--surface">
           <h3 className="text-xl font-semibold text-app-text">Today&apos;s nutrition log</h3>
           <div className="mt-5 grid gap-3">
-            {nutritionLogs.length === 0 ? (
+            {isLoading ? (
+              <div className="skeleton h-24" />
+            ) : nutritionLogs.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
                 No nutrition entries yet. Add your first meal above.
               </div>
@@ -402,7 +404,7 @@ export default function NutritionPage() {
           <h3 className="mt-2 text-xl font-semibold text-app-text">AI nutrition guidance</h3>
           <p className="mt-2 text-xs leading-5 text-app-text-soft">Informational performance context only, not medical advice or a diagnosis.</p>
           <div className="mt-5 grid gap-3">
-            {aiAdvice.length === 0 ? (
+            {isLoading ? <div className="skeleton h-24" /> : aiAdvice.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
                 Add profile metrics to unlock personalized nutrition guidance.
               </p>
@@ -420,7 +422,7 @@ export default function NutritionPage() {
           <p className="field-label">Plan builder</p>
           <h3 className="mt-2 text-xl font-semibold text-app-text">Suggested diet plan</h3>
           <div className="mt-5 grid gap-3">
-            {dietSuggestions.length === 0 ? (
+            {isLoading ? <div className="skeleton h-24" /> : dietSuggestions.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-app-border bg-app-surface-strong/80 p-4 text-sm text-app-text-soft">
                 Diet suggestions will appear after profile personalization.
               </p>

@@ -66,7 +66,7 @@ router.post("/", async (req, res) => {
     payload: {
       ...validation.data,
       athleteId: req.user?.sub,
-      loggedAt: new Date(),
+      loggedAt: validation.data.loggedAt || new Date(),
     },
     transform: (payload, length) => ({
       id: `sleep-${length + 1}`,

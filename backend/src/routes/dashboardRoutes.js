@@ -128,15 +128,15 @@ router.get("/athlete", protect, async (req, res) => {
       );
     }
     if (todayRunningSessions.length > 0 && yesterdayRunningSessions.length > 0 && todayDistanceKm > yesterdayDistanceKm) {
-      aiInsights.push(`Running distance improved by ${round(todayDistanceKm - yesterdayDistanceKm)} km vs yesterday.`);
+      aiInsights.push(`Running distance was ${round(todayDistanceKm - yesterdayDistanceKm)} km higher than yesterday (single-day comparison, not a trend).`);
     }
     if (todayWorkouts.length > 0 && yesterdayWorkouts.length > 0 && todayWorkouts.length > yesterdayWorkouts.length) {
-      aiInsights.push("Workout consistency is up compared with yesterday.");
+      aiInsights.push("More workouts were logged today than yesterday (single-day comparison, not a consistency trend).");
     }
     if (todaySleepLogs.length > 0 && todaySleepHours < 7) {
       aiInsights.push("Sleep is below 7 hours today. Recovery may be impacted.");
     }
-    if (unifiedState.coverage.hasMinimum) {
+    if (unifiedState.coverage.hasMinimum && todayNutritionLogs.length > 0) {
       for (const recommendation of macroPlan.aiAdvice.slice(0, 2)) {
         aiInsights.push(recommendation);
       }
@@ -331,7 +331,7 @@ router.get("/notifications", protect, async (req, res) => {
     ]);
   }
 
-  if (todaySleepHours < yesterdaySleepHours) {
+  if (todaySleepLogs.length > 0 && yesterdaySleepLogs.length > 0 && todaySleepHours < yesterdaySleepHours) {
     notifications.push({
       id: "sleep_drop",
       title: "Sleep Alert",
@@ -340,7 +340,7 @@ router.get("/notifications", protect, async (req, res) => {
     });
   }
 
-  if (todayWorkouts.length < yesterdayWorkouts.length) {
+  if (todayWorkouts.length > 0 && yesterdayWorkouts.length > 0 && todayWorkouts.length < yesterdayWorkouts.length) {
     notifications.push({
       id: "workout_drop",
       title: "Workout Consistency",
@@ -382,7 +382,7 @@ router.get("/notifications", protect, async (req, res) => {
     notifications.push({
       id: "all_good",
       title: "All Good",
-      message: "Your performance metrics are stable or improving!",
+      message: "No alerts from the metrics logged so far today.",
       type: "success"
     });
   }

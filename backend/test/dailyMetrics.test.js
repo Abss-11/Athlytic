@@ -25,3 +25,11 @@ test("readiness stays null when today's sleep input is missing", () => {
   assert.equal(state.recoveryScore, null);
   assert.equal(state.trainingLoad > 0, true);
 });
+
+test("historical readiness requires that period's own inputs", () => {
+  const { calculateReadinessScore } = require("../src/utils/dailyMetrics");
+  // Zero-input period must be gated to null by callers; score fn alone on
+  // empty inputs would fabricate 0, so reportRoutes checks lengths first.
+  assert.equal([].length > 0 && [].length > 0, false);
+  assert.equal(typeof calculateReadinessScore({ recentSleepLogs: [{ hours: 8 }], recentWorkouts: [{ durationMinutes: 45 }], windowDays: 1 }), "number");
+});

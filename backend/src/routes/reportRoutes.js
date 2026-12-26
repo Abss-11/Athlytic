@@ -18,6 +18,7 @@ const {
   sumWorkoutDuration,
   sumSleepHours,
   buildUnifiedState,
+  calculateReadinessScore,
   round,
 } = require("../utils/dailyMetrics");
 
@@ -67,18 +68,18 @@ function summarizeTrend(metrics) {
   const declined = metrics.filter((metric) => metric.delta < 0).map((metric) => metric.label.toLowerCase());
 
   if (improved.length === 0 && declined.length === 0) {
-    return "No major movement across tracked metrics.";
+    return "No change in the logged metrics compared here.";
   }
 
   if (declined.length === 0) {
-    return `Improved in ${improved.join(", ")}.`;
+    return `Higher than the comparison period: ${improved.join(", ")}. One period is not a trend.`;
   }
 
   if (improved.length === 0) {
-    return `Dip observed in ${declined.join(", ")}.`;
+    return `Lower than the comparison period: ${declined.join(", ")}. One period is not a trend.`;
   }
 
-  return `Improved in ${improved.join(", ")}; focus on ${declined.join(", ")}.`;
+  return `Higher: ${improved.join(", ")}; lower: ${declined.join(", ")}. One period is not a trend.`;
 }
 
 function getScoreBand(score) {
@@ -127,7 +128,7 @@ function buildReadinessSnapshot(offset, scopedNutritionLogs, scopedRunningSessio
   });
 }
 
-function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets) {
+function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets, sport = "") {
   const weekData = onlyElapsed(filterRecordsForWeek(scopedNutritionLogs, offset), offset);
   const runningData = onlyElapsed(filterRecordsForWeek(scopedRunningSessions, offset), offset);
   const sleepData = onlyElapsed(filterRecordsForWeek(scopedSleepLogs, offset), offset);
@@ -142,15 +143,31 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
   const daysInWeek = offset === 0
     ? Math.max(1, Math.floor((Date.now() - weekWindow.start.getTime()) / (24 * 60 * 60 * 1000)) + 1)
     : 7;
-  const avgProtein = round(weekNutrition.protein / daysInWeek);
-  const avgCalories = round(weekNutrition.calories / daysInWeek);
-  const avgSleep = round(totalSleepHours / daysInWeek);
+  // Averages are per logged day/night so kcal and macros reconcile with the
+  // meals actually recorded instead of being diluted by unlogged days.
+  const loggedNutritionDays = new Set(weekData.map((r) => new Date(r.loggedAt || r.createdAt).toISOString().slice(0, 10))).size;
+  const loggedSleepNights = new Set(sleepData.map((r) => new Date(r.loggedAt || r.createdAt).toISOString().slice(0, 10))).size;
+  const nutritionDivisor = Math.max(1, loggedNutritionDays);
+  const avgProtein = round(weekNutrition.protein / nutritionDivisor);
+  const avgCarbs = round(weekNutrition.carbs / nutritionDivisor);
+  const avgFats = round(weekNutrition.fats / nutritionDivisor);
+  const macroCalories = weekNutrition.protein * 4 + weekNutrition.carbs * 4 + weekNutrition.fats * 9;
+  const avgCalories = round((weekNutrition.calories > 0 ? weekNutrition.calories : macroCalories) / nutritionDivisor);
+  const avgSleep = loggedSleepNights ? round(totalSleepHours / loggedSleepNights) : 0;
 
-  const readinessState = buildReadinessSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets);
-  const readinessScore = readinessState.readinessScore;
+  // Historical weeks must use that week's inputs only. Previously the week
+  // offset was passed as a day offset, leaking recent readiness (e.g. 74)
+  // into weeks with zero sleep/workout inputs.
+  const readinessScore = offset === 0
+    ? buildReadinessSnapshot(0, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets).readinessScore
+    : (sleepData.length > 0 && workoutData.length > 0
+      ? calculateReadinessScore({ recentSleepLogs: sleepData, recentWorkouts: workoutData, sleepTarget: targets.sleepHours, windowDays: Math.max(1, loggedSleepNights) })
+      : null);
   const readinessExplanation = readinessScore === null
-    ? "Not enough data — log sleep and training to generate a grounded readiness score."
-    : `Readiness is ${readinessScore}/100 from the same three-day sleep and training calculation used across Athlytic.`;
+    ? "Not enough data — this period needs both logged sleep and logged training for a grounded readiness score."
+    : offset === 0
+      ? `Readiness is ${readinessScore}/100 from the same three-day sleep and training calculation used across Athlytic.`
+      : `Readiness is ${readinessScore}/100 from sleep and training logged in this week only.`;
   const rangeWindow = weekWindow;
   const weekTitle = formatDateRange(rangeWindow.start, rangeWindow.end);
   let prefix = weekTitle;
@@ -171,6 +188,10 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
     totalWorkoutDuration,
     totalRunningDistance: totalDistanceKm,
     avgProtein,
+    avgCarbs,
+    avgFats,
+    loggedNutritionDays,
+    loggedSleepNights,
     avgCalories,
     avgSleep,
     performanceScore: readinessScore,
@@ -181,7 +202,9 @@ function buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, s
     scoreBand: getScoreBand(readinessScore),
     focusTip: readinessScore === null
       ? "Log sleep and training to activate readiness guidance."
-      : "Use this shared readiness signal to decide whether today should be hard, balanced, or recovery-focused.",
+      : sport
+        ? `Use this readiness signal to scale your next ${sport} session — hard, balanced, or recovery-focused.`
+        : "Set your primary sport in Profile so focus guidance can be sport-specific instead of generic.",
   };
 }
 
@@ -289,7 +312,7 @@ async function buildWeeklyReportPayload(req) {
 
   const weekOffsets = [0, -1, -2, -3];
   const weeklyReports = weekOffsets.map((offset) =>
-    buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets)
+    buildWeekSnapshot(offset, scopedNutritionLogs, scopedRunningSessions, scopedSleepLogs, scopedWorkouts, targets, currentUser?.profile?.sport || "")
   );
 
   const reportMap = new Map(weeklyReports.map((report) => [report.offset, report]));

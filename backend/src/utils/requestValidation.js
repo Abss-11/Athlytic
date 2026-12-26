@@ -587,6 +587,16 @@ function validateSleepInput(raw = {}, { partial = false } = {}) {
     }
   }
 
+  // Undo-delete restores an entry on its original date; future dates rejected.
+  if (raw.loggedAt !== undefined) {
+    const loggedAt = new Date(raw.loggedAt);
+    if (Number.isNaN(loggedAt.getTime()) || loggedAt.getTime() > Date.now()) {
+      addError(errors, "loggedAt", "loggedAt must be a valid past date.");
+    } else {
+      data.loggedAt = loggedAt;
+    }
+  }
+
   return {
     isValid: errors.length === 0,
     errors,

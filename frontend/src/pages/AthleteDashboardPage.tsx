@@ -35,6 +35,7 @@ type SleepEntry = {
   hours: number;
   note: string;
   createdAt?: string;
+  loggedAt?: string;
 };
 
 export default function AthleteDashboardPage() {
@@ -106,6 +107,7 @@ export default function AthleteDashboardPage() {
         hours: entry.hours ?? 0,
         note: entry.note ?? "",
         createdAt: entry.createdAt,
+        loggedAt: entry.loggedAt,
       }))
     );
   }, []);
@@ -325,6 +327,7 @@ export default function AthleteDashboardPage() {
       await sleepApi.create({
         hours: deletedSleepEntry.hours,
         note: deletedSleepEntry.note,
+        loggedAt: deletedSleepEntry.loggedAt || deletedSleepEntry.createdAt,
       });
       setDeletedSleepEntry(null);
       pushToast("Sleep entry restored.", "success");
@@ -531,6 +534,7 @@ export default function AthleteDashboardPage() {
         </section>
       )}
 
+      {!isLoading && !dashboardLoadError ? (
       <section className="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="grid gap-6">
           <LineChartCard
@@ -548,16 +552,16 @@ export default function AthleteDashboardPage() {
             />
             <LineChartCard
               title="Running performance"
-              subtitle="Steadier pace improvement over five weeks."
+              subtitle="Logged running distance, last seven days."
               data={runningChartData}
               emptyMessage="No runs logged yet. Add a running session to begin tracking performance."
             />
           </div>
           <BarChartCard
-            title="Strength improvements"
-            subtitle="Current top lifts and movement benchmarks."
+            title="Logged training volume"
+            subtitle="Weight lifted in logged workouts, last seven days."
             data={strengthChartData}
-            emptyMessage="No strength entries yet. Log workouts with weight lifted to see improvement over time."
+            emptyMessage="No strength entries yet. Log workouts with weight lifted to see logged volume."
           />
         </div>
 
@@ -638,9 +642,9 @@ export default function AthleteDashboardPage() {
           </Card>
 
           <Card>
-            <h3 className="text-lg font-semibold text-app-text">Sleep tracker</h3>
+            <h3 className="text-lg font-semibold text-app-text">Sleep tracker & history</h3>
             <p className="mt-2 text-sm text-app-text-soft">
-              Log sleep for today. Daily metrics reset every day and compare against yesterday.
+              Log sleep for today. History below keeps each entry on its original date; editing does not move it to today.
             </p>
             <div className="mt-4 grid gap-3">
               <Input
@@ -686,7 +690,7 @@ export default function AthleteDashboardPage() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="font-semibold text-app-text">{entry.hours} hrs</p>
-                        <p className="text-xs text-app-text-soft">{entry.note || "No note"}</p>
+                        <p className="text-xs text-app-text-soft">{entry.loggedAt || entry.createdAt ? new Date(entry.loggedAt || entry.createdAt || "").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " · " : ""}{entry.note || "No note"}</p>
                       </div>
                       <div className="flex gap-2">
                         <Button type="button" variant="ghost" onClick={() => handleEditSleep(entry)}>
@@ -744,6 +748,7 @@ export default function AthleteDashboardPage() {
           </Card>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }
