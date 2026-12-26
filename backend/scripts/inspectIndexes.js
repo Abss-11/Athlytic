@@ -9,7 +9,7 @@ async function main() {
   for (const { name } of collections.sort((a, b) => a.name.localeCompare(b.name))) {
     const collection = mongoose.connection.db.collection(name);
     const [count, indexes] = await Promise.all([collection.estimatedDocumentCount(), collection.indexes()]);
-    console.log(JSON.stringify({ collection: name, documents: count, indexes: indexes.map((i) => ({ name: i.name, key: i.key, unique: Boolean(i.unique), sparse: Boolean(i.sparse), expireAfterSeconds: i.expireAfterSeconds })) }));
+    console.log(JSON.stringify({ collection: name, documents: count, indexes: indexes.map((i) => ({ name: i.name, key: i.key, unique: Boolean(i.unique), sparse: Boolean(i.sparse), partialFilterExpression: i.partialFilterExpression, expireAfterSeconds: i.expireAfterSeconds })) }));
   }
   await mongoose.disconnect();
 }

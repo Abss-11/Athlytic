@@ -4,6 +4,29 @@ const { config, assertProductionConfig } = require("./env");
 let connectionPromise = null;
 let indexesPromise = null;
 
+// The old BiomarkerLog fingerprint index was { unique, sparse } on
+// { athleteId, fingerprint }. Because athleteId is always present, sparse
+// did not exclude missing/null fingerprints, so a second fingerprint-less
+// panel per athlete hit a duplicate-null unique violation. The schema now
+// uses a partial index (fingerprint $type string); drop only that exact
+// legacy index so it cannot keep blocking writes after deploy. The partial
+// replacement is then created by createIndexes() below.
+async function dropLegacyBiomarkerFingerprintIndex(collection) {
+  const indexes = await collection.indexes();
+  const dropped = [];
+  for (const index of indexes) {
+    const key = index.key || {};
+    const isFingerprintIndex =
+      key.athleteId === 1 && key.fingerprint === 1 && Object.keys(key).length === 2;
+    const isPartialString = index.partialFilterExpression?.fingerprint?.$type === "string";
+    if (isFingerprintIndex && index.unique && !isPartialString) {
+      await collection.dropIndex(index.name);
+      dropped.push(index.name);
+    }
+  }
+  return dropped;
+}
+
 // createIndexes() is additive only: unlike syncIndexes() it never drops an
 // index that is absent from the schemas, so startup cannot destructively
 // alter a production database. Failures are logged, not fatal to requests.
@@ -23,13 +46,18 @@ async function ensureIndexes() {
       require("../models/User"),
       require("../models/Workout"),
     ];
-    indexesPromise = Promise.allSettled(models.map((model) => model.createIndexes())).then((results) => {
-      results.forEach((result, index) => {
-        if (result.status === "rejected") {
-          console.error(`Index creation failed for ${models[index].modelName}: ${result.reason?.message || result.reason}`);
-        }
+    indexesPromise = dropLegacyBiomarkerFingerprintIndex(require("../models/BiomarkerLog").collection)
+      .catch((error) => {
+        console.error(`Legacy biomarker fingerprint index cleanup failed: ${error.message || error}`);
+      })
+      .then(() => Promise.allSettled(models.map((model) => model.createIndexes())))
+      .then((results) => {
+        results.forEach((result, index) => {
+          if (result.status === "rejected") {
+            console.error(`Index creation failed for ${models[index].modelName}: ${result.reason?.message || result.reason}`);
+          }
+        });
       });
-    });
   }
   await indexesPromise;
 }
@@ -87,3 +115,4 @@ function isDatabaseConnected() {
 
 module.exports = connectDatabase;
 module.exports.isDatabaseConnected = isDatabaseConnected;
+module.exports.dropLegacyBiomarkerFingerprintIndex = dropLegacyBiomarkerFingerprintIndex;

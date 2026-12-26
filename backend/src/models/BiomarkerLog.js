@@ -67,6 +67,18 @@ const biomarkerLogSchema = new mongoose.Schema(
 );
 
 biomarkerLogSchema.index({ athleteId: 1, date: -1 });
-biomarkerLogSchema.index({ athleteId: 1, fingerprint: 1 }, { unique: true, sparse: true });
+// Partial, not sparse: athleteId is always present, so a sparse compound
+// index still indexes records whose fingerprint is missing/null (as null)
+// and a second such panel per athlete violates the unique constraint.
+// Only string fingerprints participate, so legacy/manual panels without a
+// fingerprint can coexist while duplicate imports stay blocked.
+biomarkerLogSchema.index(
+  { athleteId: 1, fingerprint: 1 },
+  {
+    unique: true,
+    name: "athlete_fingerprint_unique_string",
+    partialFilterExpression: { fingerprint: { $type: "string" } },
+  }
+);
 
 module.exports = mongoose.models.BiomarkerLog || mongoose.model("BiomarkerLog", biomarkerLogSchema);
