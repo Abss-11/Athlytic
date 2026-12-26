@@ -62,9 +62,23 @@ function DocumentTitle({ title, children }: { title: string; children: ReactNode
 
 
 function WorkspaceGuard({ role, children }: { role: UserRole; children: ReactNode }) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, switchingRole } = useAuth();
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
-  if (user.role !== role) return <Navigate to={user.role === "coach" ? "/coach" : "/dashboard"} replace />;
+  // A dual-role account is entitled to both workspaces: never bounce a
+  // switch click back while the active-role flip/token refresh is still
+  // settling (that bounce is what made the first click after login look
+  // dead). Backend requireRole enforces the same entitlement via the
+  // signed roles claim, so this is UX routing, not the security boundary.
+  const entitled = user.role === role || Boolean(user.roles?.includes(role));
+  if (!entitled && switchingRole === role) {
+    return (
+      <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-24 text-sm font-medium text-app-text-soft">
+        <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-app-primary border-t-transparent" />
+        Switching to {role} workspace...
+      </div>
+    );
+  }
+  if (!entitled) return <Navigate to={user.role === "coach" ? "/coach" : "/dashboard"} replace />;
   return children;
 }
 

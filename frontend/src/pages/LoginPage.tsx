@@ -37,6 +37,11 @@ export default function LoginPage() {
 
     try {
       await login(email, password, role);
+      // Warm both workspace chunks during the profile check below, so a
+      // switch click immediately after landing never waits on a cold
+      // lazy-chunk fetch.
+      void import("./CoachDashboardPage").catch(() => {});
+      void import("./AthleteDashboardPage").catch(() => {});
       pushToast("Logged in successfully.", "success");
       const pendingInvite = window.localStorage.getItem("athlytic-pending-coach-invite");
       if (pendingInvite && role === "athlete") {

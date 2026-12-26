@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState, useRef } from "react";
+import { Suspense, useEffect, useState, useRef } from "react";
 import { dashboardApi, runningApi } from "../../api/api";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
@@ -40,6 +40,14 @@ export default function AppShell() {
   const greeting = getIndiaGreeting();
   const hasCoachWorkspace = user?.roles?.includes("coach") || user?.role === "coach";
   const hasAthleteWorkspace = user?.roles?.includes("athlete") || user?.role === "athlete";
+  // Derive the visible workspace from the route, not only the active
+  // role: during a switch the route changes before the token refresh
+  // settles, and nav/switch labels must match where the user already is.
+  const isCoachWorkspace = pathname.startsWith("/coach")
+    ? true
+    : pathname === "/profile"
+      ? user?.role === "coach"
+      : false;
 
   const [notifications, setNotifications] = useState<{ id: string; title: string; message: string; type: string }[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -170,7 +178,7 @@ export default function AppShell() {
 
   const handleSwitchWorkspace = () => {
     if (isSwitchingWorkspace) return;
-    const nextRole = user?.role === "coach" ? "athlete" : "coach";
+    const nextRole = isCoachWorkspace ? "athlete" : "coach";
     setSwitchError("");
     // switchRole flips an entitled dual-role account synchronously, so
     // navigate immediately; waiting for the token-refresh round-trip made
@@ -184,28 +192,18 @@ export default function AppShell() {
     });
   };
 
-  // Warm the other workspace's lazy chunk while idle so the first switch
-  // click navigates instantly instead of waiting on a cold chunk fetch.
+  // Warm the other workspace's lazy chunk immediately on shell mount.
+  // The old idle/1.2s delay left exactly the first click after login
+  // waiting on a cold chunk fetch while dashboard data/charts kept the
+  // main thread and network busy, so the switch looked dead.
   useEffect(() => {
     if (!hasCoachWorkspace || !hasAthleteWorkspace || user?.isDemo) return;
-    const preload = () => {
-      void import("../../pages/CoachDashboardPage").catch(() => {});
-      void import("../../pages/AthleteDashboardPage").catch(() => {});
-    };
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (idleWindow.requestIdleCallback) {
-      const id = idleWindow.requestIdleCallback(preload, { timeout: 3000 });
-      return () => idleWindow.cancelIdleCallback?.(id);
-    }
-    const id = window.setTimeout(preload, 1200);
-    return () => window.clearTimeout(id);
+    void import("../../pages/CoachDashboardPage").catch(() => {});
+    void import("../../pages/AthleteDashboardPage").catch(() => {});
   }, [hasAthleteWorkspace, hasCoachWorkspace, user?.isDemo]);
 
   const workspaceNavItems =
-    user?.role === "coach"
+    isCoachWorkspace
       ? [
           { label: "Coach Portal", path: "/coach", icon: "◉" },
           { label: "Invite Pilot", path: "/coach/pilot", icon: "◎" },
@@ -307,7 +305,7 @@ export default function AppShell() {
                   <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                   Switching to {switchingRole} workspace...
                 </span>
-              ) : user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
+              ) : isCoachWorkspace ? "Switch to athlete workspace" : "Switch to coach workspace"}
             </Button>
             {switchError ? <p role="alert" className="mt-2 text-sm text-app-danger">{switchError}</p> : null}
             </div>
@@ -391,7 +389,7 @@ export default function AppShell() {
                       </div>
                     )}
                   </div>
-                  {user?.role !== "coach" ? (
+                  {!isCoachWorkspace ? (
                     <Button variant="ghost" onClick={() => navigate("/integrations")}>View integrations</Button>
                   ) : null}
                   <Button variant="ghost" className="lg:hidden" onClick={toggleTheme} aria-label="Toggle color theme">
@@ -404,7 +402,7 @@ export default function AppShell() {
                           <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                           Switching...
                         </span>
-                      ) : user?.role === "coach" ? "Athlete workspace" : "Coach workspace"}
+                      ) : isCoachWorkspace ? "Athlete workspace" : "Coach workspace"}
                     </Button>
                   ) : null}
                   <Button
@@ -468,15 +466,24 @@ export default function AppShell() {
                   </div>
                 </div>
               ) : null}
-              <Outlet />
+              <Suspense
+                fallback={
+                  <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-24 text-sm font-medium text-app-text-soft">
+                    <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-app-primary border-t-transparent" />
+                    {switchingRole ? `Switching to ${switchingRole} workspace...` : "Loading..."}
+                  </div>
+                }
+              >
+                <Outlet />
+              </Suspense>
               <SiteFooter />
             </div>
           </div>
         </main>
       </div>
 
-      <nav aria-label="Primary" className={`fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] grid gap-1 rounded-[1.35rem] border border-app-border/80 bg-app-surface/95 p-2 shadow-lift backdrop-blur-xl sm:inset-x-3 lg:hidden ${user?.role === "coach" ? "grid-cols-4" : "grid-cols-5"}`}>
-        {(user?.role === "coach"
+      <nav aria-label="Primary" className={`fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] grid gap-1 rounded-[1.35rem] border border-app-border/80 bg-app-surface/95 p-2 shadow-lift backdrop-blur-xl sm:inset-x-3 lg:hidden ${isCoachWorkspace ? "grid-cols-4" : "grid-cols-5"}`}>
+        {(isCoachWorkspace
           ? [
               { label: "Coach", path: "/coach" },
               { label: "Pilot", path: "/coach/pilot" },

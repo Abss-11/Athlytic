@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
 import { authApi } from "../api/api";
@@ -85,17 +85,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // with no loading feedback until the chunk arrived.
   const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
   const switchInFlight = useRef<Promise<void> | null>(null);
+  // Latest session in refs: a switch click in the first moments after
+  // login must not act on a stale closure from the pre-login render.
+  const userRef = useRef(user);
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    userRef.current = user;
+    tokenRef.current = token;
+  }, [token, user]);
+
+  // Commit a fresh session synchronously (storage first, then state) so
+  // the dashboard's first render already has the entitled roles and the
+  // switch handler is live — no dead first click while React catches up.
+  const commitSession = useCallback((nextUser: AuthUser, nextToken: string) => {
+    window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
+    window.localStorage.setItem("athlytic-token", nextToken);
+    userRef.current = nextUser;
+    tokenRef.current = nextToken;
+    flushSync(() => {
+      setUser(nextUser);
+      setToken(nextToken);
+    });
+  }, []);
 
   const login = useCallback(async (email: string, password: string, role: UserRole) => {
     const response = await authApi.login({ email, password, role });
     const nextUser = response.data.user as AuthUser;
     const nextToken = response.data.token as string;
 
-    setUser(nextUser);
-    setToken(nextToken);
-    window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
-    window.localStorage.setItem("athlytic-token", nextToken);
-  }, []);
+    commitSession(nextUser, nextToken);
+  }, [commitSession]);
 
   const demoLogin = useCallback(async (role: UserRole) => {
     // Re-entering the demo already open needs no reseed POST (which could
@@ -109,11 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await authApi.demo(role);
     const nextUser = response.data.user as AuthUser;
     const nextToken = response.data.token as string;
-    setUser(nextUser);
-    setToken(nextToken);
-    window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
-    window.localStorage.setItem("athlytic-token", nextToken);
-  }, [token, user]);
+    commitSession(nextUser, nextToken);
+  }, [commitSession, token, user]);
 
   const register = useCallback(
     async (payload: { name: string; email: string; password: string; role: UserRole; sport?: string }) => {
@@ -121,19 +137,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextUser = response.data.user as AuthUser;
       const nextToken = response.data.token as string;
 
-      setUser(nextUser);
-      setToken(nextToken);
-      window.localStorage.setItem("athlytic-user", JSON.stringify(nextUser));
-      window.localStorage.setItem("athlytic-token", nextToken);
+      commitSession(nextUser, nextToken);
     },
-    []
+    [commitSession]
   );
 
   const switchRole = useCallback((role: UserRole) => {
     if (switchInFlight.current) return switchInFlight.current;
     const run = (async () => {
-    const previousUser = user;
-    const previousToken = token;
+    const previousUser = userRef.current;
+    const previousToken = tokenRef.current;
     // Dual-role accounts are already entitled to both workspaces, so flip
     // the active workspace synchronously: the caller can navigate at once
     // instead of appearing dead while a cold serverless switch-role call
@@ -145,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     flushSync(() => {
       setSwitchingRole(role);
       if (entitled && previousUser && previousUser.role !== role) {
+        userRef.current = { ...previousUser, role };
         setUser({ ...previousUser, role });
       }
     });
@@ -165,6 +179,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const nextUser = response.data.user as AuthUser;
       const nextToken = response.data.token as string;
+      userRef.current = nextUser;
+      tokenRef.current = nextToken;
       flushSync(() => {
         setUser(nextUser);
         setToken(nextToken);
@@ -175,6 +191,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Revert the optimistic flip; the route guard returns the user to
       // the workspace their session actually holds.
       if (previousUser) {
+        userRef.current = previousUser;
+        tokenRef.current = previousToken;
         flushSync(() => {
           setUser(previousUser);
           setToken(previousToken);
@@ -192,18 +210,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (switchInFlight.current === run) switchInFlight.current = null;
     });
     return run;
-  }, [token, user]);
+  }, []);
 
   const replaceUser = useCallback((nextUser: AuthUser) => {
     // Never let a partial profile payload strip demo identity (banner loss).
     const merged = nextUser.isDemo === undefined && /@athlytic\.demo$/i.test(nextUser.email || "")
       ? { ...nextUser, isDemo: true }
       : nextUser;
+    userRef.current = merged;
     setUser(merged);
     window.localStorage.setItem("athlytic-user", JSON.stringify(merged));
   }, []);
 
   const logout = useCallback(() => {
+    userRef.current = null;
+    tokenRef.current = null;
     setUser(null);
     setToken(null);
     Object.keys(window.localStorage)
