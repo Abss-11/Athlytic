@@ -6,6 +6,7 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
 
 export default function CommunityPage() {
@@ -13,6 +14,7 @@ export default function CommunityPage() {
   const [posts, setPosts] = useState<
     { id: string; athlete: string; role: string; content: string; metric: string; likes: number }[]
   >([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [postText, setPostText] = useState("");
   const postInputRef = useRef<HTMLInputElement>(null);
 
@@ -34,7 +36,7 @@ export default function CommunityPage() {
         if (!axios.isAxiosError(error)) {
           console.error(error);
         }
-      }
+      } finally { setIsLoading(false); }
     }
 
     void loadCommunityPosts();
@@ -76,7 +78,7 @@ export default function CommunityPage() {
         badge="Pilot closed"
       />
 
-      <PageSummaryCard
+      {isLoading ? <SectionSkeleton label="Loading community" rows={2} /> : <PageSummaryCard
         eyebrow="Community overview"
         title="Progress is better together."
         description="See the work people are sharing, celebrate the useful details, and add your own update when there is something worth carrying forward."
@@ -90,7 +92,7 @@ export default function CommunityPage() {
         ]}
         action="Focus composer"
         onAction={() => postInputRef.current?.focus()}
-      />
+      />}
 
       <section className="grid gap-6 xl:grid-cols-[1fr_0.78fr]">
         <Card className="editorial-card editorial-card--surface min-h-[480px]">
@@ -104,7 +106,7 @@ export default function CommunityPage() {
             <Input ref={postInputRef} placeholder="Share a win, PR, or lesson from training..." value={postText} onChange={(event) => setPostText(event.target.value)} />
           </div>
           <div className="mt-5 grid gap-4">
-            {posts.length === 0 ? (
+            {isLoading ? <SectionSkeleton label="Loading community feed" /> : posts.length === 0 ? (
               <div className="rounded-3xl bg-app-surface-strong p-5 text-sm text-app-text-soft">
                 Community sharing is paused while the pilot cohort is being prepared.
               </div>
@@ -130,8 +132,8 @@ export default function CommunityPage() {
             <p className="field-label">Community pulse</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Your shared progress</h3>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="surface-tile"><p className="text-sm text-app-text-soft">Posts shared</p><p className="mt-2 text-2xl font-bold text-app-text">{posts.length}</p></div>
-              <div className="surface-tile"><p className="text-sm text-app-text-soft">Community likes</p><p className="mt-2 text-2xl font-bold text-app-text">{posts.reduce((total, post) => total + post.likes, 0)}</p></div>
+              <div className="surface-tile"><p className="text-sm text-app-text-soft">Posts shared</p><p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : posts.length}</p></div>
+              <div className="surface-tile"><p className="text-sm text-app-text-soft">Community likes</p><p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : posts.reduce((total, post) => total + post.likes, 0)}</p></div>
             </div>
             <Button type="button" variant="ghost" className="mt-4" onClick={() => postInputRef.current?.focus()}>
               Share a progress update
@@ -141,7 +143,7 @@ export default function CommunityPage() {
           <Card className="editorial-card editorial-card--surface">
             <p className="field-label">Latest highlight</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Most liked update</h3>
-            {posts.length === 0 ? (
+            {isLoading ? <SectionSkeleton label="Loading community highlight" rows={1} /> : posts.length === 0 ? (
               <p className="mt-5 rounded-2xl border border-dashed border-app-border p-4 text-sm text-app-text-soft">Share the first update to create a community highlight.</p>
             ) : (
               <div className="mt-5 surface-tile">

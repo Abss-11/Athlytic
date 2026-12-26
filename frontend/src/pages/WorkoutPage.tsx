@@ -7,6 +7,7 @@ import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import ProgressBar from "../components/ui/ProgressBar";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage } from "../lib/validation";
 
@@ -317,6 +318,7 @@ export default function WorkoutPage() {
   const [deletedItem, setDeletedItem] = useState<WorkoutLog | null>(null);
   const [searchText, setSearchText] = useState("");
   const [intensityFilter, setIntensityFilter] = useState<"All" | WorkoutIntensity>("All");
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
 
@@ -351,7 +353,7 @@ export default function WorkoutPage() {
         if (!axios.isAxiosError(error)) {
           console.error(error);
         }
-      }
+      } finally { setIsLoading(false); }
     }
 
     void load();
@@ -622,22 +624,22 @@ export default function WorkoutPage() {
         badge={editingId ? "Editing session" : "Set-level logging live"}
       />
 
-      <PageSummaryCard
+      {isLoading ? <SectionSkeleton label="Loading workouts" rows={2} /> : <PageSummaryCard
         eyebrow="Workout overview"
         title="Build strength with intent."
         description="Every session, set, and kilogram contributes to the training picture. Add set-level weight to make your muscle-group trends useful."
-        value={`${summary.today.sessions}`}
+        value={`${isLoading ? "..." : summary.today.sessions}`}
         valueLabel="sessions today"
         tone="blue"
         metrics={[
           { label: "Duration", value: `${summary.today.durationMinutes} min`, detail: "Logged today" },
-          { label: "Sets", value: `${summary.today.sets}`, detail: `This week ${summary.thisWeek.sets}` },
+          { label: "Sets", value: `${summary.today.sets}`, detail: `This week ${isLoading ? "..." : summary.thisWeek.sets}` },
           { label: "Average set", value: `${summary.today.avgSetWeightKg} kg`, detail: summary.deltas.avgSetWeightKg },
           { label: "Builder", value: editingId ? "Editing" : "Ready", detail: summary.today.sessions > 0 ? "Keep logging sets" : "No session logged yet" },
         ]}
         action="Jump to builder"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder^="Session title"]')?.focus()}
-      />
+      />}
 
       {deletedItem ? (
         <Card className="mb-6">
@@ -799,17 +801,17 @@ export default function WorkoutPage() {
             </div>
             <div className="surface-tile">
               <p className="field-label">Today avg set weight</p>
-              <p className="mt-2 text-2xl font-bold text-app-text">{summary.today.avgSetWeightKg} kg/set</p>
+              <p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : `${summary.today.avgSetWeightKg} kg/set`}</p>
               <p className="mt-1 text-xs text-app-text-soft">{summary.deltas.avgSetWeightKg}</p>
             </div>
             <div className="surface-tile">
               <p className="field-label">This week sets</p>
               <p className="mt-2 text-2xl font-bold text-app-text">{summary.thisWeek.sets}</p>
-              <p className="mt-1 text-xs text-app-text-soft">Across {summary.thisWeek.exercises} exercises</p>
+              <p className="mt-1 text-xs text-app-text-soft">Across {isLoading ? "..." : summary.thisWeek.exercises} exercises</p>
             </div>
             <div className="surface-tile">
               <p className="field-label">This week duration</p>
-              <p className="mt-2 text-2xl font-bold text-app-text">{summary.thisWeek.durationMinutes} min</p>
+              <p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : `${summary.thisWeek.durationMinutes} min`}</p>
               <p className="mt-1 text-xs text-app-text-soft">{summary.deltas.duration}</p>
             </div>
           </div>
@@ -819,12 +821,12 @@ export default function WorkoutPage() {
               <div>
                 <p className="field-label">Muscle-group analytics</p>
                 <p className="mt-1 text-sm text-app-text-soft">
-                  This week: {summary.muscleGroups.totalSets} sets · {summary.muscleGroups.avgSetWeightKg} kg/set avg
+                  This week: {isLoading ? "..." : summary.muscleGroups.totalSets} sets · {isLoading ? "..." : summary.muscleGroups.avgSetWeightKg} kg/set avg
                 </p>
               </div>
             </div>
             <div className="mt-4 grid gap-4">
-              {summary.muscleGroups.thisWeek.length === 0 ? (
+              {isLoading ? <SectionSkeleton label="Loading muscle-group analytics" rows={2} /> : summary.muscleGroups.thisWeek.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-app-border bg-app-surface p-4 text-sm text-app-text-soft">
                   No muscle-group data yet. Log your first session to see weekly distribution.
                 </div>
@@ -888,7 +890,7 @@ export default function WorkoutPage() {
           </div>
 
           <div className="mt-5 grid gap-4">
-            {filteredItems.length === 0 ? (
+            {isLoading ? <SectionSkeleton label="Loading workout history" /> : filteredItems.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
                 No workouts match your filters yet.
               </div>

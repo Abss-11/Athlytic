@@ -6,6 +6,7 @@ import Card from "../components/ui/Card";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 import {
@@ -274,7 +275,7 @@ export default function RunningPage() {
         </div>
       ) : null}
 
-      <PageSummaryCard
+      {isLoadingRuns ? <SectionSkeleton label="Loading running overview" rows={2} /> : <PageSummaryCard
         eyebrow="Running overview"
         title="Make every kilometre count."
         description="Distance, pace, and aerobic signals stay together so you can see whether consistency is turning into speed."
@@ -289,7 +290,7 @@ export default function RunningPage() {
         ]}
         action="Jump to run form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Distance (km)"]')?.focus()}
-      />
+      />}
 
       {deletedSession ? (
         <Card className="mb-6">
@@ -308,7 +309,7 @@ export default function RunningPage() {
       ) : null}
 
       {/* Summary Stats Bar */}
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {isLoadingRuns ? <SectionSkeleton label="Loading running totals" rows={1} className="mb-6" /> : <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="editorial-card editorial-card--surface min-h-[140px] p-4 text-center">
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Total Runs</p>
           <p className="mt-1 text-2xl font-bold text-app-text">{sessions.length}</p>
@@ -327,7 +328,7 @@ export default function RunningPage() {
           <p className="text-xs uppercase tracking-wider text-app-text-soft">Avg Speed</p>
           <p className="mt-1 text-2xl font-bold text-app-text">{avgSpeed} km/h</p>
         </div>
-      </section>
+      </section>}
 
       <section className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <Card className="editorial-card editorial-card--surface min-h-[430px]">
@@ -419,11 +420,11 @@ export default function RunningPage() {
       </section>
 
       {/* Progress Charts Section */}
-      <section className="mt-6 grid gap-6 md:grid-cols-3">
+      {isLoadingRuns ? <SectionSkeleton label="Loading running charts" className="mt-6" /> : <section className="mt-6 grid gap-6 md:grid-cols-3">
         <RechartsDistanceCard sessions={sessions} />
         <RechartsPaceCard sessions={sessions} />
         <RechartsSpeedCard sessions={sessions} />
-      </section>
+      </section>}
     </div>
   );
 }

@@ -333,7 +333,7 @@ export default function CoachDashboardPage() {
         tone="blue"
         metrics={[
           { label: "Flagged", value: isLoadingData ? "..." : `${summary.flaggedAthletes}`, detail: isLoadingData ? "Loading" : summary.flaggedAthletes > 0 ? "Need attention" : "No athletes flagged" },
-          { label: "Compliance", value: isLoadingData ? "..." : summary.averageCompliance === null ? "No data" : `${summary.averageCompliance}%`, detail: summary.averageCompliance === null ? "No active goals to compare" : "Average active-goal progress" },
+          { label: "Compliance", value: isLoadingData ? "..." : summary.averageCompliance === null ? "No data" : `${summary.averageCompliance}%`, detail: isLoadingData ? "Loading" : summary.averageCompliance === null ? "No active goals to compare" : "Average active-goal progress" },
           { label: "Open notes", value: isLoadingData ? "..." : `${summary.notes.length}`, detail: isLoadingData ? "Loading" : summary.notes.length > 0 ? "Review the coach queue" : "Queue is clear" },
           { label: "Roster", value: isLoadingData ? "Loading" : summary.monitoredAthletes > 0 ? "Active" : "Empty", detail: "Athlete overview" },
         ]}
@@ -698,7 +698,7 @@ export default function CoachDashboardPage() {
             <p className="field-label">Attention queue</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Coach actions</h3>
             <div className="mt-4 grid gap-3">
-              {summary.notes.length === 0 ? (
+              {isLoadingData ? <div className="skeleton h-24" aria-label="Loading coach actions" /> : summary.notes.length === 0 ? (
                 <div className="rounded-2xl border border-app-border bg-app-surface-strong p-4 text-sm text-app-text-soft">
                   No coach actions yet. Tasks will appear once athletes begin logging activity.
                 </div>
@@ -716,7 +716,7 @@ export default function CoachDashboardPage() {
             <p className="field-label">Roster health</p>
             <h3 className="mt-2 text-xl font-semibold text-app-text">Comparison view</h3>
             <div className="mt-4 space-y-4">
-                {[
+                {isLoadingData ? <div className="skeleton h-24" aria-label="Loading roster health" /> : [
                 { label: "Monitored athletes", value: summary.monitoredAthletes ? String(summary.monitoredAthletes) : "No data", percent: false },
                 { label: "Flagged athletes", value: summary.monitoredAthletes ? String(summary.flaggedAthletes) : "No data", percent: false },
                 { label: "Active-goal compliance", value: summary.averageCompliance === null ? "No data" : `${summary.averageCompliance}%`, percent: summary.averageCompliance !== null },

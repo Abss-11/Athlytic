@@ -549,7 +549,7 @@ export default function BiomarkersPage() {
       )}
 
       {isLoading ? (
-        <p className="text-app-text-soft">Loading your lab data...</p>
+        <div className="grid gap-4" role="status" aria-label="Loading lab data"><div className="skeleton h-40" /><div className="skeleton h-40" /></div>
       ) : logs.length === 0 ? (
         <Card className="editorial-card editorial-card--surface border-dashed border-2 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-app-surface-strong text-2xl">

@@ -7,6 +7,7 @@ import ProgressBar from "../components/ui/ProgressBar";
 import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
+import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 
@@ -20,6 +21,7 @@ export default function GoalsPage() {
   const [items, setItems] = useState<
     { id: string; title: string; currentValue: number; targetValue: number; unit: string; current: string; target: string; progress: number; isActive: boolean; source?: string }[]
   >([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({});
 
   const loadGoals = useCallback(async () => {
@@ -43,7 +45,7 @@ export default function GoalsPage() {
         if (!axios.isAxiosError(error)) {
           console.error(error);
         }
-      }
+      } finally { setIsLoading(false); }
   }, []);
 
   useEffect(() => {
@@ -128,10 +130,10 @@ export default function GoalsPage() {
         eyebrow="Goal tracking"
         title="Build measurable targets around nutrition, strength, body composition, and training volume."
         description="Set goals for protein, calories, gym frequency, running distance, body weight, and strength targets with visual progress indicators."
-        badge={`${activeItems.length} active goals`}
+        badge={isLoading ? "Loading goals" : `${activeItems.length} active goals`}
       />
 
-      <PageSummaryCard
+      {isLoading ? <SectionSkeleton label="Loading goals" rows={2} /> : <PageSummaryCard
         eyebrow="Goals overview"
         title="Give the next block a direction."
         description="Your goals turn daily logs into a measurable plan. Create a target with a deadline, then let the scoreboard show the distance left."
@@ -146,7 +148,7 @@ export default function GoalsPage() {
         ]}
         action="Jump to goal form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Goal name"]')?.focus()}
-      />
+      />}
 
       <section className="grid gap-6 xl:grid-cols-[0.78fr_1.22fr]">
         <Card className="editorial-card editorial-card--surface min-h-[360px]">
@@ -170,7 +172,7 @@ export default function GoalsPage() {
           <p className="field-label">Scoreboard</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Active goals</h3>
           <div className="mt-5 grid gap-5">
-            {activeItems.length === 0 ? (
+            {isLoading ? <SectionSkeleton label="Loading active goals" /> : activeItems.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-app-border bg-app-surface-strong/80 p-5 text-sm text-app-text-soft">
                 {items.length === 0 ? "No goals created yet. Add your first target to begin tracking progress." : "No active goals remain. Completed or expired goals stay out of this count."}
               </div>
