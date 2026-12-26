@@ -51,6 +51,7 @@ coachAthleteLinkSchema.index(
     partialFilterExpression: { status: "pending" },
   },
 );
+coachAthleteLinkSchema.index({ invitedEmail: 1, status: 1 });
 coachAthleteLinkSchema.index({ coachId: 1, status: 1, updatedAt: -1 });
 coachAthleteLinkSchema.index({ athleteId: 1, status: 1, updatedAt: -1 });
 

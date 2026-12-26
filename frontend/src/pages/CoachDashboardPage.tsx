@@ -172,6 +172,8 @@ export default function CoachDashboardPage() {
   }, []);
 
   useEffect(() => {
+    // Initial data fetch; state updates happen after the awaited request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadData();
   }, [loadData]);
 
@@ -193,6 +195,8 @@ export default function CoachDashboardPage() {
   // Load performance logs on athlete expand
   useEffect(() => {
     if (!expandedAthleteId) {
+      // Clearing stale performance data when the athlete is collapsed.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPerformanceData(null);
       return;
     }

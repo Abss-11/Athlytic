@@ -49,7 +49,7 @@ function decryptInviteCode(ciphertext) {
 }
 
 function getStoredInviteCode(link) {
-  return link?.inviteCode || getValidatedInviteCode(link) || decryptInviteCode(link?.inviteCodeCiphertext) || "";
+  return getRecoverableInviteCode(link);
 }
 
 function inviteCodeMatchesStoredHash(link, inviteCode) {
@@ -68,7 +68,6 @@ function buildInviteLookupFields(inviteCode, existing = {}) {
   const existingCode = decryptInviteCode(existing?.inviteCodeCiphertext);
   const existingIsConsistent = existing?.inviteCodeHash === inviteCodeHash && existingCode === inviteCode;
   return {
-    inviteCode,
     inviteCodeHash,
     inviteCodeCiphertext: existingIsConsistent ? existing.inviteCodeCiphertext : encryptInviteCode(inviteCode),
   };
@@ -81,19 +80,23 @@ function getValidatedInviteCode(link) {
 }
 
 function getRecoverableInviteCode(link) {
-  // The plaintext/decrypted code is what was already displayed, copied or
-  // emailed to the athlete. It is the canonical shared secret: lookup fields
-  // (hash/ciphertext) can always be rebuilt from it, so drift in those fields
-  // must never rotate the code and invalidate a link already handed out.
-  return link?.inviteCode || getValidatedInviteCode(link) || decryptInviteCode(link?.inviteCodeCiphertext) || "";
+  // Legacy plaintext (read-only recovery) or a ciphertext that validates
+  // against the stored hash is the already-shared code: lookup fields can be
+  // rebuilt from it without rotating. A ciphertext that does not validate
+  // against the hash is ambiguous corruption, so it is not trusted; the
+  // caller rotates to a fresh code instead of guessing.
+  if (link?.inviteCode) return link.inviteCode;
+  const validated = getValidatedInviteCode(link);
+  if (validated) return validated;
+  return link?.inviteCodeHash ? "" : decryptInviteCode(link?.inviteCodeCiphertext) || "";
 }
 
 async function repairInviteLookupFields(link, inviteCode) {
-  const consistent = link.inviteCode === inviteCode
+  const consistent = !link.inviteCode
     && link.inviteCodeHash === hashInviteCode(inviteCode)
     && decryptInviteCode(link.inviteCodeCiphertext) === inviteCode;
   if (consistent) return withInviteCode(link, inviteCode);
-  const repaired = await updateLink(link.id, { ...buildInviteLookupFields(inviteCode, link) });
+  const repaired = await updateLink(link.id, { ...buildInviteLookupFields(inviteCode, link), $unset: { inviteCode: 1 } });
   return withInviteCode(repaired || link, inviteCode);
 }
 
@@ -117,6 +120,7 @@ async function ensureValidPendingInvite(link, { renewExpired = false } = {}) {
     const inviteCode = crypto.randomBytes(24).toString("base64url");
     const updated = await updateLink(latest.id, {
       ...buildInviteLookupFields(inviteCode),
+      $unset: { inviteCode: 1 },
       inviteExpiresAt: isExpired(latest) || !latest.inviteExpiresAt
         ? new Date(Date.now() + INVITE_TTL_MS)
         : latest.inviteExpiresAt,
@@ -197,6 +201,7 @@ async function findLink(filter) {
       if (matched) {
         const repaired = await updateLink(matched.id, {
           ...buildInviteLookupFields(inviteCode),
+          $unset: { inviteCode: 1 },
         });
         return withInviteCode(repaired || matched, inviteCode);
       }
@@ -275,7 +280,6 @@ async function createOrRefreshInviteUnlocked({ coachId, athleteId, invitedEmail,
     ...(athleteId ? { athleteId } : {}),
     invitedEmail: normalizedInvitedEmail,
     status: "pending",
-    inviteCode,
     inviteCodeHash: hashInviteCode(inviteCode),
     inviteCodeCiphertext: encryptInviteCode(inviteCode),
     inviteExpiresAt: new Date(Date.now() + INVITE_TTL_MS),
@@ -299,10 +303,11 @@ async function createOrRefreshInviteUnlocked({ coachId, athleteId, invitedEmail,
         permissions: requestedPermissions,
         inviteExpiresAt: repaired.inviteExpiresAt || payload.inviteExpiresAt,
         ...buildInviteLookupFields(existingCode, repaired),
+        $unset: { inviteCode: 1 },
       });
       return withInviteCode(updated, existingCode);
     }
-    const updated = await updateLink(existing.id, { ...payload });
+    const updated = await updateLink(existing.id, { ...payload, $unset: { inviteCode: 1 } });
     return withInviteCode(updated, inviteCode);
   }
 
@@ -320,6 +325,7 @@ async function createOrRefreshInviteUnlocked({ coachId, athleteId, invitedEmail,
         permissions: requestedPermissions,
         inviteExpiresAt: repaired.inviteExpiresAt || payload.inviteExpiresAt,
         ...buildInviteLookupFields(existingCode, repaired),
+        $unset: { inviteCode: 1 },
       });
       return withInviteCode(updated, existingCode);
     }

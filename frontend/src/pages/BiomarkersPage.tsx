@@ -226,6 +226,8 @@ export default function BiomarkersPage() {
   }, [pushToast]);
 
   useEffect(() => {
+    // Initial data fetch; state updates happen after the awaited request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchLogs();
   }, [fetchLogs]);
 

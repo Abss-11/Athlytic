@@ -2,18 +2,36 @@ const mongoose = require("mongoose");
 const { config, assertProductionConfig } = require("./env");
 
 let connectionPromise = null;
-let coachLinkIndexesPromise = null;
+let indexesPromise = null;
 
-async function syncCoachLinkIndexes() {
+// createIndexes() is additive only: unlike syncIndexes() it never drops an
+// index that is absent from the schemas, so startup cannot destructively
+// alter a production database. Failures are logged, not fatal to requests.
+async function ensureIndexes() {
   if (!isDatabaseConnected()) return;
-  if (!coachLinkIndexesPromise) {
-    const CoachAthleteLink = require("../models/CoachAthleteLink");
-    coachLinkIndexesPromise = CoachAthleteLink.syncIndexes().catch((error) => {
-      coachLinkIndexesPromise = null;
-      throw error;
+  if (!indexesPromise) {
+    const models = [
+      require("../models/Achievement"),
+      require("../models/BiomarkerLog"),
+      require("../models/CoachAccessAuditLog"),
+      require("../models/CoachAthleteLink"),
+      require("../models/CommunityPost"),
+      require("../models/Goal"),
+      require("../models/NutritionLog"),
+      require("../models/RunningData"),
+      require("../models/SleepLog"),
+      require("../models/User"),
+      require("../models/Workout"),
+    ];
+    indexesPromise = Promise.allSettled(models.map((model) => model.createIndexes())).then((results) => {
+      results.forEach((result, index) => {
+        if (result.status === "rejected") {
+          console.error(`Index creation failed for ${models[index].modelName}: ${result.reason?.message || result.reason}`);
+        }
+      });
     });
   }
-  await coachLinkIndexesPromise;
+  await indexesPromise;
 }
 
 async function connectDatabase() {
@@ -43,7 +61,7 @@ async function connectDatabase() {
     })
     .then(async () => {
       console.log("Connected to MongoDB");
-      await syncCoachLinkIndexes();
+      await ensureIndexes();
       return true;
     })
     .catch((error) => {

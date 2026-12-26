@@ -39,5 +39,6 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ role: 1, createdAt: -1 });
+userSchema.index({ passwordResetTokenHash: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.models.User || mongoose.model("User", userSchema);

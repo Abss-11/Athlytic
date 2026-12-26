@@ -12,4 +12,6 @@ const communityPostSchema = new mongoose.Schema(
 
 communityPostSchema.index({ createdAt: -1 });
 
+communityPostSchema.index({ athleteId: 1, createdAt: -1 });
+
 module.exports = mongoose.models.CommunityPost || mongoose.model("CommunityPost", communityPostSchema);

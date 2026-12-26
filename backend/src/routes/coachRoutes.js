@@ -88,7 +88,7 @@ function capPermissions(requestedPermissions, selectedPermissions) {
 }
 
 function clearInviteFields({ preserveLookupToken = false } = {}) {
-  const fields = preserveLookupToken ? { inviteExpiresAt: 1 } : { inviteCode: 1, inviteExpiresAt: 1 };
+  const fields = preserveLookupToken ? { inviteCode: 1, inviteExpiresAt: 1 } : { inviteCode: 1, inviteExpiresAt: 1 };
   if (!preserveLookupToken) {
     fields.inviteCodeHash = 1;
     fields.inviteCodeCiphertext = 1;

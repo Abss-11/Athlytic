@@ -414,16 +414,17 @@ test("pending invite lookup corruption preserves the already-shared code", async
   const reused = await client.post("/api/coach/invites").send({ athleteEmail: athlete.user.email });
   assert.equal(reused.status, 201);
   const repairedCodeFromCreate = reused.body.invite.inviteCode;
-  // The code handed out at creation must stay valid: lookup-field drift is
-  // repaired around it, never by rotating to a different code.
-  assert.equal(repairedCodeFromCreate, oldCode);
+  // Hash/ciphertext mismatch with no legacy plaintext is ambiguous
+  // corruption: rotate to a fresh code rather than trusting either field.
+  assert.notEqual(repairedCodeFromCreate, oldCode);
+  assert.notEqual(repairedCodeFromCreate, codeB);
   const repairedLinks = await client.get("/api/coach/links");
   const repaired = repairedLinks.body.pending.find((link) => link.id === mismatched.body.id);
   assert.ok(repaired?.inviteUrl);
   const repairedCode = new URL(repaired.inviteUrl).searchParams.get("code");
   assert.ok(repairedCode);
   assert.equal(repairedCode, repairedCodeFromCreate);
-  assert.equal((await request(app).get(`/api/coach/invites/${oldCode}`)).status, 200);
+  assert.equal((await request(app).get(`/api/coach/invites/${oldCode}`)).status, 404);
   assert.equal((await request(app).get(`/api/coach/invites/${repairedCode}`)).status, 200);
 
   const accepted = await athleteClient.post(`/api/coach/invites/${repairedCode}/respond`).send({ decision: "accept" });
@@ -438,8 +439,9 @@ test("pending invite lookup corruption preserves the already-shared code", async
   const afterBrokenCipher = await client.get("/api/coach/links");
   const brokenRepair = afterBrokenCipher.body.pending.find((link) => link.id === undecryptable.body.id);
   assert.ok(brokenRepair?.inviteUrl);
-  assert.equal(new URL(brokenRepair.inviteUrl).searchParams.get("code"), undecryptable.body.invite.inviteCode);
-  assert.equal((await request(app).get(`/api/coach/invites/${undecryptable.body.invite.inviteCode}`)).status, 200);
+  const rotatedCode = new URL(brokenRepair.inviteUrl).searchParams.get("code");
+  assert.notEqual(rotatedCode, undecryptable.body.invite.inviteCode);
+  assert.equal((await request(app).get(`/api/coach/invites/${rotatedCode}`)).status, 200);
 
   const plaintextOnly = await client.post("/api/coach/invites").send({ athleteEmail: `plaintext-${unique}@example.com` });
   const plaintextCode = plaintextOnly.body.invite.inviteCode;

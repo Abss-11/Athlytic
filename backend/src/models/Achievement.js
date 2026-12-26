@@ -10,4 +10,6 @@ const achievementSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+achievementSchema.index({ athleteId: 1, createdAt: -1 });
+
 module.exports = mongoose.models.Achievement || mongoose.model("Achievement", achievementSchema);

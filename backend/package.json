@@ -10,7 +10,8 @@
     "test": "node --test test/**/*.test.js",
     "audit:cleanup": "node scripts/cleanupSensitiveAuditLogs.js",
     "coach:inspect": "node scripts/inspectCoachData.js",
-    "coach:repair-invites": "node scripts/repairPendingInvites.js"
+    "coach:repair-invites": "node scripts/repairPendingInvites.js",
+    "db:inspect-indexes": "node scripts/inspectIndexes.js"
   },
   "keywords": [],
   "author": "",
