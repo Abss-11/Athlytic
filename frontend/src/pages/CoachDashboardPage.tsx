@@ -138,6 +138,7 @@ export default function CoachDashboardPage() {
   const [editingFeedback, setEditingFeedback] = useState<{ [id: string]: string }>({});
 
   // Assign Goal form state
+  const [isAssigningGoal, setIsAssigningGoal] = useState(false);
   const [goalForm, setGoalForm] = useState({
     title: "",
     category: "protein" as "protein" | "calories" | "gym" | "running" | "bodyWeight" | "strength",
@@ -146,13 +147,14 @@ export default function CoachDashboardPage() {
     deadline: "",
   });
 
-  const loadData = useCallback(async () => {
-    setIsLoadingData(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoadingData(true);
     try {
-      const response = await dashboardApi.getCoachDashboard();
+      const [response, athletesResponse] = await Promise.all([
+        dashboardApi.getCoachDashboard(),
+        coachApi.getAthletes(),
+      ]);
       setSummary(response.data);
-
-      const athletesResponse = await coachApi.getAthletes();
       const loadedAthletes: Athlete[] = athletesResponse.data.athletes || [];
       setAthletes(loadedAthletes);
       setLoadError(null);
@@ -171,7 +173,7 @@ export default function CoachDashboardPage() {
         console.error(error);
       }
     } finally {
-      setIsLoadingData(false);
+      if (!silent) setIsLoadingData(false);
     }
   }, []);
 
@@ -184,7 +186,7 @@ export default function CoachDashboardPage() {
   useEffect(() => {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") {
-        void loadData();
+        void loadData(true);
       }
     };
 
@@ -238,7 +240,7 @@ export default function CoachDashboardPage() {
     try {
       await coachApi.updateNotes(athleteId, notesToSave);
       pushToast("Athlete notes updated securely.", "success");
-      void loadData();
+      void loadData(true);
     } catch (error) {
       pushToast(extractApiErrorMessage(error, "Failed to update notes."), "error");
     }
@@ -249,45 +251,46 @@ export default function CoachDashboardPage() {
     try {
       await coachApi.updateFeedback(athleteId, feedbackToSave);
       pushToast("Coach feedback sent to athlete dashboard.", "success");
-      void loadData();
+      void loadData(true);
     } catch (error) {
       pushToast(extractApiErrorMessage(error, "Failed to send feedback."), "error");
     }
   };
 
   const handleAssignGoal = async (athleteId: string) => {
+    if (isAssigningGoal) return;
     if (!goalForm.title.trim() || !goalForm.targetValue) {
       pushToast("Please enter a title and target value.", "error");
       return;
     }
-
+    const previousForm = goalForm;
+    const payload = {
+      title: goalForm.title.trim(),
+      category: goalForm.category,
+      targetValue: Number(goalForm.targetValue),
+      currentValue: 0,
+      unit: goalForm.unit,
+      deadline: goalForm.deadline ? new Date(goalForm.deadline).toISOString() : undefined,
+    };
+    // Optimistic: show the goal instantly instead of waiting for the POST
+    // plus a full performance reload (the old slow path).
+    const tempId = `temp-goal-${Date.now()}`;
+    const optimistic: PerformanceGoal = { id: tempId, title: payload.title, currentValue: 0, targetValue: payload.targetValue, unit: payload.unit };
+    setPerformanceData((prev) => prev ? { ...prev, goals: [optimistic, ...prev.goals] } : prev);
+    setGoalForm({ title: "", category: "protein", targetValue: "", unit: "g", deadline: "" });
+    setIsAssigningGoal(true);
     try {
-      const payload = {
-        title: goalForm.title.trim(),
-        category: goalForm.category,
-        targetValue: Number(goalForm.targetValue),
-        currentValue: 0,
-        unit: goalForm.unit,
-        deadline: goalForm.deadline ? new Date(goalForm.deadline).toISOString() : undefined,
-      };
-
-      await coachApi.assignGoal(athleteId, payload);
+      const response = await coachApi.assignGoal(athleteId, payload);
+      const saved = response.data as PerformanceGoal;
+      setPerformanceData((prev) => prev ? { ...prev, goals: prev.goals.map((g) => g.id === tempId ? { ...optimistic, ...saved, id: saved.id || saved._id || tempId } : g) } : prev);
       pushToast("Goal assigned successfully.", "success");
-      
-      // Reload active athlete's performance data
-      const res = await coachApi.getAthletePerformance(athleteId, coachViewIdRef.current || undefined);
-      setPerformanceData(res.data);
-
-      setGoalForm({
-        title: "",
-        category: "protein",
-        targetValue: "",
-        unit: "g",
-        deadline: "",
-      });
-      void loadData();
+      void loadData(true); // compliance summary refreshes in background, no flicker
     } catch (error) {
+      setPerformanceData((prev) => prev ? { ...prev, goals: prev.goals.filter((g) => g.id !== tempId) } : prev);
+      setGoalForm(previousForm);
       pushToast(extractApiErrorMessage(error, "Failed to assign goal."), "error");
+    } finally {
+      setIsAssigningGoal(false);
     }
   };
 
@@ -677,7 +680,7 @@ export default function CoachDashboardPage() {
                             </div>
 
                             <div className="flex justify-end pt-1">
-                              <Button type="button" onClick={() => handleAssignGoal(athlete.id)}>Assign Goal to Athlete</Button>
+                              <Button type="button" disabled={isAssigningGoal} onClick={() => handleAssignGoal(athlete.id)}>{isAssigningGoal ? "Assigning..." : "Assign Goal to Athlete"}</Button>
                             </div>
                           </div>
                         </div>

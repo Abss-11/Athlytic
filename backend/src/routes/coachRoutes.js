@@ -551,18 +551,18 @@ router.get("/athletes/:id/performance", async (req, res) => {
   let biomarkersList = [];
 
   if (isDatabaseConnected()) {
-    if (access.permissions.performance) {
-      workoutsList = await Workout.find({ athleteId: req.params.id });
-      runningList = await RunningData.find({ athleteId: req.params.id });
-      sleepList = await SleepLog.find({ athleteId: req.params.id });
-      goalsList = await Goal.find({ athleteId: req.params.id });
-    }
-    if (access.permissions.nutrition) {
-      nutritionList = await NutritionLog.find({ athleteId: req.params.id });
-    }
-    if (access.permissions.biomarkers) {
-      biomarkersList = dedupeBiomarkerRecords(await BiomarkerLog.find({ athleteId: req.params.id }));
-    }
+    // Parallel lean queries: sequential awaits made coach views wait for
+    // six round-trips in series.
+    const empty = Promise.resolve([]);
+    [workoutsList, runningList, sleepList, goalsList, nutritionList, biomarkersList] = await Promise.all([
+      access.permissions.performance ? Workout.find({ athleteId: req.params.id }).lean() : empty,
+      access.permissions.performance ? RunningData.find({ athleteId: req.params.id }).lean() : empty,
+      access.permissions.performance ? SleepLog.find({ athleteId: req.params.id }).lean() : empty,
+      access.permissions.performance ? Goal.find({ athleteId: req.params.id }).lean() : empty,
+      access.permissions.nutrition ? NutritionLog.find({ athleteId: req.params.id }).lean() : empty,
+      access.permissions.biomarkers ? BiomarkerLog.find({ athleteId: req.params.id }).lean() : empty,
+    ]);
+    if (access.permissions.biomarkers) biomarkersList = dedupeBiomarkerRecords(biomarkersList);
   } else {
     if (access.permissions.performance) {
       workoutsList = workouts.filter((entry) => entry.athleteId === req.params.id);

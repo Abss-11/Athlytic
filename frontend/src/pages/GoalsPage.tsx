@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { goalApi } from "../api/api";
 import PageHeader from "../components/layout/PageHeader";
@@ -22,8 +22,7 @@ export default function GoalsPage() {
   >([]);
   const [progressDrafts, setProgressDrafts] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    async function loadGoals() {
+  const loadGoals = useCallback(async () => {
       try {
         const response = await goalApi.list();
         setItems(
@@ -45,10 +44,19 @@ export default function GoalsPage() {
           console.error(error);
         }
       }
-    }
-
-    void loadGoals();
   }, []);
+
+  useEffect(() => {
+    // Initial fetch; state updates happen after the awaited request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadGoals();
+    // Coach-assigned goals appear without a manual reload when the athlete
+    // returns to the tab/app.
+    const refresh = () => { if (document.visibilityState === "visible") void loadGoals(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [loadGoals]);
 
   async function handleSubmit() {
     if (!form.title.trim() || !isPositiveNumber(form.targetValue)) {
@@ -92,6 +100,8 @@ export default function GoalsPage() {
       return;
     }
 
+    const previous = items;
+    setItems((current) => current.map((item) => item.id === goalId ? { ...item, currentValue: nextValue, current: `${nextValue}${item.unit}`, progress: Math.min(100, Math.round((nextValue / item.targetValue) * 100)), isActive: nextValue < item.targetValue } : item));
     try {
       const response = await goalApi.updateProgress(goalId, nextValue);
       const updated = response.data;
@@ -105,6 +115,7 @@ export default function GoalsPage() {
       setProgressDrafts((current) => ({ ...current, [goalId]: "" }));
       pushToast("Goal progress updated.", "success");
     } catch (error) {
+      setItems(previous);
       pushToast(axios.isAxiosError(error) ? error.response?.data?.message || "Could not update goal progress." : "Could not update goal progress.", "error");
     }
   }

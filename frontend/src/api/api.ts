@@ -55,7 +55,7 @@ export const profileApi = {
 
 export const dashboardApi = {
   getAthleteDashboard: () => api.get("/dashboard/athlete", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
-  getCoachDashboard: () => api.get("/dashboard/coach"),
+  getCoachDashboard: () => api.get("/dashboard/coach", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   getNotifications: () => api.get("/dashboard/notifications"),
 };
 
@@ -92,7 +92,7 @@ export const sleepApi = {
 };
 
 export const goalApi = {
-  list: () => api.get("/goals"),
+  list: () => api.get("/goals", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   create: (payload: Record<string, unknown>) => api.post("/goals", payload),
   updateProgress: (id: string, currentValue: number) => api.put(`/goals/${id}/progress`, { currentValue }),
 };
@@ -112,7 +112,7 @@ export const integrationApi = {
 };
 
 export const coachApi = {
-  getAthletes: () => api.get("/coach/athletes"),
+  getAthletes: () => api.get("/coach/athletes", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   getLinks: () => api.get("/coach/links", { params: { _ts: Date.now() }, headers: { "Cache-Control": "no-cache" } }),
   createInvite: (payload: { athleteEmail: string; permissions: Record<string, boolean> }) => api.post("/coach/invites", payload),
   resendInvite: (linkId: string) => api.post(`/coach/links/${linkId}/resend`),
@@ -127,7 +127,8 @@ export const coachApi = {
   revokeAthleteLink: (linkId: string) => api.post(`/coach/athlete-links/${linkId}/revoke`),
   updateNotes: (athleteId: string, notes: string) => api.put(`/coach/athletes/${athleteId}/notes`, { notes }),
   getAthletePerformance: (athleteId: string, viewId?: string) => api.get(`/coach/athletes/${athleteId}/performance`, {
-    headers: viewId ? { "X-Coach-View-Id": viewId } : undefined,
+    params: { _ts: Date.now() },
+    headers: { "Cache-Control": "no-cache", ...(viewId ? { "X-Coach-View-Id": viewId } : {}) },
   }),
   assignGoal: (athleteId: string, goalPayload: Record<string, unknown>) => api.post(`/coach/athletes/${athleteId}/goals`, goalPayload),
   updateFeedback: (athleteId: string, feedback: string) => api.put(`/coach/athletes/${athleteId}/feedback`, { feedback }),
