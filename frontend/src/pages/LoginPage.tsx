@@ -90,7 +90,7 @@ export default function LoginPage() {
       </section>
 
       <section className="flex flex-col items-center justify-center py-6 lg:py-0">
-        <Card className="w-full max-w-md p-8">
+        <Card className="w-full max-w-md p-5 sm:p-8">
           <p className="field-label">Welcome back</p>
           <h2 className="mt-3 text-4xl font-bold text-app-text">Log into Athlytic</h2>
           <p className="mt-3 text-sm leading-7 text-app-text-soft">

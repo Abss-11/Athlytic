@@ -121,9 +121,9 @@ export default function CoachConsentPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-app px-4 py-8">
-      <Card className="w-full max-w-2xl p-7 sm:p-10">
+      <Card className="w-full max-w-2xl p-5 sm:p-10">
         <p className="field-label">Athlytic consent</p>
-        <h1 className="mt-3 text-4xl font-bold text-app-text">Choose what your coach can see.</h1>
+        <h1 className="mt-3 text-3xl font-bold sm:text-4xl text-app-text">Choose what your coach can see.</h1>
         {isLoading ? <p className="mt-5 text-sm text-app-text-soft">Loading invite...</p> : null}
         {error ? <p className="mt-5 rounded-2xl border border-app-danger/30 bg-app-danger/10 p-4 text-sm text-app-danger">{error}</p> : null}
         {invite ? (
@@ -132,7 +132,7 @@ export default function CoachConsentPage() {
               <span className="font-semibold text-app-text">{invite.coach?.name || "Your coach"}</span> is requesting access to your Athlytic account. Nothing is shared until you accept.
             </p>
             {invite.invitedEmail ? (
-              <p className="mt-2 text-sm text-app-text-soft">Invite sent to <span className="font-semibold text-app-text">{invite.invitedEmail}</span>. Use that email when you log in or register.</p>
+              <p className="mt-2 text-sm text-app-text-soft">Invite sent to <span className="break-all font-semibold text-app-text">{invite.invitedEmail}</span>. Use that email when you log in or register.</p>
             ) : null}
             <div className="mt-6 grid gap-3">
               {permissionLabels.map((permission) => (

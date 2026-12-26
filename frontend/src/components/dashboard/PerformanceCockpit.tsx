@@ -56,13 +56,13 @@ export function ReadinessCard({
               Live signal
             </span>
           </div>
-          <h3 className="display-heading mt-4 max-w-xl text-5xl text-white">{status}</h3>
+          <h3 className="display-heading mt-4 max-w-xl text-4xl sm:text-5xl text-white">{status}</h3>
           <p className="mt-3 max-w-xl text-sm leading-6 text-white/68">
             Your current state blends performance score, sleep, recovery, and training load into one action signal.
           </p>
         </div>
-        <div className="relative mx-auto h-48 w-48 shrink-0">
-          <svg className="h-48 w-48 -rotate-90" viewBox="0 0 180 180">
+        <div className="relative mx-auto h-40 w-40 shrink-0 sm:h-48 sm:w-48">
+          <svg className="h-40 w-40 -rotate-90 sm:h-48 sm:w-48" viewBox="0 0 180 180">
             <circle cx="90" cy="90" r="76" className="fill-none stroke-app-muted" strokeWidth="14" />
             <circle
               cx="90"
@@ -138,12 +138,12 @@ export function RecoverySignalCards({
               {signalStatus}
             </span>
           </div>
-          <div className="mt-7 flex items-end justify-between gap-6">
+          <div className="mt-7 flex flex-wrap items-end justify-between gap-4 sm:gap-6">
             <div>
             <p className="display-heading text-6xl text-white">{readiness === null ? "—" : readiness}</p>
             <p className="text-sm font-semibold text-white/62">{readiness === null ? "log sleep + training" : "readiness / 100"}</p>
             </div>
-            <p className="max-w-[150px] text-right text-sm leading-6 text-white/68">{sleep === null ? "Not enough sleep data" : `${sleep}% sleep consistency`} · {trainingLoad === null ? "no load data" : `${trainingLoad}% load`}</p>
+            <p className="max-w-[150px] text-left sm:text-right text-sm leading-6 text-white/68">{sleep === null ? "Not enough sleep data" : `${sleep}% sleep consistency`} · {trainingLoad === null ? "no load data" : `${trainingLoad}% load`}</p>
           </div>
           <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-white/62">
             HRV is hidden until a compatible wearable provides real readings. Athlytic will not create a synthetic trend from logged sleep or training.
@@ -352,7 +352,7 @@ export function TrainingHeatmap({ values = [], labels = [] }: { values?: number[
     <Card>
       <p className="field-label">Weekly progress</p>
       <h3 className="mt-2 text-xl font-bold text-app-text">Training consistency</h3>
-      <div className="mt-5 grid grid-cols-7 gap-2">
+      <div className="mt-5 grid grid-cols-7 gap-1 sm:gap-2">
         {days.map((day, index) => (
           <button key={day.label} type="button" className={`focus-ring group rounded-2xl p-1 ${selectedDay === index ? "bg-app-surface-strong" : ""}`} onClick={() => setSelectedDay(index)} aria-pressed={selectedDay === index}>
             <span className="block text-center text-xs font-semibold text-app-text-soft">{day.label}</span>

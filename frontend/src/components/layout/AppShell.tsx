@@ -151,6 +151,26 @@ export default function AppShell() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const handleSwitchWorkspace = () => {
+    if (isSwitchingWorkspace) return;
+    const nextRole = user?.role === "coach" ? "athlete" : "coach";
+    setIsSwitchingWorkspace(true);
+    setSwitchError("");
+    void switchRole(nextRole)
+      .then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"))
+      .catch(() => setSwitchError("Could not switch workspace. Please try again."))
+      .finally(() => setIsSwitchingWorkspace(false));
+  };
+
+  const mobileNavItems =
+    user?.role === "coach"
+      ? [
+          { label: "Coach Portal", path: "/coach" },
+          { label: "Invite Pilot", path: "/coach/pilot" },
+          { label: "Profile", path: "/profile" },
+        ]
+      : navItems;
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
@@ -162,7 +182,7 @@ export default function AppShell() {
         <div className="absolute -right-24 top-[22%] h-72 w-72 rounded-full bg-app-accent/16 blur-3xl" />
       </div>
 
-      <div className="relative mx-auto flex min-h-screen max-w-[1600px] flex-col px-3 pb-24 pt-3 md:px-5 lg:flex-row lg:gap-5 lg:pb-6 lg:pt-5">
+      <div className="relative mx-auto flex min-h-screen max-w-[1600px] flex-col px-2 pb-24 pt-2 sm:px-3 sm:pt-3 md:px-5 lg:flex-row lg:gap-5 lg:pb-6 lg:pt-5">
         <aside className="glass-panel mb-4 hidden w-full flex-col gap-5 p-4 lg:sticky lg:top-5 lg:mb-0 lg:flex lg:h-[calc(100vh-2.5rem)] lg:w-80 lg:p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -266,16 +286,7 @@ export default function AppShell() {
               variant="secondary"
               className="w-full"
               disabled={isSwitchingWorkspace}
-              onClick={() => {
-                if (isSwitchingWorkspace) return;
-                const nextRole = user?.role === "coach" ? "athlete" : "coach";
-                setIsSwitchingWorkspace(true);
-                setSwitchError("");
-                void switchRole(nextRole)
-                  .then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"))
-                  .catch(() => setSwitchError("Could not switch workspace. Please try again."))
-                  .finally(() => setIsSwitchingWorkspace(false));
-              }}
+              onClick={handleSwitchWorkspace}
             >
               {isSwitchingWorkspace ? "Switching workspace..." : user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
             </Button>
@@ -286,7 +297,7 @@ export default function AppShell() {
           <div className="mt-auto rounded-3xl border border-app-border/70 bg-app-surface-strong/80 p-5">
             <p className="text-xs font-semibold uppercase text-app-text-soft [letter-spacing:0.16em]">Logged in as</p>
             <h3 className="mt-2 text-lg font-semibold text-app-text">{user?.name ?? "Guest user"}</h3>
-            <p className="text-sm text-app-text-soft">{user?.email ?? "guest@athlytic.app"}</p>
+            <p className="break-all text-sm text-app-text-soft">{user?.email ?? "guest@athlytic.app"}</p>
             <div className="mt-4 rounded-2xl border border-app-border/70 bg-app-surface px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-app-text-soft">Plan</p>
@@ -324,7 +335,7 @@ export default function AppShell() {
 
         <main className="min-w-0 flex-1">
           <div className="glass-panel flex min-h-[calc(100vh-2rem)] flex-col overflow-hidden">
-            <div className="relative z-50 border-b border-app-border/80 bg-app-surface/58 px-5 py-4 backdrop-blur md:px-8">
+            <div className="relative z-50 border-b border-app-border/80 bg-app-surface/58 px-4 py-4 backdrop-blur sm:px-5 md:px-8">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
                   <p className="text-sm text-app-text-soft">{greeting}, {user?.name?.split(" ")[0] ?? "athlete"}</p>
@@ -347,7 +358,7 @@ export default function AppShell() {
                       )}
                     </Button>
                     {showNotifications && (
-                      <div className="absolute right-0 top-full z-50 mt-2 max-h-96 w-80 overflow-y-auto rounded-3xl border border-app-border bg-app-surface/95 p-4 shadow-lift backdrop-blur-xl">
+                      <div className="absolute right-0 top-full z-50 mt-2 max-h-96 w-[min(20rem,calc(100vw-3rem))] overflow-y-auto rounded-3xl border border-app-border bg-app-surface/95 p-4 shadow-lift backdrop-blur-xl">
                         <h3 className="mb-3 text-sm font-bold text-app-text">Alerts & Insights</h3>
                         <div className="flex flex-col gap-2">
                           {notifications.map((n) => (
@@ -361,11 +372,49 @@ export default function AppShell() {
                       </div>
                     )}
                   </div>
-                  <Button variant="ghost" onClick={() => navigate("/integrations")}>View integrations</Button>
+                  {user?.role !== "coach" ? (
+                    <Button variant="ghost" onClick={() => navigate("/integrations")}>View integrations</Button>
+                  ) : null}
+                  <Button variant="ghost" className="lg:hidden" onClick={toggleTheme} aria-label="Toggle color theme">
+                    {theme === "dark" ? "Light" : "Dark"}
+                  </Button>
+                  {hasCoachWorkspace && hasAthleteWorkspace ? (
+                    <Button variant="secondary" className="lg:hidden" disabled={isSwitchingWorkspace} onClick={handleSwitchWorkspace}>
+                      {isSwitchingWorkspace ? "Switching..." : user?.role === "coach" ? "Athlete workspace" : "Coach workspace"}
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="ghost"
+                    className="lg:hidden"
+                    onClick={() => {
+                      logout();
+                      window.location.replace("/login");
+                    }}
+                  >
+                    Log out
+                  </Button>
                 </div>
               </div>
+              {switchError ? <p role="alert" className="mt-2 text-sm text-app-danger lg:hidden">{switchError}</p> : null}
+              <nav aria-label="All sections" className="mobile-snap-row -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
+                {mobileNavItems.map((item) => (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    className={({ isActive }) =>
+                      `focus-ring shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
+                        isActive
+                          ? "bg-app-primary/14 text-app-text ring-1 ring-inset ring-app-primary/35"
+                          : "bg-app-surface-strong/70 text-app-text-soft hover:text-app-text"
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </nav>
             </div>
-            <div className="bottom-safe px-5 py-6 md:px-8 lg:pb-8">
+            <div className="bottom-safe px-4 py-5 sm:px-5 sm:py-6 md:px-8 lg:pb-8">
               <Outlet />
               <SiteFooter />
             </div>
@@ -373,20 +422,27 @@ export default function AppShell() {
         </main>
       </div>
 
-      <nav className="fixed inset-x-3 bottom-3 z-[70] grid grid-cols-5 gap-1 rounded-[1.35rem] border border-app-border/80 bg-app-surface/95 p-2 shadow-lift backdrop-blur-xl lg:hidden">
-        {[
-          { label: "Home", path: "/dashboard" },
-          { label: "Training", path: "/workouts" },
-          { label: "Log", path: "#" },
-          { label: "Progress", path: "/running" },
-          { label: "Profile", path: "/profile" },
-        ].map((item) =>
+      <nav aria-label="Primary" className={`fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] grid gap-1 rounded-[1.35rem] border border-app-border/80 bg-app-surface/95 p-2 shadow-lift backdrop-blur-xl sm:inset-x-3 lg:hidden ${user?.role === "coach" ? "grid-cols-4" : "grid-cols-5"}`}>
+        {(user?.role === "coach"
+          ? [
+              { label: "Coach", path: "/coach" },
+              { label: "Pilot", path: "/coach/pilot" },
+              { label: "Log", path: "#" },
+              { label: "Profile", path: "/profile" },
+            ]
+          : [
+              { label: "Home", path: "/dashboard" },
+              { label: "Training", path: "/workouts" },
+              { label: "Log", path: "#" },
+              { label: "Progress", path: "/running" },
+              { label: "Profile", path: "/profile" },
+            ]).map((item) =>
           item.path === "#" ? (
             <button
               key={item.label}
               type="button"
               onClick={() => setShowQuickLog(true)}
-              className="focus-ring grid place-items-center rounded-2xl bg-app-accent px-2 py-3 text-xs font-black text-slate-950"
+              aria-label="Open quick log" className="focus-ring grid min-h-11 min-w-0 place-items-center rounded-2xl bg-app-accent px-1 py-3 text-xs font-black text-slate-950"
             >
               +
             </button>
@@ -395,7 +451,7 @@ export default function AppShell() {
               key={item.label}
               to={item.path}
               className={({ isActive }) =>
-                `focus-ring rounded-2xl px-2 py-3 text-center text-[11px] font-semibold transition ${
+                `focus-ring flex min-h-11 min-w-0 items-center justify-center truncate rounded-2xl px-1 py-3 text-center text-[11px] font-semibold transition ${
                   isActive ? "bg-app-primary/14 text-app-primary" : "text-app-text-soft"
                 }`
               }

@@ -371,7 +371,7 @@ export default function CoachDashboardPage() {
               athletes.map((athlete) => (
                 <div key={athlete.id} className="surface-tile overflow-hidden">
                   <div
-                    className="flex cursor-pointer items-center justify-between gap-3 p-1"
+                    className="flex cursor-pointer flex-col items-stretch gap-3 p-1 sm:flex-row sm:items-center sm:justify-between"
                     onClick={() => {
                       setExpandedAthleteId((prev) => {
                         if (prev === athlete.id) {
@@ -386,7 +386,7 @@ export default function CoachDashboardPage() {
                   >
                     <div>
                       <p className="font-semibold text-app-text text-base">{athlete.name}</p>
-                      <p className="text-xs text-app-text-soft mt-1">{athlete.email}</p>
+                      <p className="text-xs text-app-text-soft mt-1 break-all">{athlete.email}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {athlete.permissions?.performance ? <span className="metric-chip">Performance</span> : null}
                         {athlete.permissions?.nutrition ? <span className="metric-chip">Nutrition</span> : null}
@@ -637,7 +637,7 @@ export default function CoachDashboardPage() {
                               />
                               <div className="flex gap-2">
                                 <select
-                                  className="focus-ring flex-1 rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
+                                  className="focus-ring min-w-0 flex-1 rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
                                   value={goalForm.category}
                                   onChange={(e) => handleCategoryChange(e.target.value)}
                                 >

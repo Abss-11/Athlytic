@@ -326,7 +326,7 @@ export function RechartsDistanceCard({ sessions }: { sessions: RunningLog[] }) {
         <h3 className="text-lg font-semibold text-app-text">Distance per run</h3>
         <p className="mt-1 text-sm text-app-text-soft">Distance covered in kilometers for each recorded session.</p>
       </div>
-      <div className="h-[280px] rounded-3xl border border-app-border/30 bg-slate-950/20 p-3 shadow-inner">
+      <div className="h-[240px] min-w-0 rounded-3xl border border-app-border/30 bg-slate-950/20 p-2 sm:h-[280px] sm:p-3 shadow-inner">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={markedChartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
@@ -346,6 +346,8 @@ export function RechartsDistanceCard({ sessions }: { sessions: RunningLog[] }) {
                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                 axisLine={{ stroke: "rgba(255, 255, 255, 0.15)" }}
                 tickLine={false}
+                interval="preserveStartEnd"
+                minTickGap={28}
               />
               <YAxis
                 tick={{ fill: "#94a3b8", fontSize: 11 }}
@@ -442,7 +444,7 @@ export function RechartsPaceCard({ sessions }: { sessions: RunningLog[] }) {
           ⚡ Lower is faster
         </span>
       </div>
-      <div className="h-[280px] rounded-3xl border border-app-border/30 bg-slate-950/20 p-3 shadow-inner">
+      <div className="h-[240px] min-w-0 rounded-3xl border border-app-border/30 bg-slate-950/20 p-2 sm:h-[280px] sm:p-3 shadow-inner">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={markedChartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
@@ -460,6 +462,8 @@ export function RechartsPaceCard({ sessions }: { sessions: RunningLog[] }) {
                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                 axisLine={{ stroke: "rgba(255, 255, 255, 0.15)" }}
                 tickLine={false}
+                interval="preserveStartEnd"
+                minTickGap={28}
               />
               <YAxis
                 reversed={true} // Flip the pace chart so lower pace values rise to the top
@@ -540,7 +544,7 @@ export function RechartsSpeedCard({ sessions }: { sessions: RunningLog[] }) {
         <h3 className="text-lg font-semibold text-app-text">Speed over time</h3>
         <p className="mt-1 text-sm text-app-text-soft">Average speed trend in km/h for each session.</p>
       </div>
-      <div className="h-[280px] rounded-3xl border border-app-border/30 bg-slate-950/20 p-3 shadow-inner">
+      <div className="h-[240px] min-w-0 rounded-3xl border border-app-border/30 bg-slate-950/20 p-2 sm:h-[280px] sm:p-3 shadow-inner">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={markedChartData} margin={{ top: 25, right: 15, left: -20, bottom: 5 }}>
@@ -558,6 +562,8 @@ export function RechartsSpeedCard({ sessions }: { sessions: RunningLog[] }) {
                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                 axisLine={{ stroke: "rgba(255, 255, 255, 0.15)" }}
                 tickLine={false}
+                interval="preserveStartEnd"
+                minTickGap={28}
               />
               <YAxis
                 tick={{ fill: "#94a3b8", fontSize: 11 }}

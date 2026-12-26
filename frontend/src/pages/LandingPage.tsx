@@ -65,7 +65,7 @@ export default function LandingPage() {
         </header>
 
         <section className="grid gap-5 lg:grid-cols-[1.08fr_0.92fr]">
-          <div className="panel-hero overflow-hidden px-6 py-9 text-white md:px-10 md:py-12 lg:min-h-[620px]">
+          <div className="panel-hero overflow-hidden px-5 py-8 text-white sm:px-6 md:px-10 md:py-12 md:py-12 lg:min-h-[620px]">
             <Badge>Built for athletes, coaches, and creators</Badge>
             <h2 className="mt-6 max-w-4xl text-4xl font-bold leading-[1.02] md:text-6xl lg:text-7xl">
               Train, recover, and coach from one premium performance workspace.

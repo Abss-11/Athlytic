@@ -106,7 +106,7 @@ export default function RegisterPage() {
       </section>
 
       <section className="flex flex-col items-center justify-center">
-      <Card className="w-full max-w-xl p-8">
+      <Card className="w-full max-w-xl p-5 sm:p-8">
         <p className="field-label">Create account</p>
         <h2 className="mt-3 text-4xl font-bold text-app-text">Join Athlytic</h2>
         {inviteCode ? (

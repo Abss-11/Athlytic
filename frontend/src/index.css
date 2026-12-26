@@ -73,6 +73,33 @@
     overflow-x: hidden;
   }
 
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+
+  /* Long emails/URLs must wrap instead of forcing horizontal scroll at 360px. */
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  li,
+  span {
+    overflow-wrap: break-word;
+  }
+
+  /* iOS Safari auto-zooms focused fields below 16px; keep mobile forms at 16px. */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
   body::before {
     content: "";
     position: fixed;

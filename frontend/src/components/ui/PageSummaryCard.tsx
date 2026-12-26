@@ -37,7 +37,7 @@ export default function PageSummaryCard({
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-3xl">
           <p className="field-label text-white/60">{eyebrow}</p>
-          <h2 className="display-heading mt-4 text-4xl text-white md:text-5xl">{title}</h2>
+          <h2 className="display-heading mt-4 text-[2rem] leading-tight text-white sm:text-4xl md:text-5xl">{title}</h2>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-white/70">{description}</p>
           {action && onAction ? (
             <Button type="button" variant="ghost" className="mt-5 border-white/25 text-white hover:border-white/50 hover:bg-white/10" onClick={onAction}>
@@ -46,8 +46,8 @@ export default function PageSummaryCard({
           ) : null}
         </div>
 
-        <div className="min-w-[170px] lg:text-right">
-          <p className="display-heading text-6xl text-white md:text-7xl">{value}</p>
+        <div className="min-w-0 lg:min-w-[170px] lg:text-right">
+          <p className="display-heading text-5xl text-white sm:text-6xl md:text-7xl">{value}</p>
           <p className="mt-1 text-sm font-semibold text-white/60">{valueLabel}</p>
         </div>
       </div>

@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen bg-app px-4 py-6 md:px-6">
       <main className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-md flex-col justify-center">
-        <Card className="p-8">
+        <Card className="p-5 sm:p-8">
           <p className="field-label">Account access</p>
           <h1 className="mt-3 text-4xl font-bold text-app-text">Forgot your password?</h1>
           <p className="mt-4 text-sm leading-7 text-app-text-soft">Enter your account email. If it exists, Athlytic will send a reset link that expires in 30 minutes.</p>

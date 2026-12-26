@@ -22,7 +22,7 @@ export default function BarChartCard({
         <h3 className="text-lg font-semibold text-app-text">{title}</h3>
         <p className="mt-1 text-sm text-app-text-soft">{subtitle}</p>
       </div>
-      <div className="h-[280px] rounded-3xl border border-app-border/60 bg-app-surface-soft/70 p-3 shadow-inner">
+      <div className="h-[240px] min-w-0 rounded-3xl border border-app-border/60 bg-app-surface-soft/70 p-2 sm:h-[280px] sm:p-3 shadow-inner">
         {hasData ? (
           <Bar
             data={data}
@@ -48,7 +48,7 @@ export default function BarChartCard({
               scales: {
                 x: {
                   grid: { display: false },
-                  ticks: { color: "rgb(var(--text-soft))" },
+                  ticks: { color: "rgb(var(--text-soft))", maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
                 },
                 y: {
                   grid: { color: "rgba(var(--border), 0.35)" },
