@@ -173,7 +173,7 @@ export default function AppShell() {
       .finally(() => setIsSwitchingWorkspace(false));
   };
 
-  const mobileNavItems =
+  const workspaceNavItems =
     user?.role === "coach"
       ? [
           { label: "Coach Portal", path: "/coach", icon: "◉" },
@@ -233,7 +233,7 @@ export default function AppShell() {
           </div>
 
           <nav className="-mx-1 flex gap-2 overflow-x-auto pb-1 lg:mx-0 lg:grid lg:overflow-visible lg:pb-0">
-            {mobileNavItems.map((item) => (
+            {workspaceNavItems.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
@@ -259,36 +259,6 @@ export default function AppShell() {
                 )}
               </NavLink>
             ))}
-            {hasCoachWorkspace && user?.role === "coach" ? (
-              <>
-                <NavLink
-                  to="/coach"
-                  className={({ isActive }) =>
-                    `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
-                      isActive
-                        ? "bg-gradient-to-r from-app-accent to-app-accent-strong text-slate-950 shadow-soft"
-                        : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
-                    }`
-                  }
-                >
-                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">◈</span>
-                  Coach Portal
-                </NavLink>
-                <NavLink
-                  to="/coach/pilot"
-                  className={({ isActive }) =>
-                    `flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition lg:w-full ${
-                      isActive
-                        ? "bg-app-accent/16 text-app-text ring-1 ring-inset ring-app-accent/40"
-                        : "text-app-text-soft hover:bg-app-surface-strong hover:text-app-text"
-                    }`
-                  }
-                >
-                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-app-accent/16 text-app-accent">+</span>
-                  Invite Pilot
-                </NavLink>
-              </>
-            ) : null}
           </nav>
 
           {hasCoachWorkspace && hasAthleteWorkspace ? (
@@ -408,7 +378,7 @@ export default function AppShell() {
               </div>
               {switchError ? <p role="alert" className="mt-2 text-sm text-app-danger lg:hidden">{switchError}</p> : null}
               <nav aria-label="All sections" className="mobile-snap-row -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
-                {mobileNavItems.map((item) => (
+                {workspaceNavItems.map((item) => (
                   <NavLink
                     key={item.path}
                     to={item.path}
