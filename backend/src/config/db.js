@@ -45,6 +45,7 @@ async function ensureIndexes() {
       require("../models/SleepLog"),
       require("../models/User"),
       require("../models/Workout"),
+      require("../models/WearableConnection"),
     ];
     indexesPromise = dropLegacyBiomarkerFingerprintIndex(require("../models/BiomarkerLog").collection)
       .catch((error) => {

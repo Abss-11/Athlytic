@@ -17,7 +17,7 @@ const faqs = [
   },
   {
     question: "Are wearable integrations live?",
-    answer: "No wearable OAuth connection is enabled yet. The Integrations page labels each provider honestly, and manual logs remain available.",
+    answer: "Strava and Fitbit OAuth authorization is built in and activates once the free developer-app credentials are configured. Data import is not live yet, so manual logs remain the source of truth; the Integrations page labels each provider honestly.",
   },
   {
     question: "Is Athlytic medical advice?",

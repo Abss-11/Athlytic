@@ -19,6 +19,7 @@ const reportRoutes = require("./routes/reportRoutes");
 const integrationRoutes = require("./routes/integrationRoutes");
 const coachRoutes = require("./routes/coachRoutes");
 const biomarkerRoutes = require("./routes/biomarkerRoutes");
+const { captureException: captureSentry } = require("./utils/sentry");
 
 const app = express();
 app.disable("x-powered-by");
@@ -138,6 +139,11 @@ app.use((req, res, next) => {
 
 app.use((error, _req, res, _next) => {
   console.error({ requestId: _req.requestId, error });
+  // Optional Sentry (free tier): inert unless SENTRY_DSN is set. Only
+  // server errors are reported; no headers/bodies/tokens are sent.
+  if ((error.statusCode || 500) >= 500) {
+    captureSentry(error, { requestId: _req.requestId, method: _req.method, path: _req.path, statusCode: error.statusCode || 500 });
+  }
   res.status(error.statusCode || 500).json({
     message: config.isProduction ? "Unexpected server error" : error.message || "Unexpected server error",
     requestId: _req.requestId,
