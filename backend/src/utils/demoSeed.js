@@ -1,4 +1,5 @@
 const bcrypt = require("bcryptjs");
+const mongoose = require("mongoose");
 const crypto = require("crypto");
 const { isDatabaseConnected } = require("../config/db");
 const {
@@ -124,6 +125,49 @@ let seedQueue = Promise.resolve();
 
 function isDemoEmail(email) {
   return DEMO_EMAILS.has(String(email || "").trim().toLowerCase());
+}
+
+// Deterministic ids make concurrent seeds (separate serverless instances
+// have separate in-process queues) upsert the same documents instead of
+// racing delete+insert into duplicate-key errors on the unique biomarker
+// fingerprint / active coach-link indexes.
+function deterministicId(seed) {
+  return new mongoose.Types.ObjectId(crypto.createHash("sha256").update(seed).digest("hex").slice(0, 24));
+}
+
+function withDeterministicIds(records, collection) {
+  return records.map((record, index) => ({
+    ...record,
+    _id: deterministicId(`athlytic-demo:${collection}:${record.athleteId}:${index}`),
+  }));
+}
+
+async function upsertRecords(Model, records, collection, scopeFilter) {
+  const docs = withDeterministicIds(records, collection);
+  const keptIds = docs.map((doc) => doc._id);
+  if (!docs.length) return keptIds;
+  const write = () => Model.bulkWrite(
+    docs.map(({ _id, ...fields }) => ({
+      updateOne: {
+        filter: { _id },
+        update: { $set: { ...fields, updatedAt: new Date() }, $setOnInsert: { _id, createdAt: fields.loggedAt || fields.date || new Date() } },
+        upsert: true,
+      },
+    })),
+    { ordered: false },
+  );
+  try {
+    await write();
+  } catch (error) {
+    const duplicate = error?.code === 11000 || error?.writeErrors?.some((entry) => entry.code === 11000);
+    if (!duplicate || !scopeFilter) throw error;
+    // Legacy random-id demo rows can hold the unique fingerprint / active
+    // link slots. Remove only demo-scoped rows outside the deterministic
+    // set, then retry the idempotent upsert once.
+    await Model.deleteMany({ ...scopeFilter, _id: { $nin: keptIds } });
+    await write();
+  }
+  return keptIds;
 }
 
 function startOfIndiaDay(base = new Date()) {
@@ -265,7 +309,9 @@ async function upsertDemoUsers(passwordHash) {
         error.statusCode = 409;
         throw error;
       }
-      const user = await User.findOneAndUpdate(
+      let user;
+      try {
+        user = await User.findOneAndUpdate(
         { email: definition.email },
         {
           $set: {
@@ -281,7 +327,17 @@ async function upsertDemoUsers(passwordHash) {
           $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
         },
         { upsert: true, returnDocument: "after", runValidators: true },
-      ).lean();
+        ).lean();
+      } catch (error) {
+        // Concurrent first-time demo entry on another instance won the
+        // unique-email insert race; re-read/update the row it created.
+        if (error?.code !== 11000) throw error;
+        user = await User.findOneAndUpdate(
+          { email: definition.email },
+          { $set: { name: definition.name, role: definition.role, roles: [definition.role], profile: definition.profile, isDemo: true, lastLoginAt: new Date() } },
+          { returnDocument: "after", runValidators: true },
+        ).lean();
+      }
       users[definition.key] = { ...definition, ...user, id: String(user._id) };
     }
     return users;
@@ -315,7 +371,32 @@ async function upsertDemoUsers(passwordHash) {
   return users;
 }
 
+async function loadFreshDemoUsers() {
+  if (!isDatabaseConnected()) return null;
+  const found = await User.find({ email: { $in: [...DEMO_EMAILS] }, isDemo: true }).lean();
+  if (found.length !== DEMO_USERS.length) return null;
+  const users = {};
+  for (const definition of DEMO_USERS) {
+    const user = found.find((entry) => entry.email === definition.email);
+    if (!user) return null;
+    users[definition.key] = { ...definition, ...user, id: String(user._id) };
+  }
+  // Demo data is read-only, so a same-day dataset needs no reset. Skipping
+  // the delete+reinsert on every entry/switch removes the cross-instance
+  // race and the cold-start timeout that intermittently broke switching.
+  const [nutritionToday, workouts, biomarkers, activeLinks] = await Promise.all([
+    NutritionLog.countDocuments({ athleteId: users.athlete.id, loggedAt: { $gte: startOfIndiaDay() } }),
+    Workout.countDocuments({ athleteId: users.athlete.id }),
+    BiomarkerLog.countDocuments({ athleteId: users.athlete.id }),
+    CoachAthleteLink.countDocuments({ coachId: users.coach.id, status: "active" }),
+  ]);
+  const fresh = nutritionToday >= 3 && workouts >= 8 && biomarkers >= 2 && activeLinks >= 3;
+  return fresh ? users : null;
+}
+
 async function seedDemoDataUnlocked() {
+  const freshUsers = await loadFreshDemoUsers().catch(() => null);
+  if (freshUsers) return freshUsers;
   const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
   const users = await upsertDemoUsers(passwordHash);
   const athletes = [users.athlete, users.maya, users.arjun];
@@ -340,35 +421,34 @@ async function seedDemoDataUnlocked() {
   ];
 
   if (isDatabaseConnected()) {
+    const linkRecords = linkDefinitions.map(({ athlete, permissions }) => ({
+      coachId: users.coach.id,
+      athleteId: athlete.id,
+      invitedEmail: athlete.email,
+      status: "active",
+      permissions,
+      requestedPermissions: permissions,
+    }));
+    const collections = [
+      [Workout, all("workouts"), "workouts"],
+      [NutritionLog, all("nutrition"), "nutrition"],
+      [RunningData, all("running"), "running"],
+      [SleepLog, all("sleep"), "sleep"],
+      [Goal, all("goals"), "goals"],
+      [BiomarkerLog, all("biomarkers"), "biomarkers"],
+      [Achievement, achievementRecords, "achievements"],
+      [CommunityPost, communityRecords, "community"],
+      [CoachAthleteLink, linkRecords, "coach-links"],
+    ];
+    const keptIds = await Promise.all(collections.map(([Model, records, name], index) =>
+      upsertRecords(Model, records, name, index === 8 ? { coachId: users.coach.id } : { athleteId: { $in: athleteIds } })));
+    // Prune only stale demo rows (e.g. legacy random-id seeds); concurrent
+    // seeds keep the same deterministic ids, so this cannot delete theirs.
     await Promise.all([
-      Workout.deleteMany({ athleteId: { $in: athleteIds } }),
-      NutritionLog.deleteMany({ athleteId: { $in: athleteIds } }),
-      RunningData.deleteMany({ athleteId: { $in: athleteIds } }),
-      SleepLog.deleteMany({ athleteId: { $in: athleteIds } }),
-      Goal.deleteMany({ athleteId: { $in: athleteIds } }),
-      BiomarkerLog.deleteMany({ athleteId: { $in: athleteIds } }),
-      Achievement.deleteMany({ athleteId: { $in: athleteIds } }),
-      CommunityPost.deleteMany({ athleteId: { $in: athleteIds } }),
+      ...collections.slice(0, 8).map(([Model], index) =>
+        Model.deleteMany({ athleteId: { $in: athleteIds }, _id: { $nin: keptIds[index] } })),
+      CoachAthleteLink.deleteMany({ coachId: users.coach.id, _id: { $nin: keptIds[8] } }),
       CoachAccessAuditLog.deleteMany({ coachId: users.coach.id }),
-      CoachAthleteLink.deleteMany({ coachId: users.coach.id }),
-    ]);
-    await Promise.all([
-      Workout.insertMany(all("workouts")),
-      NutritionLog.insertMany(all("nutrition")),
-      RunningData.insertMany(all("running")),
-      SleepLog.insertMany(all("sleep")),
-      Goal.insertMany(all("goals")),
-      BiomarkerLog.insertMany(all("biomarkers")),
-      Achievement.insertMany(achievementRecords),
-      CommunityPost.insertMany(communityRecords),
-      CoachAthleteLink.insertMany(linkDefinitions.map(({ athlete, permissions }) => ({
-        coachId: users.coach.id,
-        athleteId: athlete.id,
-        invitedEmail: athlete.email,
-        status: "active",
-        permissions,
-        requestedPermissions: permissions,
-      }))),
     ]);
   } else {
     [workouts, nutritionLogs, runningSessions, sleepLogs, goals, achievements, communityPosts, fallbackBiomarkers]
@@ -412,4 +492,4 @@ function ensureDemoData() {
   return current;
 }
 
-module.exports = { DEMO_USERS, DEMO_EMAILS, isDemoEmail, ensureDemoData };
+module.exports = { DEMO_USERS, DEMO_EMAILS, isDemoEmail, ensureDemoData, deterministicId, withDeterministicIds };

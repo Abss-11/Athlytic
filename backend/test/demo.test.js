@@ -119,3 +119,29 @@ test("demo athlete and coach are rich, read-only and reset-safe", async () => {
   });
   assert.equal(blockedLogin.status, 403);
 });
+
+test("demo switch coach->athlete is repeatable and concurrent-safe", async () => {
+  const { deterministicId, withDeterministicIds } = require("../src/utils/demoSeed");
+  assert.equal(String(deterministicId("x")), String(deterministicId("x")));
+  const records = [{ athleteId: "a" }, { athleteId: "a" }, { athleteId: "b" }];
+  const first = withDeterministicIds(records, "nutrition").map((r) => String(r._id));
+  const second = withDeterministicIds(records, "nutrition").map((r) => String(r._id));
+  assert.deepEqual(first, second);
+  assert.equal(new Set(first).size, 3);
+
+  // Simulate rapid coach -> athlete -> coach switching plus simultaneous
+  // demo entries; every request must succeed with rich data, no duplicates.
+  const entries = await Promise.all([
+    request(app).post("/api/auth/demo").send({ role: "coach" }),
+    request(app).post("/api/auth/demo").send({ role: "athlete" }),
+    request(app).post("/api/auth/demo").send({ role: "coach" }),
+    request(app).post("/api/auth/demo").send({ role: "athlete" }),
+  ]);
+  assert.deepEqual(entries.map((entry) => entry.status), [200, 200, 200, 200]);
+  assert.deepEqual(entries.map((entry) => entry.body.user.role), ["coach", "athlete", "coach", "athlete"]);
+  const athlete = client(entries[3].body.token);
+  const nutrition = await athlete.get("/api/nutrition");
+  assert.equal(nutrition.body.length, 42);
+  const biomarkers = await athlete.get("/api/biomarkers");
+  assert.equal(biomarkers.body.length, 2);
+});
