@@ -166,9 +166,6 @@ export const reportsApi = {
 };
 
 export const integrationApi = {
-  status: () => api.get("/integrations"),
-  connect: (provider: string) => api.get(`/integrations/${provider}/connect`),
-  disconnect: (provider: string) => api.delete(`/integrations/${provider}`),
   syncProvider: (provider: string) => api.post(`/integrations/sync/${provider}`),
 };
 

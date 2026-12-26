@@ -16,7 +16,7 @@ const releases = [
     date: "Pilot",
     title: "Honest product surfaces",
     items: [
-      "Strava and Fitbit OAuth authorization scaffolding is in place (activates with free developer-app credentials); import remains clearly marked not live yet.",
+      "Wearable connections remain clearly marked Coming soon until OAuth and import are live.",
       "Onboarding guides a new athlete to the first workout, meal, or sleep log.",
       "Help, support, legal, and product update pages are available from the footer.",
     ],

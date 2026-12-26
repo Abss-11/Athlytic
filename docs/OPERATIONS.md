@@ -103,36 +103,3 @@ invite (device share sheet), Copy message (ready-to-send text with scopes
 and expiry), WhatsApp, or "Email from my app" (mailto from the coach's own
 mail app — free, and replies go to the coach). Sensitive scopes stay off
 by default and nothing is shared until the athlete accepts.
-
-## Sentry error tracking — optional, free tier
-
-Inert until a DSN is set; no DSN means no reporting and no behaviour
-change. Setup (operator, free): create a Sentry account/project (free
-Developer plan), copy the project DSN, then in Vercel env vars set
-`SENTRY_DSN` (backend) and `VITE_SENTRY_DSN` (frontend, needs a redeploy
-to bake in). Optionally `SENTRY_ENVIRONMENT=production`. Only error
-type/message, route path without query string, request id and environment
-are sent — never headers, bodies, cookies, tokens, emails or health data.
-Remove the DSNs and redeploy to disable.
-
-## Wearables (Strava / Fitbit) — OAuth scaffolding, free APIs
-
-Authorization, signed state, encrypted token storage, connect/disconnect
-and honest status are built in. Data import mapping is NOT live yet; the
-app says so and imports nothing. Each provider needs a free developer app
-created by the operator; credentials go only in Vercel env vars, never in
-this repo or chat.
-
-Strava: https://www.strava.com/settings/api → create app; Authorization
-Callback Domain = the production domain. Set `STRAVA_CLIENT_ID`,
-`STRAVA_CLIENT_SECRET`, `APP_URL=https://<production-domain>`. Callback:
-`<APP_URL>/api/integrations/strava/callback`.
-
-Fitbit: https://dev.fitbit.com/apps/new → OAuth 2.0 application type
-"Server"; Callback URL `<APP_URL>/api/integrations/fitbit/callback`. Set
-`FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`.
-
-Optionally set `INTEGRATION_ENCRYPTION_KEY` (long random value) for token
-encryption; it falls back to `JWT_SECRET`. Rotating either invalidates
-stored wearable tokens (users reconnect; no data loss). Until credentials
-are set, Connect shows "setup pending" and the API returns 503 — by design.

@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { captureException } from "../lib/sentry";
 
 type Props = { children: ReactNode };
 type State = { hasError: boolean };
@@ -13,7 +12,6 @@ export default class AppErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Athlytic UI failed to render", { message: error.message, componentStack: info.componentStack });
-    captureException(error);
   }
 
   handleRetry = () => {
