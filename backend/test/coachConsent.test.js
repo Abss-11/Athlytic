@@ -392,7 +392,7 @@ test("legacy plaintext pending invite is repairable and remains idempotently acc
   assert.equal(repeated.body.link.status, "active");
 });
 
-test("pending invite code corruption rotates atomically before it is displayed", async () => {
+test("pending invite lookup corruption preserves the already-shared code", async () => {
   const unique = Date.now();
   const coach = await register("Invite Repair Coach", `repair-coach-${unique}@example.com`, "coach");
   const athlete = await register("Invite Repair Athlete", `repair-athlete-${unique}@example.com`, "athlete");
@@ -414,14 +414,16 @@ test("pending invite code corruption rotates atomically before it is displayed",
   const reused = await client.post("/api/coach/invites").send({ athleteEmail: athlete.user.email });
   assert.equal(reused.status, 201);
   const repairedCodeFromCreate = reused.body.invite.inviteCode;
-  assert.notEqual(repairedCodeFromCreate, oldCode);
+  // The code handed out at creation must stay valid: lookup-field drift is
+  // repaired around it, never by rotating to a different code.
+  assert.equal(repairedCodeFromCreate, oldCode);
   const repairedLinks = await client.get("/api/coach/links");
   const repaired = repairedLinks.body.pending.find((link) => link.id === mismatched.body.id);
   assert.ok(repaired?.inviteUrl);
   const repairedCode = new URL(repaired.inviteUrl).searchParams.get("code");
   assert.ok(repairedCode);
   assert.equal(repairedCode, repairedCodeFromCreate);
-  assert.equal((await request(app).get(`/api/coach/invites/${oldCode}`)).status, 404);
+  assert.equal((await request(app).get(`/api/coach/invites/${oldCode}`)).status, 200);
   assert.equal((await request(app).get(`/api/coach/invites/${repairedCode}`)).status, 200);
 
   const accepted = await athleteClient.post(`/api/coach/invites/${repairedCode}/respond`).send({ decision: "accept" });
@@ -436,7 +438,8 @@ test("pending invite code corruption rotates atomically before it is displayed",
   const afterBrokenCipher = await client.get("/api/coach/links");
   const brokenRepair = afterBrokenCipher.body.pending.find((link) => link.id === undecryptable.body.id);
   assert.ok(brokenRepair?.inviteUrl);
-  assert.notEqual(new URL(brokenRepair.inviteUrl).searchParams.get("code"), undecryptable.body.invite.inviteCode);
+  assert.equal(new URL(brokenRepair.inviteUrl).searchParams.get("code"), undecryptable.body.invite.inviteCode);
+  assert.equal((await request(app).get(`/api/coach/invites/${undecryptable.body.invite.inviteCode}`)).status, 200);
 
   const plaintextOnly = await client.post("/api/coach/invites").send({ athleteEmail: `plaintext-${unique}@example.com` });
   const plaintextCode = plaintextOnly.body.invite.inviteCode;
@@ -447,7 +450,8 @@ test("pending invite code corruption rotates atomically before it is displayed",
   const afterPlaintext = await client.get("/api/coach/links");
   const plaintextRepair = afterPlaintext.body.pending.find((link) => link.id === plaintextOnly.body.id);
   assert.ok(plaintextRepair?.inviteUrl);
-  assert.notEqual(new URL(plaintextRepair.inviteUrl).searchParams.get("code"), plaintextCode);
+  assert.equal(new URL(plaintextRepair.inviteUrl).searchParams.get("code"), plaintextCode);
+  assert.equal((await request(app).get(`/api/coach/invites/${plaintextCode}`)).status, 200);
 });
 
 test("saved pending invites can be resent and delivery failure never hides persistence", async () => {
@@ -481,6 +485,33 @@ test("saved pending invites can be resent and delivery failure never hides persi
   assert.equal(links.status, 200);
   assert.equal(links.body.links.some((link) => link.invitedEmail === failureEmail && link.status === "pending"), true);
   process.env.INVITE_EMAIL_TEST_MODE = "1";
+});
+
+test("creation-displayed invite code matches pending list and stays valid signed out", async () => {
+  const unique = Date.now();
+  const coach = await register("Invite Display Coach", `display-coach-${unique}@example.com`, "coach");
+  const client = asUser(coach.token);
+  const invitedEmail = `display-athlete-${unique}@example.com`;
+
+  const created = await client.post("/api/coach/invites").send({
+    athleteEmail: invitedEmail,
+    permissions: { performance: true, nutrition: false, biomarkers: false, medicalNotes: false },
+  });
+  assert.equal(created.status, 201);
+  const creationCode = new URL(created.body.inviteUrl).searchParams.get("code");
+  assert.ok(creationCode);
+  assert.equal(created.body.invite.inviteCode, creationCode);
+
+  const links = await client.get("/api/coach/links");
+  const pending = links.body.pending.find((link) => link.id === created.body.id);
+  assert.equal(new URL(pending.inviteUrl).searchParams.get("code"), creationCode);
+
+  const duplicate = await client.post("/api/coach/invites").send({ athleteEmail: invitedEmail });
+  assert.equal(new URL(duplicate.body.inviteUrl).searchParams.get("code"), creationCode);
+
+  const publicInvite = await request(app).get(`/api/coach/invites/${creationCode}`);
+  assert.equal(publicInvite.status, 200);
+  assert.equal(publicInvite.body.invite.invitedEmail, invitedEmail);
 });
 
 test("invite duplicate and revoked recovery keep a visible pending link", async () => {

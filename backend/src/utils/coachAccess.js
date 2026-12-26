@@ -80,26 +80,39 @@ function getValidatedInviteCode(link) {
   return decrypted && hashInviteCode(decrypted) === link.inviteCodeHash ? decrypted : "";
 }
 
+function getRecoverableInviteCode(link) {
+  // The plaintext/decrypted code is what was already displayed, copied or
+  // emailed to the athlete. It is the canonical shared secret: lookup fields
+  // (hash/ciphertext) can always be rebuilt from it, so drift in those fields
+  // must never rotate the code and invalidate a link already handed out.
+  return link?.inviteCode || getValidatedInviteCode(link) || decryptInviteCode(link?.inviteCodeCiphertext) || "";
+}
+
+async function repairInviteLookupFields(link, inviteCode) {
+  const consistent = link.inviteCode === inviteCode
+    && link.inviteCodeHash === hashInviteCode(inviteCode)
+    && decryptInviteCode(link.inviteCodeCiphertext) === inviteCode;
+  if (consistent) return withInviteCode(link, inviteCode);
+  const repaired = await updateLink(link.id, { ...buildInviteLookupFields(inviteCode, link) });
+  return withInviteCode(repaired || link, inviteCode);
+}
+
 async function ensureValidPendingInvite(link, { renewExpired = false } = {}) {
   if (!link || link.status !== "pending") return link;
-  const validatedCode = !isExpired(link) ? getValidatedInviteCode(link) : "";
-  if (validatedCode) {
-    if (link.inviteCode !== validatedCode) {
-      const repaired = await updateLink(link.id, { ...buildInviteLookupFields(validatedCode, link) });
-      return withInviteCode(repaired || link, validatedCode);
-    }
-    return withInviteCode(link, validatedCode);
-  }
   if (isExpired(link) && !renewExpired) return link;
+  const recoverableCode = !isExpired(link) ? getRecoverableInviteCode(link) : "";
+  if (recoverableCode) return repairInviteLookupFields(link, recoverableCode);
 
+  // Only rotate when no previously displayable code can be recovered (or the
+  // invite expired and is being renewed): rotation invalidates shared links.
   const key = String(link.id);
   const previous = (inviteRepairLocks.get(key) || Promise.resolve()).catch(() => undefined);
   const current = previous.then(async () => {
     const latest = await getLinkForId(link.id) || link;
     if (latest.status !== "pending") return latest;
-    const currentCode = !isExpired(latest) ? getValidatedInviteCode(latest) : "";
-    if (currentCode) return withInviteCode(latest, currentCode);
     if (isExpired(latest) && !renewExpired) return latest;
+    const currentCode = !isExpired(latest) ? getRecoverableInviteCode(latest) : "";
+    if (currentCode) return repairInviteLookupFields(latest, currentCode);
 
     const inviteCode = crypto.randomBytes(24).toString("base64url");
     const updated = await updateLink(latest.id, {

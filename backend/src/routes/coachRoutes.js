@@ -314,12 +314,15 @@ router.post("/invites", async (req, res) => {
     return res.status(409).json({ message: "This athlete is already linked. Revoke the active link before sending a new invite." });
   }
 
-  const link = await createOrRefreshInvite({
+  const createdLink = await createOrRefreshInvite({
     coachId: req.user.sub,
     athleteId: athlete?._id ? String(athlete._id) : athlete?.id,
     invitedEmail: athleteEmail,
     permissions: req.body?.permissions,
   });
+  // Respond with the code as stored, re-read from persistence, so the link
+  // displayed/copied/emailed at creation is exactly the pending-list link.
+  const link = await ensureValidPendingInvite(await getLinkForId(createdLink.id) || createdLink);
   const coach = await findUserById(req.user.sub);
   const invite = {
     ...serializeLink(link, null, coach),

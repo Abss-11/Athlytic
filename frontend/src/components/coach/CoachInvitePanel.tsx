@@ -54,13 +54,14 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
     try {
       const response = await coachApi.getLinks();
       const serverLinks = (response.data.links || []) as LinkItem[];
-      setLinks(preserveLink && !serverLinks.some((link) => link.id === preserveLink.id)
+      const nextLinks = preserveLink && !serverLinks.some((link) => link.id === preserveLink.id)
         ? [preserveLink, ...serverLinks]
-        : serverLinks);
-      return true;
+        : serverLinks;
+      setLinks(nextLinks);
+      return nextLinks;
     } catch (error) {
       pushToast(getApiError(error, "Could not load coach consent links."), "error");
-      return false;
+      return null;
     } finally {
       setIsLoading(false);
     }
@@ -95,16 +96,19 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
         inviteUrl,
       };
       setLinks((current) => [createdLink, ...current.filter((link) => link.id !== createdLink.id)]);
-      if (inviteUrl) {
-        await navigator.clipboard?.writeText(inviteUrl).catch(() => undefined);
-      }
       setAthleteEmail("");
       const emailSent = response.data.emailSent ?? response.data.emailDelivery?.status === "sent";
       const emailReason = response.data.reason || response.data.emailDelivery?.message;
-      await loadLinks(createdLink);
+      // Copy only after reloading from the server, using the stored pending
+      // link, so the clipboard can never hold a superseded creation code.
+      const reloadedLinks = await loadLinks(createdLink);
+      const storedInviteUrl = reloadedLinks?.find((link) => link.id === createdLink.id)?.inviteUrl || inviteUrl;
+      if (storedInviteUrl) {
+        await navigator.clipboard?.writeText(storedInviteUrl).catch(() => undefined);
+      }
       await onLinksChanged?.();
       if (emailSent) {
-        pushToast(inviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");
+        pushToast(storedInviteUrl ? "Invite created, emailed, and copied to your clipboard." : "Invite created and emailed.", "success");
       } else {
         pushToast(`Invite saved, but email was not sent${emailReason ? `: ${emailReason}` : ". Copy the visible link below."}`, "error");
       }
