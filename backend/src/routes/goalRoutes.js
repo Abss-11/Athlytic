@@ -5,32 +5,13 @@ const Goal = require("../models/Goal");
 const Achievement = require("../models/Achievement");
 const { createRecord, listRecords, updateRecord } = require("../utils/persistence");
 const { validateGoalInput } = require("../utils/requestValidation");
+const { isActiveGoal } = require("../utils/goals");
 
 const router = express.Router();
 router.use(protect);
 
 function filterByAthlete(records, athleteId) {
   return records.filter((record) => record.athleteId === athleteId);
-}
-
-function isActiveGoal(goal, now = new Date()) {
-  const currentValue = Number(goal.currentValue ?? 0);
-  const targetValue = Number(goal.targetValue);
-  if (!Number.isFinite(targetValue) || currentValue >= targetValue) {
-    return false;
-  }
-
-  if (!goal.deadline) {
-    return true;
-  }
-
-  const deadline = new Date(goal.deadline);
-  if (Number.isNaN(deadline.getTime())) {
-    return false;
-  }
-
-  deadline.setHours(23, 59, 59, 999);
-  return deadline >= now;
 }
 
 router.get("/", async (req, res) => {

@@ -9,10 +9,13 @@ import Button from "../components/ui/Button";
 import PageSummaryCard from "../components/ui/PageSummaryCard";
 import SectionSkeleton from "../components/ui/Skeleton";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 import { extractApiErrorMessage, isPositiveNumber } from "../lib/validation";
 
 export default function GoalsPage() {
   const { pushToast } = useToast();
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const [form, setForm] = useState({
     title: "",
     targetValue: "",
@@ -144,7 +147,7 @@ export default function GoalsPage() {
           { label: "Average progress", value: activeItems.length > 0 ? `${Math.round(activeItems.reduce((sum, item) => sum + item.progress, 0) / activeItems.length)}%` : "0%", detail: activeItems.length > 0 ? "Across active goals" : "No active targets" },
           { label: "Closest target", value: activeItems.length > 0 ? `${Math.max(...activeItems.map((item) => item.progress))}%` : "0%", detail: activeItems.length > 0 ? "Most advanced active goal" : "Create a goal to begin" },
           { label: "Completed", value: `${items.filter((item) => item.progress >= 100).length}`, detail: "Goals at 100%" },
-          { label: "Builder", value: "Ready", detail: "Add a measurable target" },
+          { label: "Builder", value: isDemo ? "Read-only" : "Ready", detail: isDemo ? "Demo goals cannot be edited" : "Add a measurable target" },
         ]}
         action="Jump to goal form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Goal name"]')?.focus()}
@@ -154,7 +157,8 @@ export default function GoalsPage() {
         <Card className="editorial-card editorial-card--surface min-h-[360px]">
           <p className="field-label">Goal builder</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Create a goal</h3>
-          <div className="mt-5 grid gap-4">
+          {isDemo ? <p className="mt-2 text-xs text-app-text-soft">Demo is read-only — goal builder disabled.</p> : null}
+          <fieldset disabled={isDemo} className="mt-5 grid gap-4 disabled:opacity-60">
             <Input placeholder="Goal name" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
             <Input
               placeholder="Target value"
@@ -165,7 +169,7 @@ export default function GoalsPage() {
             <Button type="button" onClick={handleSubmit}>
               Create goal
             </Button>
-          </div>
+          </fieldset>
         </Card>
 
         <Card className="editorial-card editorial-card--surface min-h-[360px]">
@@ -190,7 +194,7 @@ export default function GoalsPage() {
                     <span className="text-sm font-semibold text-app-text">{goal.progress}%</span>
                   </div>
                   <ProgressBar value={goal.progress} />
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {!isDemo ? <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Input
                       type="number"
                       min="0"
@@ -200,7 +204,7 @@ export default function GoalsPage() {
                       className="max-w-44"
                     />
                     <Button type="button" variant="ghost" onClick={() => void handleProgressUpdate(goal.id)}>Update progress</Button>
-                  </div>
+                  </div> : null}
                 </div>
               ))
             )}

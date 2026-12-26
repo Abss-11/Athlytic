@@ -394,10 +394,10 @@ export default function BiomarkersPage() {
           { label: "Latest panel", value: logs[0] ? new Date(logs[0].date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "None", detail: logs[0] ? "Most recent saved context" : "No lab panel saved yet" },
           { label: "Ferritin", value: logs[0]?.ferritin != null ? `${logs[0].ferritin}` : "—", detail: "Latest saved value" },
           { label: "Vitamin D", value: logs[0]?.vitaminD != null ? `${logs[0].vitaminD}` : "—", detail: "Latest saved value" },
-          { label: "Import", value: isParsingReport ? "Reading" : "Ready", detail: "PDF, image, or lab export" },
+          { label: "Import", value: isDemo ? "Read-only" : isParsingReport ? "Reading" : "Ready", detail: isDemo ? "Demo panels cannot be edited" : "PDF, image, or lab export" },
         ]}
-        action="Choose report"
-        onAction={() => reportInputRef.current?.click()}
+        action={isDemo ? undefined : "Choose report"}
+        onAction={isDemo ? undefined : () => reportInputRef.current?.click()}
       />}
 
       <Card className="editorial-card editorial-card--surface mb-6">
@@ -406,15 +406,15 @@ export default function BiomarkersPage() {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-app-text-soft">Upload a PDF, image, text, CSV, or JSON lab report. Athlytic reads the core panel and contextual markers in your browser, then lets you review every value before saving.</p>
         <input ref={reportInputRef} type="file" accept=".pdf,.txt,.csv,.json,image/*" className="sr-only" onChange={handleReportUpload} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary" onClick={() => reportInputRef.current?.click()} disabled={isParsingReport}>
-            {isParsingReport ? "Reading report..." : "Upload lab export"}
+          <Button type="button" variant="secondary" onClick={() => reportInputRef.current?.click()} disabled={isParsingReport || isDemo}>
+            {isDemo ? "Demo read-only" : isParsingReport ? "Reading report..." : "Upload lab export"}
           </Button>
           {reportMessage ? <p className="text-sm text-app-text-soft">{reportMessage}{reportSource ? ` · ${reportSource}` : ""}</p> : null}
         </div>
       </Card>
 
       <div className="mb-6 flex justify-end">
-        <Button onClick={() => { setEditingId(null); setForm(createEmptyForm()); setIsModalOpen(true); }} className="flex items-center gap-2">
+        <Button disabled={isDemo} onClick={() => { setEditingId(null); setForm(createEmptyForm()); setIsModalOpen(true); }} className="flex items-center gap-2">
           <span className="text-lg leading-none">+</span>
           Log lab results
         </Button>

@@ -273,7 +273,8 @@ export default function ProfilePage() {
         <Card className="editorial-card editorial-card--surface min-h-[620px]">
           <p className="field-label">Identity and physiology</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">Athlete profile inputs</h3>
-          <div className="mt-5 grid gap-4">
+          {user?.isDemo ? <p className="mt-2 text-xs text-app-text-soft">Demo is read-only — profile inputs disabled.</p> : null}
+          <fieldset disabled={Boolean(user?.isDemo)} className="mt-5 grid gap-4 disabled:opacity-60">
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 placeholder="Full name"
@@ -400,9 +401,9 @@ export default function ProfilePage() {
             />
 
             <Button type="button" onClick={handleSave} disabled={isSaving || isLoading}>
-              {isSaving ? "Saving profile..." : "Save profile and update macro plan"}
+              {user?.isDemo ? "Demo read-only" : isSaving ? "Saving profile..." : "Save profile and update macro plan"}
             </Button>
-          </div>
+          </fieldset>
         </Card>
 
         <div className="grid gap-6">

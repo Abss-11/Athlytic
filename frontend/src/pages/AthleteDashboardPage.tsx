@@ -208,14 +208,18 @@ export default function AthleteDashboardPage() {
       }
 
       if (Array.isArray(data.goals)) {
+        // Same active-goal definition as the Goals page: completed/expired
+        // goals are excluded and progress is capped at 100%.
         setGoalItems(
-          data.goals.map((goal: { id: string; title: string; currentValue: number; targetValue: number; unit: string }) => ({
-            id: goal.id,
-            title: goal.title,
-            current: `${goal.currentValue}${goal.unit}`,
-            target: `${goal.targetValue}${goal.unit}`,
-            progress: Math.round((goal.currentValue / goal.targetValue) * 100),
-          }))
+          data.goals
+            .filter((goal: { isActive?: boolean; currentValue: number; targetValue: number }) => goal.isActive ?? goal.currentValue < goal.targetValue)
+            .map((goal: { id: string; title: string; currentValue: number; targetValue: number; unit: string }) => ({
+              id: goal.id,
+              title: goal.title,
+              current: `${goal.currentValue}${goal.unit}`,
+              target: `${goal.targetValue}${goal.unit}`,
+              progress: Math.min(100, Math.max(0, Math.round((goal.currentValue / goal.targetValue) * 100))),
+            }))
         );
       } else {
         setGoalItems([]);
@@ -446,7 +450,7 @@ export default function AthleteDashboardPage() {
               { label: "Nutrition", value: stats[1]?.value ?? "0 kcal", detail: `${nutritionItems.length} meal${nutritionItems.length === 1 ? "" : "s"} logged` },
               { label: "Workouts", value: `${todayWorkoutCount}`, detail: trainingLoad === null ? "Not enough data for load" : `${trainingLoad}% estimated load` },
               { label: "Running", value: `${runningDistanceToday} km`, detail: runningDistanceToday > 0 ? "Distance logged today" : "No run logged today" },
-              { label: "Goals", value: `${goalItems.length}`, detail: goalItems.length > 0 ? `${Math.round(goalItems.reduce((sum, goal) => sum + goal.progress, 0) / goalItems.length)}% average completion` : "No goals created yet" },
+              { label: "Active goals", value: `${goalItems.length}`, detail: goalItems.length > 0 ? `${Math.round(goalItems.reduce((sum, goal) => sum + goal.progress, 0) / goalItems.length)}% average progress` : "No active goals" },
             ]}
             action="Open nutrition"
             onAction={() => navigate("/nutrition")}
@@ -649,14 +653,14 @@ export default function AthleteDashboardPage() {
             <p className="mt-2 text-sm text-app-text-soft">
               Log sleep for today. History below keeps each entry on its original date; editing does not move it to today.
             </p>
-            <div className="mt-4 grid gap-3">
+            {isDemo ? <p className="mt-2 text-xs text-app-text-soft">Demo is read-only — sleep capture disabled.</p> : null}
+            <fieldset disabled={isDemo} className="mt-4 grid gap-3 disabled:opacity-60">
               <Input
                 placeholder="Optional note (sleep quality, wake-ups, recovery)"
                 value={sleepNoteInput}
                 onChange={(event) => setSleepNoteInput(event.target.value)}
               />
-            </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
               <Input
                 type="number"
                 min="0"
@@ -675,6 +679,7 @@ export default function AthleteDashboardPage() {
                 Cancel sleep edit
               </Button>
             ) : null}
+            </fieldset>
             <p className="mt-3 text-sm text-app-text-soft">
               Today: {sleepDayInfo.today}h / {sleepDayInfo.target}h target, Yesterday: {sleepDayInfo.yesterday}h
             </p>

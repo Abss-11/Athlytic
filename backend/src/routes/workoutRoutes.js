@@ -98,7 +98,13 @@ function buildMuscleGroupStats(records) {
 
 router.get("/", async (req, res) => {
   const records = await listRecords({ model: Workout, fallback: workouts, filter: { athleteId: req.user.sub } });
-  res.json(records);
+  // Stored averageSetWeightKg can be stale (old demo seed); recompute from
+  // exercises so history cards always match the summary average.
+  res.json(records.map((record) => (
+    Array.isArray(record.exercises) && record.exercises.length > 0
+      ? { ...record, averageSetWeightKg: round(calculateAverageSetWeight([record])) }
+      : record
+  )));
 });
 
 router.get("/summary", async (req, res) => {

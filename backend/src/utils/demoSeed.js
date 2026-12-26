@@ -121,6 +121,9 @@ const DEMO_USERS = [
 ];
 
 const DEMO_EMAILS = new Set(DEMO_USERS.map((user) => user.email));
+// Bump whenever seeded values/formulas change: same-day demo data is
+// otherwise treated as fresh and corrected seed values never reach prod.
+const DEMO_SEED_VERSION = 2;
 let seedQueue = Promise.resolve();
 
 function isDemoEmail(email) {
@@ -252,7 +255,9 @@ function buildAthleteRecords(athlete, coachId, variant = 0) {
     return {
       athleteId,
       distanceKm: Math.round(distanceKm * 10) / 10,
-      durationMinutes: Math.round(distanceKm * paceSeconds / 60),
+      // Exact to 0.01 min: whole-minute rounding made derived speed
+      // contradict the stored pace (5:02/km shown as 12 km/h = 5:00/km).
+      durationMinutes: Math.round(distanceKm * paceSeconds / 60 * 100) / 100,
       pace: `${Math.floor(paceSeconds / 60)}:${String(paceSeconds % 60).padStart(2, "0")}`,
       vo2Max: 48.5 + index * 0.2 - variant,
       personalRecord: index === runOffsets.length - 1,
@@ -260,11 +265,23 @@ function buildAthleteRecords(athlete, coachId, variant = 0) {
     };
   });
 
+  // Goal progress is computed from the records generated above so the
+  // Goals page never contradicts the nutrition/workout/running logs.
+  const proteinByDay = new Map();
+  nutrition.forEach((meal) => {
+    const day = meal.loggedAt.toISOString().slice(0, 10);
+    proteinByDay.set(day, (proteinByDay.get(day) || 0) + meal.protein);
+  });
+  const avgProtein = Math.round(([...proteinByDay.values()].reduce((sum, value) => sum + value, 0) / Math.max(1, proteinByDay.size)) * 10) / 10;
+  const rollingStart = atDayOffset(-6, 0);
+  const sessionsLast7Days = workoutRecords.filter((workout) => workout.loggedAt >= rollingStart).length;
+  const runningKmLast7Days = Math.round(running.filter((run) => run.loggedAt >= rollingStart).reduce((sum, run) => sum + run.distanceKm, 0) * 10) / 10;
+  const bestDeadliftKg = Math.max(0, ...workoutRecords.flatMap((workout) => workout.exercises.filter((exercise) => exercise.name === "Deadlift").map((exercise) => exercise.weightLifted)));
   const goalRecords = [
-    { athleteId, title: "Demo: 140g protein daily average", category: "protein", targetValue: 140, currentValue: 132, unit: "g/day", deadline: atDayOffset(14, 23), source: "coach", assignedByCoachId: coachId },
-    { athleteId, title: "Demo: four strength sessions this week", category: "gym", targetValue: 4, currentValue: 3, unit: "sessions", deadline: atDayOffset(4, 23), source: "coach", assignedByCoachId: coachId },
-    { athleteId, title: "Demo: 30 km running week", category: "running", targetValue: 30, currentValue: 24.6, unit: "km", deadline: atDayOffset(5, 23), source: "athlete" },
-    { athleteId, title: "Demo: trap-bar deadlift progression", category: "strength", targetValue: 140, currentValue: 127.5, unit: "kg", deadline: atDayOffset(28, 23), source: "athlete" },
+    { athleteId, title: "Demo: 150g protein daily average", category: "protein", targetValue: 150, currentValue: avgProtein, unit: "g/day", deadline: atDayOffset(14, 23), source: "coach", assignedByCoachId: coachId },
+    { athleteId, title: "Demo: five strength sessions in 7 days", category: "gym", targetValue: 5, currentValue: sessionsLast7Days, unit: "sessions", deadline: atDayOffset(4, 23), source: "coach", assignedByCoachId: coachId },
+    { athleteId, title: "Demo: 35 km running in 7 days", category: "running", targetValue: 35, currentValue: runningKmLast7Days, unit: "km", deadline: atDayOffset(5, 23), source: "athlete" },
+    { athleteId, title: "Demo: deadlift progression", category: "strength", targetValue: 140, currentValue: bestDeadliftKg, unit: "kg", deadline: atDayOffset(28, 23), source: "athlete" },
   ];
 
   const biomarkerRecords = [
@@ -321,6 +338,7 @@ async function upsertDemoUsers(passwordHash) {
             roles: [definition.role],
             profile: definition.profile,
             isDemo: true,
+            demoSeedVersion: DEMO_SEED_VERSION,
             lastLoginAt: new Date(),
           },
           $inc: { loginCount: 1 },
@@ -334,7 +352,7 @@ async function upsertDemoUsers(passwordHash) {
         if (error?.code !== 11000) throw error;
         user = await User.findOneAndUpdate(
           { email: definition.email },
-          { $set: { name: definition.name, role: definition.role, roles: [definition.role], profile: definition.profile, isDemo: true, lastLoginAt: new Date() } },
+          { $set: { name: definition.name, role: definition.role, roles: [definition.role], profile: definition.profile, isDemo: true, demoSeedVersion: DEMO_SEED_VERSION, lastLoginAt: new Date() } },
           { returnDocument: "after", runValidators: true },
         ).lean();
       }
@@ -361,6 +379,7 @@ async function upsertDemoUsers(passwordHash) {
       roles: [definition.role],
       profile: definition.profile,
       isDemo: true,
+      demoSeedVersion: DEMO_SEED_VERSION,
       lastLoginAt: new Date().toISOString(),
       loginCount: (user.loginCount || 0) + 1,
     });
@@ -390,7 +409,8 @@ async function loadFreshDemoUsers() {
     BiomarkerLog.countDocuments({ athleteId: users.athlete.id }),
     CoachAthleteLink.countDocuments({ coachId: users.coach.id, status: "active" }),
   ]);
-  const fresh = nutritionToday >= 3 && workouts >= 8 && biomarkers >= 2 && activeLinks >= 3;
+  const fresh = found.every((user) => user.demoSeedVersion === DEMO_SEED_VERSION)
+    && nutritionToday >= 3 && workouts >= 8 && biomarkers >= 2 && activeLinks >= 3;
   return fresh ? users : null;
 }
 
@@ -492,4 +512,4 @@ function ensureDemoData() {
   return current;
 }
 
-module.exports = { DEMO_USERS, DEMO_EMAILS, isDemoEmail, ensureDemoData, deterministicId, withDeterministicIds };
+module.exports = { DEMO_USERS, DEMO_EMAILS, DEMO_SEED_VERSION, isDemoEmail, ensureDemoData, deterministicId, withDeterministicIds };

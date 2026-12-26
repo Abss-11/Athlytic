@@ -252,13 +252,14 @@ export default function RunningPage() {
   // Calculate Best Pace
   const paces = sessions.map(s => parsePaceToDecimal(s.pace)).filter(p => p > 0);
   const bestPaceDecimal = paces.length > 0 ? Math.min(...paces) : 0;
-  const bestPaceMins = Math.floor(bestPaceDecimal);
-  const bestPaceSecs = Math.round((bestPaceDecimal - bestPaceMins) * 60);
-  const bestPaceStr = bestPaceDecimal > 0 ? `${bestPaceMins}:${bestPaceSecs < 10 ? '0' : ''}${bestPaceSecs} /km` : "N/A";
+  const bestPaceTotalSecs = Math.round(bestPaceDecimal * 60);
+  const bestPaceStr = bestPaceDecimal > 0 ? `${Math.floor(bestPaceTotalSecs / 60)}:${String(bestPaceTotalSecs % 60).padStart(2, "0")} /km` : "N/A";
 
-  // Calculate Average Speed
-  const speeds = sessions.map(s => calculateSpeed(s.distanceKm, s.durationMinutes)).filter(s => s > 0);
-  const avgSpeed = speeds.length > 0 ? (speeds.reduce((sum, s) => sum + s, 0) / speeds.length).toFixed(1) : "0.0";
+  // Average speed is total distance / total time (distance-weighted), so it
+  // reconciles with average pace instead of a simple mean of session speeds.
+  const totalDistanceKm = sessions.reduce((sum, s) => sum + (s.distanceKm || 0), 0);
+  const totalDurationMinutes = sessions.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
+  const avgSpeed = totalDurationMinutes > 0 ? (totalDistanceKm / (totalDurationMinutes / 60)).toFixed(1) : "0.0";
 
 
 
@@ -268,7 +269,7 @@ export default function RunningPage() {
         eyebrow="Running tracker"
         title="Track pace, distance, duration, VO2 max, and personal records over time."
         description="Use weekly running progress graphs to spot consistency gains, efficiency improvements, and race-readiness trends."
-        badge={editingId ? "Editing run" : "Edit + delete enabled"}
+        badge={isDemo ? "Demo read-only" : editingId ? "Editing run" : "Edit + delete enabled"}
       />
 
       {loadError ? (
@@ -289,7 +290,7 @@ export default function RunningPage() {
           { label: "Sessions", value: `${sessions.length}`, detail: sessions.length > 0 ? "In your running log" : "No runs logged yet" },
           { label: "Best pace", value: bestPaceStr, detail: "Fastest logged pace" },
           { label: "Average speed", value: `${avgSpeed} km/h`, detail: "Across logged runs" },
-          { label: "Capture", value: editingId ? "Editing" : "Ready", detail: sessions.length > 0 ? "Keep the trend moving" : "Add your first run" },
+          { label: "Capture", value: isDemo ? "Read-only" : editingId ? "Editing" : "Ready", detail: isDemo ? "Demo runs cannot be edited" : sessions.length > 0 ? "Keep the trend moving" : "Add your first run" },
         ]}
         action="Jump to run form"
         onAction={() => document.querySelector<HTMLInputElement>('input[placeholder="Distance (km)"]')?.focus()}
@@ -337,7 +338,8 @@ export default function RunningPage() {
         <Card className="editorial-card editorial-card--surface min-h-[430px]">
           <p className="field-label">Run capture</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">{editingId ? "Edit run" : "Log a run"}</h3>
-          <div className="mt-5 grid gap-4">
+          {isDemo ? <p className="mt-2 text-xs text-app-text-soft">Demo is read-only — run capture disabled.</p> : null}
+          <fieldset disabled={isDemo} className="mt-5 grid gap-4 disabled:opacity-60">
             <Input
               placeholder="Distance (km)"
               value={form.distanceKm}
@@ -382,7 +384,7 @@ export default function RunningPage() {
                 </Button>
               ) : null}
             </div>
-          </div>
+          </fieldset>
         </Card>
 
         <Card className="editorial-card editorial-card--surface min-h-[430px]">

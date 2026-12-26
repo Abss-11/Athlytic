@@ -290,7 +290,8 @@ export default function NutritionPage() {
         <Card className="editorial-card editorial-card--surface min-h-[430px]">
           <p className="field-label">Fueling action</p>
           <h3 className="mt-2 text-2xl font-semibold text-app-text">{editingId ? "Edit meal" : "Log a meal"}</h3>
-          <div className="mt-5 grid gap-4">
+          {isDemo ? <p className="mt-2 text-xs text-app-text-soft">Demo is read-only — meal capture disabled.</p> : null}
+          <fieldset disabled={isDemo} className="mt-5 grid gap-4 disabled:opacity-60">
             <Input
               placeholder="Meal name"
               value={form.mealName}
@@ -329,7 +330,7 @@ export default function NutritionPage() {
                 </Button>
               ) : null}
             </div>
-          </div>
+          </fieldset>
         </Card>
 
         <Card className="editorial-card editorial-card--surface min-h-[430px]">

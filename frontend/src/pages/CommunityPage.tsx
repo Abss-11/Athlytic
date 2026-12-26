@@ -87,23 +87,23 @@ export default function CommunityPage() {
         metrics={[
           { label: "Engagement", value: `${posts.reduce((total, post) => total + post.likes, 0)}`, detail: "Total likes in the feed" },
           { label: "Feed", value: posts.length > 0 ? "Active" : "Quiet", detail: posts.length > 0 ? "Updates are visible" : "No community posts yet" },
-          { label: "Your next move", value: "Post", detail: "Share a win or lesson" },
+          { label: "Your next move", value: "Wait", detail: "Posting opens with the pilot cohort" },
           { label: "Access", value: "Pilot closed", detail: "Community access will open after a real user cohort is ready" },
         ]}
-        action="Focus composer"
-        onAction={() => postInputRef.current?.focus()}
+        action={undefined}
+        onAction={undefined}
       />}
 
       <section className="grid gap-6 xl:grid-cols-[1fr_0.78fr]">
         <Card className="editorial-card editorial-card--surface min-h-[480px]">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold text-app-text">Community feed</h3>
-            <Button variant="ghost" type="button" onClick={handleShareProgress} disabled={!postText.trim()}>
-              Share progress
+            <Button variant="ghost" type="button" onClick={handleShareProgress} disabled>
+              Pilot closed
             </Button>
           </div>
           <div className="mt-4">
-            <Input ref={postInputRef} placeholder="Share a win, PR, or lesson from training..." value={postText} onChange={(event) => setPostText(event.target.value)} />
+            <Input ref={postInputRef} disabled placeholder="Community posting opens with the pilot cohort" value={postText} onChange={(event) => setPostText(event.target.value)} />
           </div>
           <div className="mt-5 grid gap-4">
             {isLoading ? <SectionSkeleton label="Loading community feed" /> : posts.length === 0 ? (
@@ -135,8 +135,8 @@ export default function CommunityPage() {
               <div className="surface-tile"><p className="text-sm text-app-text-soft">Posts shared</p><p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : posts.length}</p></div>
               <div className="surface-tile"><p className="text-sm text-app-text-soft">Community likes</p><p className="mt-2 text-2xl font-bold text-app-text">{isLoading ? "..." : posts.reduce((total, post) => total + post.likes, 0)}</p></div>
             </div>
-            <Button type="button" variant="ghost" className="mt-4" onClick={() => postInputRef.current?.focus()}>
-              Share a progress update
+            <Button type="button" variant="ghost" className="mt-4" disabled>
+              Posting opens with the pilot
             </Button>
           </Card>
 

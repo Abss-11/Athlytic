@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { coachApi } from "../../api/api";
 import { useToast } from "../../context/ToastContext";
+import { useAuth } from "../../context/AuthContext";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import Input from "../ui/Input";
@@ -65,6 +66,8 @@ async function copyText(text: string) {
 
 export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelProps) {
   const { pushToast } = useToast();
+  const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const [athleteEmail, setAthleteEmail] = useState("");
   const [permissions, setPermissions] = useState<Permissions>({ performance: true, nutrition: false, biomarkers: false, medicalNotes: false });
   const [links, setLinks] = useState<LinkItem[]>([]);
@@ -206,12 +209,13 @@ export default function CoachInvitePanel({ onLinksChanged }: CoachInvitePanelPro
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
         <Input
           type="email"
-          placeholder="Athlete email address"
+          disabled={isDemo}
+          placeholder={isDemo ? "Demo read-only — invites disabled" : "Athlete email address"}
           value={athleteEmail}
           onChange={(event) => setAthleteEmail(event.target.value)}
         />
-        <Button type="button" variant="secondary" onClick={() => void handleCreateInvite()} disabled={isCreating}>
-          {isCreating ? "Creating invite..." : "Create invite link"}
+        <Button type="button" variant="secondary" onClick={() => void handleCreateInvite()} disabled={isCreating || isDemo}>
+          {isDemo ? "Demo read-only" : isCreating ? "Creating invite..." : "Create invite link"}
         </Button>
       </div>
 

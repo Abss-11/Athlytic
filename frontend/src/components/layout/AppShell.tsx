@@ -23,6 +23,7 @@ const navItems = [
 
 type RunningReportRun = {
   distanceKm?: number;
+  durationMinutes?: number;
   pace?: string;
   loggedAt?: string;
   createdAt?: string;
@@ -94,32 +95,13 @@ export default function AppShell() {
       // Calculate Total Km
       const totalKm = runs.reduce((sum: number, run: RunningReportRun) => sum + (run.distanceKm ?? 0), 0);
       
-      // Calculate Average Pace
-      let totalSeconds = 0;
-      let count = 0;
-      runs.forEach((run: RunningReportRun) => {
-        if (!run.pace) return;
-        const match = run.pace.match(/(\d+):(\d+)/);
-        if (match) {
-          const mins = parseInt(match[1], 10);
-          const secs = parseInt(match[2], 10);
-          totalSeconds += mins * 60 + secs;
-          count++;
-        } else {
-          const decimal = parseFloat(run.pace);
-          if (Number.isFinite(decimal) && decimal > 0) {
-            totalSeconds += decimal * 60;
-            count++;
-          }
-        }
-      });
-      
+      // Average pace is total time / total distance (distance-weighted),
+      // matching average speed; a simple mean of paces does not reconcile.
+      const totalDurationMinutes = runs.reduce((sum: number, run: RunningReportRun) => sum + (run.durationMinutes ?? 0), 0);
       let avgPace = "N/A";
-      if (count > 0) {
-        const avgSeconds = totalSeconds / count;
-        const mins = Math.floor(avgSeconds / 60);
-        const secs = Math.round(avgSeconds % 60);
-        avgPace = `${mins}:${secs < 10 ? "0" : ""}${secs} /km`;
+      if (totalKm > 0 && totalDurationMinutes > 0) {
+        const avgSeconds = Math.round((totalDurationMinutes * 60) / totalKm);
+        avgPace = `${Math.floor(avgSeconds / 60)}:${String(avgSeconds % 60).padStart(2, "0")} /km`;
       }
 
       // Calculate Most Active Day
@@ -499,8 +481,8 @@ export default function AppShell() {
           <div className="glass-panel w-full max-w-md border border-app-border/40 bg-app-surface/95 p-6 shadow-soft md:p-8">
             <div className="mb-6 flex items-center justify-between border-b border-app-border/40 pb-4">
               <div>
-                <p className="text-xs uppercase tracking-[0.24em] text-app-accent font-semibold">Weekly Report</p>
-                <h3 className="text-2xl font-bold text-app-text mt-1">Weekly Summary</h3>
+                <p className="text-xs uppercase tracking-[0.24em] text-app-accent font-semibold">Running Report</p>
+                <h3 className="text-2xl font-bold text-app-text mt-1">All Logged Runs</h3>
               </div>
               <button
                 onClick={() => setShowReportModal(false)}
@@ -545,7 +527,7 @@ export default function AppShell() {
                   <p className="text-sm font-semibold text-app-text">Performance Insight</p>
                   <p className="mt-1.5 text-xs text-app-text-soft leading-5">
                     {reportStats.totalKm > 0 
-                      ? `Fantastic work this week! Your runs on ${reportStats.activeDay}s are driving your cardiovascular gains. Maintain your pace of ${reportStats.avgPace} as you dial in your training block.`
+                      ? `Your runs on ${reportStats.activeDay}s are driving your cardiovascular gains. Maintain your average pace of ${reportStats.avgPace} as you dial in your training block.`
                       : "Start logging your running sessions to generate personalized weekly insights and see your metrics compile here!"
                     }
                   </p>

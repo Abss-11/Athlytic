@@ -55,6 +55,38 @@ test("demo athlete and coach are rich, read-only and reset-safe", async () => {
   const latestWorkout = [...workouts.body].sort((a, b) => new Date(b.loggedAt) - new Date(a.loggedAt))[0];
   assert.equal(workoutSummary.body.today.avgSetWeightKg, latestWorkout.averageSetWeightKg);
   assert.ok(running.body.length >= 8);
+  for (const run of running.body) {
+    const [mins, secs] = run.pace.split(":").map(Number);
+    const paceSeconds = mins * 60 + secs;
+    // Duration must derive the stored pace (no whole-minute rounding drift).
+    assert.ok(Math.abs(run.durationMinutes * 60 - run.distanceKm * paceSeconds) < 1, `pace/duration mismatch ${JSON.stringify(run)}`);
+  }
+  // Goal progress reconciles with the seeded logs.
+  const demoGoals = goals.body.goals;
+  const proteinGoal = demoGoals.find((goal) => goal.category === "protein");
+  const proteinByDay = new Map();
+  for (const meal of nutrition.body) {
+    const day = new Date(meal.loggedAt).toISOString().slice(0, 10);
+    proteinByDay.set(day, (proteinByDay.get(day) || 0) + meal.protein);
+  }
+  const avgProtein = Math.round(([...proteinByDay.values()].reduce((a, b) => a + b, 0) / proteinByDay.size) * 10) / 10;
+  assert.equal(proteinGoal.currentValue, avgProtein);
+  const istToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const rollingStart = new Date(`${istToday}T00:00:00+05:30`).getTime() - 6 * 24 * 60 * 60 * 1000;
+  const gymGoal = demoGoals.find((goal) => goal.category === "gym");
+  assert.equal(gymGoal.currentValue, workouts.body.filter((w) => new Date(w.loggedAt).getTime() >= rollingStart).length);
+  const runningGoal = demoGoals.find((goal) => goal.category === "running");
+  const runningKm7d = Math.round(running.body.filter((r) => new Date(r.loggedAt).getTime() >= rollingStart).reduce((sum, r) => sum + r.distanceKm, 0) * 10) / 10;
+  assert.equal(runningGoal.currentValue, runningKm7d);
+  const strengthGoal = demoGoals.find((goal) => goal.category === "strength");
+  const bestDeadlift = Math.max(...workouts.body.flatMap((w) => w.exercises.filter((e) => e.name === "Deadlift").map((e) => e.weightLifted)));
+  assert.equal(strengthGoal.currentValue, bestDeadlift);
+  assert.ok(demoGoals.every((goal) => goal.isActive === true));
+  assert.ok(dashboard.body.goals.every((goal) => typeof goal.isActive === "boolean"));
+  assert.equal(
+    dashboard.body.goals.filter((goal) => goal.isActive).length,
+    demoGoals.filter((goal) => goal.isActive).length,
+  );
   assert.ok(sleep.body.length >= 14);
   assert.ok(goals.body.goals.length >= 4);
   assert.ok(goals.body.achievements.length >= 2);

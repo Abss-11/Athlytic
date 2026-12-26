@@ -13,6 +13,7 @@ const { buildMacroPlan } = require("../utils/macroPlanner");
 const { listLinks, findUserById, normalizePermissions } = require("../utils/coachAccess");
 const { hasUserRole } = require("../utils/userRoles");
 const { dedupeBiomarkerRecords } = require("../utils/biomarkerDedupe");
+const { isActiveGoal } = require("../utils/goals");
 const {
   filterRecordsForDay,
   sumNutrition,
@@ -271,7 +272,7 @@ router.get("/athlete", protect, async (req, res) => {
         ],
       },
     },
-    goals: scopedGoals,
+    goals: scopedGoals.map((goal) => ({ ...goal, isActive: isActiveGoal(goal) })),
     workouts: todayWorkouts,
     nutritionLogs: todayNutritionLogs.map((r) => ({ ...r, calories: round(nutritionCalories(r)) })),
     runningSessions: todayRunningSessions,

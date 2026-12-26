@@ -112,6 +112,7 @@ function isGoalCategory(value: string): value is GoalCategory {
 export default function CoachDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
   const { pushToast } = useToast();
   const [summary, setSummary] = useState<CoachSummary>({
     monitoredAthletes: 0,
@@ -486,14 +487,15 @@ export default function CoachDashboardPage() {
                             <div>
                               <label className="text-xs font-semibold uppercase text-app-text-soft">Coach Notes & Medical Directives</label>
                               <textarea
-                                className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
+                                disabled={isDemo}
+                                className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary disabled:opacity-60"
                                 rows={3}
-                                placeholder="Enter active directives, fatigue warnings, or injury notes..."
+                                placeholder={isDemo ? "Demo read-only" : "Enter active directives, fatigue warnings, or injury notes..."}
                                 value={editingNotes[athlete.id] || ""}
                                 onChange={(e) => setEditingNotes(prev => ({ ...prev, [athlete.id]: e.target.value }))}
                               />
                               <div className="mt-2 flex justify-end">
-                                <Button type="button" onClick={() => handleSaveNotes(athlete.id)}>Save Medical Directive</Button>
+                                <Button type="button" disabled={isDemo} onClick={() => handleSaveNotes(athlete.id)}>{isDemo ? "Demo read-only" : "Save Medical Directive"}</Button>
                               </div>
                             </div>
                           ) : (
@@ -506,14 +508,15 @@ export default function CoachDashboardPage() {
                           {athlete.permissions?.performance ? <div className="border-t border-app-border/40 pt-4">
                             <label className="text-xs font-semibold uppercase text-app-text-soft">Direct Feedback (Pushes to Athlete Dashboard)</label>
                             <textarea
-                              className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary"
+                              disabled={isDemo}
+                              className="focus-ring mt-2 w-full rounded-2xl border border-app-border bg-app-surface px-4 py-3 text-xs text-app-text outline-none transition placeholder:text-app-text-soft focus:border-app-primary disabled:opacity-60"
                               rows={3}
-                              placeholder="Send a motivational tip, training recommendation, or calorie reminder..."
+                              placeholder={isDemo ? "Demo read-only" : "Send a motivational tip, training recommendation, or calorie reminder..."}
                               value={editingFeedback[athlete.id] || ""}
                               onChange={(e) => setEditingFeedback(prev => ({ ...prev, [athlete.id]: e.target.value }))}
                             />
                             <div className="mt-2 flex justify-end">
-                              <Button type="button" onClick={() => handleSaveFeedback(athlete.id)}>Send Feedback Alert</Button>
+                              <Button type="button" disabled={isDemo} onClick={() => handleSaveFeedback(athlete.id)}>{isDemo ? "Demo read-only" : "Send Feedback Alert"}</Button>
                             </div>
                           </div> : (
                             <div className="border-t border-app-border/40 pt-4 text-xs text-app-text-soft">Feedback and goals stay hidden until the athlete grants performance access.</div>
@@ -636,8 +639,8 @@ export default function CoachDashboardPage() {
                           </div>
 
                           {/* Assign New Goal Form */}
-                          <div className="border-t border-app-border/40 pt-4 space-y-3">
-                            <p className="text-xs font-bold uppercase text-app-text">Create Program Goal</p>
+                          <fieldset disabled={isDemo} className="border-t border-app-border/40 pt-4 space-y-3 disabled:opacity-60">
+                            <p className="text-xs font-bold uppercase text-app-text">Create Program Goal{isDemo ? " (demo read-only)" : ""}</p>
                             
                             <div className="grid md:grid-cols-2 gap-3">
                               <Input
@@ -680,9 +683,9 @@ export default function CoachDashboardPage() {
                             </div>
 
                             <div className="flex justify-end pt-1">
-                              <Button type="button" disabled={isAssigningGoal} onClick={() => handleAssignGoal(athlete.id)}>{isAssigningGoal ? "Assigning..." : "Assign Goal to Athlete"}</Button>
+                              <Button type="button" disabled={isAssigningGoal || isDemo} onClick={() => handleAssignGoal(athlete.id)}>{isDemo ? "Demo read-only" : isAssigningGoal ? "Assigning..." : "Assign Goal to Athlete"}</Button>
                             </div>
-                          </div>
+                          </fieldset>
                         </div>
                       )}
                     </div>

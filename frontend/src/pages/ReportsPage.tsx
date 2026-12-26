@@ -125,7 +125,7 @@ function renderTrendCard(title: string, subtitle: string, block: TrendBlock, not
       <div className="mb-4 rounded-2xl border border-app-border/70 bg-app-surface-strong/80 p-4">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-[0.16em] text-app-text-soft">Performance score</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-app-text-soft">Readiness score</p>
             <p className={`mt-1 text-2xl font-bold ${scoreToneClass(block.performanceScore.current)}`}>
               {block.performanceScore.current ?? "Not enough data"}
             </p>
@@ -237,11 +237,11 @@ export default function ReportsPage() {
         title="Turn the week into a clear story."
         description="Compare today with yesterday, this week with last week, and export the explanation when it is time to review the work."
         value={thisWeekReport?.performanceScore === null || thisWeekReport?.performanceScore === undefined ? "Not enough data" : `${thisWeekReport.performanceScore}`}
-        valueLabel="current performance score"
+        valueLabel="current readiness score"
         tone="blue"
         metrics={[
           { label: "Week over week", value: formatSigned(scoreDelta), detail: trends?.weekVsWeek.summary ?? "Need two weeks of activity" },
-          { label: "Score band", value: thisWeekReport?.scoreBand ?? "No data", detail: "Current weekly interpretation" },
+          { label: "Readiness band", value: thisWeekReport?.scoreBand ?? "No data", detail: "Current weekly interpretation" },
           { label: "Report", value: thisWeekReport ? "Ready" : "Pending", detail: thisWeekReport ? "Weekly report generated" : "Log activity to generate" },
           { label: "PDF export", value: isPro ? "Ready" : "Pro", detail: isPro ? "Coach-ready download" : "Upgrade to export" },
         ]}
@@ -255,7 +255,7 @@ export default function ReportsPage() {
           <p className="text-xs uppercase tracking-[0.18em] text-app-text-soft">Report Snapshot</p>
           <div className="mt-3 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong/70 p-3">
-              <p className="text-xs text-app-text-soft">This week score</p>
+              <p className="text-xs text-app-text-soft">This week readiness</p>
               <p className={`mt-1 text-2xl font-bold ${scoreToneClass(thisWeekReport?.performanceScore ?? null)}`}>
                 {thisWeekReport?.performanceScore ?? "Not enough data"}
               </p>
@@ -378,19 +378,19 @@ export default function ReportsPage() {
                 <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong p-4">
                   <p className="text-xs uppercase tracking-wider text-app-text-soft">Running</p>
                   <p className="mt-2 text-2xl font-bold text-app-text">{report.totalRunningDistance} km</p>
-                  <p className="mt-1 text-xs text-app-text-soft">Total distance</p>
+                  <p className="mt-1 text-xs text-app-text-soft">Total distance this week</p>
                 </div>
 
                 <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong p-4">
                   <p className="text-xs uppercase tracking-wider text-app-text-soft">Nutrition</p>
-                  <p className="mt-2 text-xl font-bold text-app-text">{report.avgCalories} kcal</p>
-                  <p className="mt-1 text-xs text-app-text-soft">Avg {report.avgProtein}g protein / day</p>
+                  <p className="mt-2 text-xl font-bold text-app-text">{report.avgCalories} kcal/day</p>
+                  <p className="mt-1 text-xs text-app-text-soft">Avg per logged day · {report.avgProtein}g protein</p>
                 </div>
 
                 <div className="rounded-2xl border border-app-border/70 bg-app-surface-strong p-4">
                   <p className="text-xs uppercase tracking-wider text-app-text-soft">Sleep</p>
                   <p className="mt-2 text-2xl font-bold text-app-text">{report.avgSleep} hrs</p>
-                  <p className="mt-1 text-xs text-app-text-soft">Daily average</p>
+                  <p className="mt-1 text-xs text-app-text-soft">Average per logged night</p>
                 </div>
               </div>
             </Card>
