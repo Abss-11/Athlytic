@@ -69,11 +69,13 @@ function WorkspaceGuard({ role, children }: { role: UserRole; children: ReactNod
 }
 
 export default function App() {
+  const { switchingRole } = useAuth();
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-app text-sm font-medium text-app-text-soft">
-          Loading Athlytic...
+        <div role="status" aria-live="polite" className="flex min-h-screen items-center justify-center gap-3 bg-app text-sm font-medium text-app-text-soft">
+          <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-app-primary border-t-transparent" />
+          {switchingRole ? `Switching to ${switchingRole} workspace...` : "Loading Athlytic..."}
         </div>
       }
     >

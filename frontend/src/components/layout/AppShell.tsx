@@ -34,7 +34,7 @@ export default function AppShell() {
   const { pathname } = useLocation();
   // Exact-match highlight: /coach must not light up on /coach/pilot (and vice versa).
   const isNavActive = (path: string) => pathname === path;
-  const { user, isAuthenticated, logout, switchRole, demoLogin } = useAuth();
+  const { user, isAuthenticated, logout, switchRole, switchingRole, demoLogin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { plan, isPro } = useBillingPlan();
   const greeting = getIndiaGreeting();
@@ -64,7 +64,8 @@ export default function AppShell() {
     };
   }, []);
   const [showQuickLog, setShowQuickLog] = useState(false);
-  const [isSwitchingWorkspace, setIsSwitchingWorkspace] = useState(false);
+  const [isDemoSwitching, setIsDemoSwitching] = useState(false);
+  const isSwitchingWorkspace = isDemoSwitching || switchingRole !== null;
   const [switchError, setSwitchError] = useState("");
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -159,18 +160,17 @@ export default function AppShell() {
   const handleDemoSwitch = () => {
     if (isSwitchingWorkspace || !user?.isDemo) return;
     const nextRole = user.role === "coach" ? "athlete" : "coach";
-    setIsSwitchingWorkspace(true);
+    setIsDemoSwitching(true);
     setSwitchError("");
     void demoLogin(nextRole)
       .then(() => navigate(nextRole === "coach" ? "/coach" : "/dashboard"))
       .catch(() => setSwitchError("Could not load the other demo workspace. Please try again."))
-      .finally(() => setIsSwitchingWorkspace(false));
+      .finally(() => setIsDemoSwitching(false));
   };
 
   const handleSwitchWorkspace = () => {
     if (isSwitchingWorkspace) return;
     const nextRole = user?.role === "coach" ? "athlete" : "coach";
-    setIsSwitchingWorkspace(true);
     setSwitchError("");
     // switchRole flips an entitled dual-role account synchronously, so
     // navigate immediately; waiting for the token-refresh round-trip made
@@ -178,13 +178,31 @@ export default function AppShell() {
     // the role and the route guard returns here with the error shown.
     const switching = switchRole(nextRole);
     navigate(nextRole === "coach" ? "/coach" : "/dashboard");
-    void switching
-      .catch((error: unknown) => {
-        const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-        setSwitchError(message || "Could not switch workspace. Please try again.");
-      })
-      .finally(() => setIsSwitchingWorkspace(false));
+    void switching.catch((error: unknown) => {
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setSwitchError(message || "Could not switch workspace. Please try again.");
+    });
   };
+
+  // Warm the other workspace's lazy chunk while idle so the first switch
+  // click navigates instantly instead of waiting on a cold chunk fetch.
+  useEffect(() => {
+    if (!hasCoachWorkspace || !hasAthleteWorkspace || user?.isDemo) return;
+    const preload = () => {
+      void import("../../pages/CoachDashboardPage").catch(() => {});
+      void import("../../pages/AthleteDashboardPage").catch(() => {});
+    };
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(preload, { timeout: 3000 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(preload, 1200);
+    return () => window.clearTimeout(id);
+  }, [hasAthleteWorkspace, hasCoachWorkspace, user?.isDemo]);
 
   const workspaceNavItems =
     user?.role === "coach"
@@ -281,9 +299,15 @@ export default function AppShell() {
               variant="secondary"
               className="w-full"
               disabled={isSwitchingWorkspace}
+              aria-busy={switchingRole !== null}
               onClick={handleSwitchWorkspace}
             >
-              {isSwitchingWorkspace ? "Switching workspace..." : user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
+              {switchingRole ? (
+                <span className="inline-flex items-center gap-2">
+                  <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  Switching to {switchingRole} workspace...
+                </span>
+              ) : user?.role === "coach" ? "Switch to athlete workspace" : "Switch to coach workspace"}
             </Button>
             {switchError ? <p role="alert" className="mt-2 text-sm text-app-danger">{switchError}</p> : null}
             </div>
@@ -374,8 +398,13 @@ export default function AppShell() {
                     {theme === "dark" ? "Light" : "Dark"}
                   </Button>
                   {hasCoachWorkspace && hasAthleteWorkspace ? (
-                    <Button variant="secondary" className="lg:hidden" disabled={isSwitchingWorkspace} onClick={handleSwitchWorkspace}>
-                      {isSwitchingWorkspace ? "Switching..." : user?.role === "coach" ? "Athlete workspace" : "Coach workspace"}
+                    <Button variant="secondary" className="lg:hidden" disabled={isSwitchingWorkspace} aria-busy={switchingRole !== null} onClick={handleSwitchWorkspace}>
+                      {switchingRole ? (
+                        <span className="inline-flex items-center gap-2">
+                          <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                          Switching...
+                        </span>
+                      ) : user?.role === "coach" ? "Athlete workspace" : "Coach workspace"}
                     </Button>
                   ) : null}
                   <Button
@@ -411,6 +440,12 @@ export default function AppShell() {
               </nav>
             </div>
             <div className="bottom-safe px-4 py-5 sm:px-5 sm:py-6 md:px-8 lg:pb-8">
+              {switchingRole ? (
+                <div role="status" aria-live="polite" className="mb-5 flex items-center gap-3 rounded-3xl border border-app-primary/30 bg-app-primary/10 px-4 py-3 text-sm font-semibold text-app-text">
+                  <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-app-primary border-t-transparent" />
+                  Switching to {switchingRole} workspace...
+                </div>
+              ) : null}
               {isOffline || isSlowConnection ? (
                 <div role="status" className="mb-5 rounded-3xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
                   {isOffline

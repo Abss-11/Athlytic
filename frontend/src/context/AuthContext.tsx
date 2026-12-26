@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ReactNode } from "react";
 import { authApi } from "../api/api";
@@ -37,6 +37,7 @@ interface AuthContextValue {
   demoLogin: (role: UserRole) => Promise<void>;
   register: (payload: { name: string; email: string; password: string; role: UserRole; sport?: string }) => Promise<void>;
   switchRole: (role: UserRole) => Promise<void>;
+  switchingRole: UserRole | null;
   replaceUser: (nextUser: AuthUser) => void;
   logout: () => void;
 }
@@ -78,6 +79,12 @@ function readStoredUser() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => readStoredUser());
   const [token, setToken] = useState<string | null>(() => readStoredToken());
+  // Switching state lives here, not in AppShell: navigating to the other
+  // workspace lazy-loads its chunk, Suspense unmounts AppShell, and local
+  // state would reset mid-switch — the first click looked like a no-op
+  // with no loading feedback until the chunk arrived.
+  const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
+  const switchInFlight = useRef<Promise<void> | null>(null);
 
   const login = useCallback(async (email: string, password: string, role: UserRole) => {
     const response = await authApi.login({ email, password, role });
@@ -122,7 +129,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const switchRole = useCallback(async (role: UserRole) => {
+  const switchRole = useCallback((role: UserRole) => {
+    if (switchInFlight.current) return switchInFlight.current;
+    const run = (async () => {
     const previousUser = user;
     const previousToken = token;
     // Dual-role accounts are already entitled to both workspaces, so flip
@@ -131,10 +140,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // (and its token refresh) completes. flushSync commits the role before
     // navigation, so WorkspaceGuard cannot bounce back to the old route.
     const entitled = Boolean(previousUser && (previousUser.roles?.includes(role) || previousUser.role === role));
+    // Commit the loading state (and optimistic flip) synchronously so the
+    // click paints feedback immediately, before navigation/lazy chunk load.
+    flushSync(() => {
+      setSwitchingRole(role);
+      if (entitled && previousUser && previousUser.role !== role) {
+        setUser({ ...previousUser, role });
+      }
+    });
     if (entitled && previousUser && previousUser.role !== role) {
-      const optimisticUser = { ...previousUser, role };
-      flushSync(() => setUser(optimisticUser));
-      window.localStorage.setItem("athlytic-user", JSON.stringify(optimisticUser));
+      window.localStorage.setItem("athlytic-user", JSON.stringify({ ...previousUser, role }));
     }
     try {
       let response;
@@ -168,7 +183,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (previousToken) window.localStorage.setItem("athlytic-token", previousToken);
       }
       throw error;
+    } finally {
+      setSwitchingRole(null);
     }
+    })();
+    switchInFlight.current = run;
+    void run.catch(() => {}).finally(() => {
+      if (switchInFlight.current === run) switchInFlight.current = null;
+    });
+    return run;
   }, [token, user]);
 
   const replaceUser = useCallback((nextUser: AuthUser) => {
@@ -202,10 +225,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       demoLogin,
       register,
       switchRole,
+      switchingRole,
       replaceUser,
       logout,
     }),
-    [demoLogin, login, logout, register, replaceUser, switchRole, token, user]
+    [demoLogin, login, logout, register, replaceUser, switchRole, switchingRole, token, user]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
